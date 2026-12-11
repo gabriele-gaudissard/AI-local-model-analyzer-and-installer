@@ -1,12 +1,28 @@
 package main
 
 import (
+	"encoding/binary"
 	"math"
 	"unsafe"
 )
 
 // Small original cyber shield with circuit traces, no lettering. 32-bit BGRA icon.
 func makeLogo() uintptr {
+	if universal() {
+		// Use the original preview artwork embedded in cyber.ico.
+		b := cyberIcon
+		if len(b) >= 22 && binary.LittleEndian.Uint16(b[4:6]) > 0 {
+			size := int(binary.LittleEndian.Uint32(b[14:18]))
+			off := int(binary.LittleEndian.Uint32(b[18:22]))
+			if size > 0 && off >= 22 && off <= len(b) && size <= len(b)-off {
+				h, _, _ := user32.NewProc("CreateIconFromResourceEx").Call(
+					uintptr(unsafe.Pointer(&b[off])), uintptr(size), 1, 0x30000, 32, 32, 0)
+				if h != 0 {
+					return h
+				}
+			}
+		}
+	}
 	const n = 32
 	var pix [n * n * 4]byte
 	var mask [n * 4]byte
