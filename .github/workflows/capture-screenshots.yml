@@ -1,0 +1,45 @@
+name: Capture real Windows screenshots
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/capture-screenshots.yml'
+      - 'scripts/capture-screenshots.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the published executable and capture native windows
+        shell: powershell
+        run: ./scripts/capture-screenshots.ps1
+      - name: Update README with only successful real captures
+        shell: pwsh
+        run: |
+          $path = 'README.md'
+          $s = Get-Content $path -Raw
+          if (-not (Test-Path 'docs/screenshots/hardware-advisor.png')) { throw 'No verified window capture' }
+          $lines = @('Screenshots captured from the published Windows executable running on a Windows GitHub-hosted virtual machine. Hardware and download values reflect that test environment; no UI mockups or reconstructed images are used.', '', '![Hardware advisor — actual Windows window](docs/screenshots/hardware-advisor.png)')
+          if (Test-Path 'docs/screenshots/model-results.png') { $lines += @('', '![Model analysis — actual Windows window](docs/screenshots/model-results.png)') }
+          if (Test-Path 'docs/screenshots/download-progress.png') { $lines += @('', '![Download progress — actual Windows window](docs/screenshots/download-progress.png)') }
+          $block = "<!-- actual-screenshots:start -->`n" + ($lines -join "`n") + "`n<!-- actual-screenshots:end -->"
+          $s = [regex]::Replace($s,'(?s)<!-- actual-screenshots:start -->.*?<!-- actual-screenshots:end -->',[System.Text.RegularExpressions.MatchEvaluator]{param($m) $block})
+          [IO.File]::WriteAllText((Join-Path (Get-Location) $path),$s,[Text.UTF8Encoding]::new($false))
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- README.md docs/screenshots
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 1) {
+            git commit -m "Document actual Windows installer screenshots"
+            if ($LASTEXITCODE -ne 0) { throw 'Commit failed' }
+            git push origin HEAD:main
+            if ($LASTEXITCODE -ne 0) { throw 'Push failed' }
+          } elseif ($LASTEXITCODE -ne 0) { throw 'git diff failed' }
+          exit 0

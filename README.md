@@ -10,7 +10,7 @@ A Windows x64 model advisor and graphical installer for Ollama and community-mod
 
 [Download the complete v3.0 Windows installer and source package (ZIP)](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/raw/main/downloads/AI-local-model-analyzer-and-installer.zip)
 
-Extract the archive and open `downloads/LocalAI_Universal_Setup.exe`. It contains the complete Go sources, installer, screenshots/mockups and SHA-256 checksum. The interface illustrations are mockups, not screenshots of a running Windows build.
+Extract the archive and open `downloads/LocalAI_Universal_Setup.exe`. It contains the complete Go sources, installer and SHA-256 checksum.
 
 ## Features
 
@@ -24,13 +24,11 @@ Extract the archive and open `downloads/LocalAI_Universal_Setup.exe`. It contain
 - Downloaded GB / total GB, percentage, transfer speed, estimated remaining time and elapsed time.
 - Desktop shortcut and local chat with streaming, stop, new conversation, optional reasoning and CPU-only generation.
 
-## Interface previews
+## Screenshots
 
-Illustrative mockups with example hardware and download values.
-
-![Hardware advisor mockup](docs/hardware-advisor.svg)
-
-![Download progress mockup](docs/download-progress.svg)
+<!-- actual-screenshots:start -->
+No verified screenshots are available yet. Illustrative mockups have been removed.
+<!-- actual-screenshots:end -->
 
 ## Requirements
 
