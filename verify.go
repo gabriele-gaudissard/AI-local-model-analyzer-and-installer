@@ -1,0 +1,84 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+)
+
+type HFFile struct {
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+	Type string `json:"type"`
+}
+
+var hfClient = &http.Client{Timeout: 12 * time.Second}
+
+func sizesFor(ctx context.Context, repo string) (map[string]float64, error) {
+	req, e := http.NewRequestWithContext(ctx, "GET", "https://huggingface.co/api/models/"+repo+"/tree/main", nil)
+	if e != nil {
+		return nil, e
+	}
+	r, e := hfClient.Do(req)
+	if e != nil {
+		return nil, e
+	}
+	defer r.Body.Close()
+	if r.StatusCode != 200 {
+		return nil, fmt.Errorf("Hugging Face HTTP %d", r.StatusCode)
+	}
+	var files []HFFile
+	if e = json.NewDecoder(r.Body).Decode(&files); e != nil {
+		return nil, e
+	}
+	result := map[string]float64{}
+	for _, f := range files {
+		n := strings.ToUpper(f.Path)
+		if f.Type != "file" || f.Size <= 0 || strings.Contains(n, "MMPROJ") {
+			continue
+		}
+		for _, q := range quants {
+			if strings.HasSuffix(n, "."+q.Name+".GGUF") || strings.HasSuffix(n, "-"+q.Name+".GGUF") || strings.HasSuffix(n, "_"+q.Name+".GGUF") {
+				result[q.Name] = float64(f.Size) / 1e9
+			}
+		}
+	}
+	return result, nil
+}
+func verifiedRank(h Hardware, use, priority string, progress func(int, int)) ([]Candidate, int) {
+	type report struct {
+		m Model
+		s map[string]float64
+		e error
+	}
+	ch := make(chan report, len(models))
+	sem := make(chan struct{}, 6)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	for _, m := range models {
+		go func(m Model) { sem <- struct{}{}; s, e := sizesFor(ctx, m.Repo); <-sem; ch <- report{m, s, e} }(m)
+	}
+	var result []Candidate
+	checked := 0
+	for i := 0; i < len(models); i++ {
+		r := <-ch
+		if r.e == nil {
+			checked++
+			for _, q := range quants {
+				if size, ok := r.s[q.Name]; ok {
+					if c, yes := fit(h, r.m, q, size, use, priority); yes {
+						c.Verified = true
+						result = append(result, c)
+					}
+				}
+			}
+		}
+		progress(i+1, len(models))
+	}
+	sort.SliceStable(result, func(i, j int) bool { return result[i].Score > result[j].Score })
+	return result, checked
+}

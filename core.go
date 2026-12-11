@@ -1,0 +1,229 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+var modelName = "hf.co/mradermacher/Qwen3.5-9B-ultra-uncensored-heretic-v2-GGUF:Q5_K_M"
+
+const baseURL = "http://127.0.0.1:11434"
+const installerURL = "https://ollama.com/download/OllamaSetup.exe"
+
+type Options struct {
+	NumCtx        int     `json:"num_ctx"`
+	NumPredict    int     `json:"num_predict"`
+	Temperature   float64 `json:"temperature"`
+	TopP          float64 `json:"top_p"`
+	TopK          int     `json:"top_k"`
+	RepeatPenalty float64 `json:"repeat_penalty"`
+	NumGPU        *int    `json:"num_gpu,omitempty"`
+}
+type Config struct {
+	Model   string  `json:"model"`
+	Think   bool    `json:"think"`
+	Options Options `json:"options"`
+}
+
+func defaults() Config {
+	return Config{Model: modelName, Options: Options{NumCtx: 4096, NumPredict: 2048, Temperature: 0.6, TopP: 0.95, TopK: 40, RepeatPenalty: 1.05}}
+}
+
+var edition = "laptop"
+
+func universal() bool { return edition == "universal" }
+func appDir() string {
+	name := "LocalAI-Laptop"
+	if universal() {
+		name = "LocalAI-Universal"
+	}
+	return filepath.Join(os.Getenv("LOCALAPPDATA"), name)
+}
+func configPath() string { return filepath.Join(appDir(), "config.json") }
+func loadConfig() Config {
+	c := defaults()
+	if b, e := os.ReadFile(configPath()); e == nil {
+		var v Config
+		if json.Unmarshal(b, &v) == nil && (v.Model == modelName || (universal() && strings.HasPrefix(v.Model, "hf.co/"))) && v.Options.NumCtx >= 2048 && v.Options.NumCtx <= 16384 && v.Options.NumPredict > 0 {
+			c = v
+		}
+	}
+	return c
+}
+func saveConfig(c Config) error {
+	b, e := json.MarshalIndent(c, "", "  ")
+	if e != nil {
+		return e
+	}
+	return os.WriteFile(configPath(), b, 0600)
+}
+
+var localClient = &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext, ResponseHeaderTimeout: 2 * time.Minute, IdleConnTimeout: 90 * time.Second}}
+
+func api(ctx context.Context, method, path string, payload any) (*http.Response, error) {
+	var body io.Reader
+	if payload != nil {
+		b, e := json.Marshal(payload)
+		if e != nil {
+			return nil, e
+		}
+		body = bytes.NewReader(b)
+	}
+	req, e := http.NewRequestWithContext(ctx, method, baseURL+path, body)
+	if e != nil {
+		return nil, e
+	}
+	req.Header.Set("Content-Type", "application/json")
+	r, e := localClient.Do(req)
+	if e != nil {
+		return nil, e
+	}
+	if r.StatusCode >= 300 {
+		defer r.Body.Close()
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 32768))
+		return nil, fmt.Errorf("Ollama HTTP %d: %s", r.StatusCode, strings.TrimSpace(string(b)))
+	}
+	return r, nil
+}
+func ready() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	r, e := api(ctx, "GET", "/api/version", nil)
+	if e != nil {
+		return false
+	}
+	defer r.Body.Close()
+	var v struct{ Version string }
+	return json.NewDecoder(r.Body).Decode(&v) == nil && v.Version != ""
+}
+func installed(ctx context.Context) bool {
+	c, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	r, e := api(c, "POST", "/api/show", map[string]string{"model": modelName})
+	if e != nil {
+		return false
+	}
+	r.Body.Close()
+	return true
+}
+
+type PullEvent struct {
+	Status    string `json:"status"`
+	Digest    string `json:"digest"`
+	Total     int64  `json:"total"`
+	Completed int64  `json:"completed"`
+	Error     string `json:"error"`
+}
+
+func pull(ctx context.Context, onEvent func(PullEvent)) error {
+	r, e := api(ctx, "POST", "/api/pull", map[string]any{"model": modelName, "stream": true})
+	if e != nil {
+		return e
+	}
+	defer r.Body.Close()
+	d := json.NewDecoder(bufio.NewReader(r.Body))
+	for {
+		var p PullEvent
+		e = d.Decode(&p)
+		if e == io.EOF {
+			return fmt.Errorf("download terminato senza conferma di successo; riprova")
+		}
+		if e != nil {
+			return e
+		}
+		if p.Error != "" {
+			return fmt.Errorf("%s", p.Error)
+		}
+		onEvent(p)
+		if p.Status == "success" {
+			return nil
+		}
+	}
+}
+
+type Message struct {
+	Role     string `json:"role"`
+	Content  string `json:"content"`
+	Thinking string `json:"thinking,omitempty"`
+}
+type ChatEvent struct {
+	Message      Message `json:"message"`
+	Done         bool    `json:"done"`
+	Error        string  `json:"error"`
+	EvalCount    int64   `json:"eval_count"`
+	EvalDuration int64   `json:"eval_duration"`
+}
+
+func chat(ctx context.Context, c Config, m []Message, onEvent func(ChatEvent)) error {
+	payload := map[string]any{"model": c.Model, "messages": m, "stream": true, "options": c.Options, "keep_alive": "5m"}
+	if modelSupportsThink(c.Model) {
+		payload["think"] = c.Think
+	}
+	r, e := api(ctx, "POST", "/api/chat", payload)
+	if e != nil {
+		return e
+	}
+	defer r.Body.Close()
+	d := json.NewDecoder(bufio.NewReader(r.Body))
+	for {
+		var v ChatEvent
+		e = d.Decode(&v)
+		if e == io.EOF {
+			return fmt.Errorf("risposta interrotta prima della conclusione")
+		}
+		if e != nil {
+			return e
+		}
+		if v.Error != "" {
+			return fmt.Errorf("%s", v.Error)
+		}
+		onEvent(v)
+		if v.Done {
+			return nil
+		}
+	}
+}
+func bytesText(n int64) string {
+	if n >= 1000000000 {
+		return fmt.Sprintf("%.2f GB", float64(n)/1e9)
+	}
+	if n >= 1000000 {
+		return fmt.Sprintf("%.1f MB", float64(n)/1e6)
+	}
+	return fmt.Sprintf("%.0f KB", float64(n)/1e3)
+}
+func pct(n, total int64) int {
+	if total <= 0 || n <= 0 {
+		return 0
+	}
+	if n >= total {
+		return 100
+	}
+	return int(float64(n) / float64(total) * 100)
+}
+func elapsed(d time.Duration) string {
+	s := int(d.Seconds())
+	if s < 0 {
+		s = 0
+	}
+	return fmt.Sprintf("%02d:%02d:%02d", s/3600, (s/60)%60, s%60)
+}
+
+func modelSupportsThink(tag string) bool {
+	for _, m := range models {
+		if strings.HasPrefix(tag, "hf.co/"+m.Repo+":") {
+			return m.Think
+		}
+	}
+	return false
+}

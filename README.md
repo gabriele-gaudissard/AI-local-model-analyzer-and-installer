@@ -6,6 +6,8 @@ A Windows x64 model advisor and graphical installer for Ollama and community-mod
 
 ## Download
 
+[Download the Windows x64 installer (.exe)](downloads/LocalAI_Universal_Setup.exe) · [SHA-256 checksum](downloads/SHA256SUMS.txt)
+
 [Download the complete v3.0 Windows installer and source package (ZIP)](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/raw/main/downloads/AI-local-model-analyzer-and-installer.zip)
 
 Extract the archive and open `downloads/LocalAI_Universal_Setup.exe`. It contains the complete Go sources, installer, screenshots/mockups and SHA-256 checksum. The interface illustrations are mockups, not screenshots of a running Windows build.
