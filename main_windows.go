@@ -532,6 +532,7 @@ func chatReady() {
 			chatState.status = e.Error()
 		} else {
 			chatState.status = "Pronto • le conversazioni restano sul computer"
+			if universal() { chatState.transcript = "Local AI is ready. Type /help for commands.\r\n\r\n" }
 		}
 	}()
 }
@@ -546,6 +547,17 @@ func chatSend() {
 		mu.Unlock()
 		return
 	}
+	if strings.HasPrefix(prompt, "/") {
+		switch strings.ToLower(prompt) {
+		case "/help": chatState.transcript += crlf(chatHelp)+"\r\n"
+		case "/settings": chatState.transcript += crlf(profileText(chatConfig))+"\r\n"
+		case "/new": chatHistory=nil;chatState.transcript=""
+		case "/stop": chatState.transcript += "No generation in progress. Use Stop while generating.\r\n"
+		default: goto sendPrompt
+		}
+		mu.Unlock();text(hInput,"");return
+	}
+	sendPrompt:
 	c := chatConfig
 	c.Think = checked(hThink)
 	if checked(hCPU) {

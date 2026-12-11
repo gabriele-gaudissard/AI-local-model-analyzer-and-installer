@@ -38,7 +38,7 @@ func sizesFor(ctx context.Context, repo string) (map[string]float64, error) {
 	result := map[string]float64{}
 	for _, f := range files {
 		n := strings.ToUpper(f.Path)
-		if f.Type != "file" || f.Size <= 0 || strings.Contains(n, "MMPROJ") {
+		if f.Type != "file" || f.Size <= 0 || strings.Contains(n, "MMPROJ") || strings.Contains(n, "/") {
 			continue
 		}
 		for _, q := range quants {
@@ -60,8 +60,8 @@ func verifiedRankType(h Hardware, use, priority, kind string, progress func(int,
 		e error
 	}
 	ch := make(chan report, len(catalog))
-	sem := make(chan struct{}, 6)
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	sem := make(chan struct{}, 8)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
 	defer cancel()
 	for _, m := range catalog {
 		go func(m Model) { sem <- struct{}{}; s, e := sizesFor(ctx, m.Repo); <-sem; ch <- report{m, s, e} }(m)

@@ -35,7 +35,8 @@ type session struct {
 	sync.Mutex
 	busy bool
 	candidates []Candidate
-	priority string
+	priority, use string
+	hardware Hardware
 	cfg Config
 	hasConfig bool
 	cancel context.CancelFunc
@@ -117,7 +118,7 @@ func main(){
 		w.Header().Set("Content-Type","text/html; charset=utf-8");_,_=io.WriteString(w,page)
 	})
 	mux.HandleFunc("/api/hardware",func(w http.ResponseWriter,r *http.Request){jsonOut(w,portableHardware())})
-	mux.HandleFunc("/api/config",func(w http.ResponseWriter,r *http.Request){s.Lock();defer s.Unlock();jsonOut(w,map[string]any{"configured":s.hasConfig,"model":s.cfg.Model,"think":s.cfg.Think,"supportsThink":modelSupportsThink(s.cfg.Model)})})
+	mux.HandleFunc("/api/config",func(w http.ResponseWriter,r *http.Request){s.Lock();defer s.Unlock();jsonOut(w,map[string]any{"configured":s.hasConfig,"model":s.cfg.Model,"think":s.cfg.Think,"supportsThink":modelSupportsThink(s.cfg.Model),"profile":profileText(s.cfg)})})
 	mux.HandleFunc("/api/analyze",func(w http.ResponseWriter,r *http.Request){
 		var a analysisInput
 		if e:=decode(w,r,&a);e!=nil||!validInput(a){problem(w,fmt.Errorf("Check hardware values and model preferences."));return}
@@ -126,14 +127,14 @@ func main(){
 		send:=stream(w)
 		cs,n:=verifiedRankType(a.Hardware,a.Use,a.Priority,a.Kind,func(i,n int){send(map[string]any{"status":fmt.Sprintf("Checking model metadata: %d / %d",i,n)})})
 		if len(cs)==0 {cs=rankType(a.Hardware,a.Use,a.Priority,a.Kind)}
-		if len(cs)>30{cs=cs[:30]}
-		s.Lock();s.candidates=cs;s.priority=a.Priority;s.Unlock()
+		// Keep all fitting variants available for selection.
+		s.Lock();s.candidates=cs;s.priority=a.Priority;s.use=a.Use;s.hardware=a.Hardware;s.Unlock()
 		send(map[string]any{"candidates":cs,"status":fmt.Sprintf("Verified %d/%d repositories; %d candidates shown. Unverified estimates cannot be installed.",n,len(modelCatalog(a.Kind)),len(cs))})
 	})
 	mux.HandleFunc("/api/install",func(w http.ResponseWriter,r *http.Request){
 		var a struct{Index int;Tag string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
 		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
-		s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();problem(w,fmt.Errorf("Select a live-verified candidate."));return};cfg:=configFor(s.candidates[a.Index],s.priority);s.Unlock()
+		s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();problem(w,fmt.Errorf("Select a live-verified candidate."));return};cfg:=personalizedConfig(s.candidates[a.Index],s.use,s.priority,s.hardware);s.Unlock()
 		send:=stream(w);send(map[string]any{"status":"Checking Ollama..."})
 		if e:=portableOllama(ctx);e!=nil{send(map[string]any{"error":e.Error()});return}
 		modelName=cfg.Model
@@ -151,7 +152,9 @@ func main(){
 		if e:=os.MkdirAll(appDir(),0700);e!=nil{send(map[string]any{"error":e.Error()});return}
 		if e:=saveConfig(cfg);e!=nil{send(map[string]any{"error":e.Error()});return}
 		s.Lock();s.cfg=cfg;s.hasConfig=true;s.Unlock()
-		send(map[string]any{"status":"Installation complete.","percent":100,"done":true,"model":cfg.Model,"think":cfg.Think,"supportsThink":modelSupportsThink(cfg.Model)})
+		link,linkErr:=installChatShortcut();status:="Installation complete. Chat shortcut: "+link
+		if linkErr!=nil{status="Installation complete. Shortcut could not be created: "+linkErr.Error()}
+		send(map[string]any{"status":status,"percent":100,"done":true,"model":cfg.Model,"think":cfg.Think,"supportsThink":modelSupportsThink(cfg.Model),"profile":profileText(cfg)})
 	})
 	mux.HandleFunc("/api/chat",func(w http.ResponseWriter,r *http.Request){
 		var a struct{Messages []Message;Think,CPU bool}
@@ -166,6 +169,12 @@ func main(){
 		e:=chat(ctx,cfg,a.Messages,func(v ChatEvent){send(map[string]any{"content":v.Message.Content,"thinking":v.Message.Thinking,"done":v.Done})})
 		if e!=nil{send(map[string]any{"error":translateUI(e.Error())})}
 	})
+	mux.HandleFunc("/api/shortcut",func(w http.ResponseWriter,r *http.Request){
+		s.Lock();configured:=s.hasConfig;s.Unlock()
+		if !configured{problem(w,fmt.Errorf("Install a model first."));return}
+		_,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+		link,e:=installChatShortcut();if e!=nil{problem(w,e);return};jsonOut(w,map[string]string{"path":link})
+	})
 	mux.HandleFunc("/api/stop",func(w http.ResponseWriter,r *http.Request){s.Lock();if s.cancel!=nil{s.cancel()};s.Unlock();jsonOut(w,map[string]bool{"ok":true})})
 	server:=&http.Server{ReadHeaderTimeout:5*time.Second,IdleTimeout:30*time.Second,Handler:http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
 		w.Header().Set("Cache-Control","no-store");w.Header().Set("Referrer-Policy","no-referrer");w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
@@ -176,6 +185,7 @@ func main(){
 		mux.ServeHTTP(w,r)
 	})}
 	url:="http://"+host+"/#"+token
+	if contains(os.Args,"--chat"){url="http://"+host+"/?chat=1#"+token}
 	fmt.Println(url)
 	if !contains(os.Args,"--no-browser"){
 		name:="xdg-open";if runtime.GOOS=="darwin"{name="open"}

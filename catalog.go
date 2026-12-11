@@ -48,6 +48,18 @@ var models = []Model{
 	{"tensorblock/Mistral-Small-24B-Instruct-2501-abliterated-GGUF", "Mistral Small 24B Abliterated", 24, 24, 7.9, 7.6, 7.4, false},
 	{"tensorblock/DeepSeek-R1-Distill-Qwen-14B-abliterated-v2-GGUF", "DeepSeek R1 Distill 14B", 14, 14, 7.1, 7.5, 8, false},
 	{"mradermacher/Qwen3-14B-abliterated-GGUF", "Qwen3 14B Abliterated", 14, 14, 7.3, 7.4, 7.5, true},
+	{"huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF", "Qwen3.8 27B Abliterated", 27, 27, 9.1, 9.1, 9.1, true},
+	{"0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF", "Qwen3.8 27B Heretic", 27, 27, 9, 9, 9, true},
+	{"huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated-MTP-GGUF", "Qwen3.6 35B-A3B Abliterated", 35, 3, 9, 9, 9, true},
+	{"bartowski/Goekdeniz-Guelmez_Josiefied-Qwen3-8B-abliterated-v1-GGUF", "Qwen3 8B Josiefied", 8, 8, 7, 7, 7, true},
+	{"bartowski/huihui-ai_Qwen3-14B-abliterated-GGUF", "Qwen3 14B Huihui", 14, 14, 7.5, 7.5, 7.8, true},
+	{"richardyoung/Qwen3-14B-abliterated-GGUF", "Qwen3 14B Abliterated (RY)", 14, 14, 7.4, 7.4, 7.7, true},
+	{"huihui-ai/Huihui-Inkling-2-Mini-abliterated-GGUF", "Inkling 2 Mini Abliterated", 26, 26, 8.6, 8, 8, false},
+	{"culturerevolt/gemma-4-12b-heretic-abliterated-GGUF", "Gemma 4 12B Heretic", 12, 12, 8, 7, 7.5, false},
+	{"huihui-ai/Huihui-gemma-4-12B-it-qat-q4_0-unquantized-abliterated-GGUF", "Gemma 4 12B Huihui", 12, 12, 8, 7, 7.5, false},
+	{"huihui-ai/Huihui-gemma-4-31B-it-qat-q4_0-unquantized-abliterated-GGUF", "Gemma 4 31B Huihui", 31, 31, 9, 8.5, 8.5, false},
+	{"orcarouter/LFM3-1.7B-abliterated-GGUF", "LFM3 1.7B Abliterated", 1.7, 1.7, 3.6, 3, 3.2, false},
+	{"DavidAU/OpenAi-GPT-oss-20b-abliterated-uncensored-NEO-Imatrix-gguf", "GPT-OSS 20B NEO", 21, 3.6, 8.1, 8.3, 8.5, true},
 }
 
 type Hardware struct {
@@ -62,7 +74,7 @@ type Quant struct {
 	Factor, Quality float64
 }
 
-var quants = []Quant{{"Q3_K_M", .51, -.85}, {"Q4_K_M", .65, 0}, {"Q5_K_M", .76, .35}, {"Q6_K", .87, .55}, {"Q8_0", 1.09, .7}}
+var quants = []Quant{{"IQ4_XS", .58, -.15}, {"Q4_0", .62, -.2}, {"Q4_K_S", .63, -.1}, {"Q5_K_S", .74, .25}, {"UD-Q4_K_XL", .67, .1}, {"Q3_K_M", .51, -.85}, {"Q4_K_M", .65, 0}, {"Q5_K_M", .76, .35}, {"Q6_K", .87, .55}, {"Q8_0", 1.09, .7}}
 
 type Candidate struct {
 	Model                  Model
@@ -104,12 +116,10 @@ func fit(h Hardware, m Model, q Quant, size float64, use, priority string) (Cand
 		}
 	}
 	ctx := 4096
-	if use == "Coding" || use == "Research / reasoning" {
-		ctx = 8192
-	}
-	if priority == "Speed" {
-		ctx = 2048
-	}
+	if use == "Coding" || use == "Research / reasoning" { ctx = 8192 }
+	if use == "Creative writing" { ctx = 8192 }
+	if priority == "Capability" && h.RAM+h.VRAM >= 32 { ctx = 16384 }
+	if priority == "Speed" { ctx = 2048; if use == "Coding" || use == "Research / reasoning" { ctx = 4096 } }
 	// Reserve for runtime, KV cache, duplicated host weights during load. No double-counting shared iGPU memory.
 	for ctx >= 2048 {
 		overhead := 1.5 + math.Max(.4, m.Total*.045)*float64(ctx)/4096
@@ -191,9 +201,7 @@ func configFor(c Candidate, priority string) Config {
 	v.Model = c.Tag()
 	v.Options.NumCtx = c.Context
 	v.Think = c.Model.Think && priority == "Capability"
-	if priority == "Speed" {
-		v.Options.NumPredict = 1024
-	}
+	if priority == "Speed" { v.Options.NumPredict = 1024 }
 	return v
 }
 func resultText(c Candidate) string {

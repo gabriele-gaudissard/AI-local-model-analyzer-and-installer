@@ -2,19 +2,19 @@
 
 **Find the right local AI model for your hardware — and install it without using a terminal on Windows.**
 
-Local AI Universal v4.0 is a cross-platform model advisor and graphical installer for Ollama and GGUF models. It replaces v3 as the current version. Windows retains the native interface; macOS and Linux open a local browser-based interface from a single executable.
+Local AI Universal v4.1 is a cross-platform model advisor and graphical installer for Ollama and GGUF models. It replaces v4.0 as the current version. Windows retains the native interface; macOS and Linux open a local browser-based interface from a single executable.
 
-## Download v4.0
+## Download v4.1
 
 | Platform | Architecture | Single executable |
 | --- | --- | --- |
-| Windows 10/11 | x64 | [LocalAI-Windows-x64.exe](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-Windows-x64.exe) |
-| macOS | Apple Silicon (ARM64) | [LocalAI-macOS-Apple-Silicon.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-macOS-Apple-Silicon.zip) |
-| macOS | Intel (x64) | [LocalAI-macOS-Intel.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-macOS-Intel.zip) |
-| Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-Linux-x64.zip) |
-| Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-Linux-arm64.zip) |
+| Windows 10/11 | x64 | [LocalAI-Windows-x64.exe](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-Windows-x64.exe) |
+| macOS | Apple Silicon (ARM64) | [LocalAI-macOS-Apple-Silicon.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-macOS-Apple-Silicon.zip) |
+| macOS | Intel (x64) | [LocalAI-macOS-Intel.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-macOS-Intel.zip) |
+| Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-Linux-x64.zip) |
+| Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-Linux-arm64.zip) |
 
-[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-256 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/SHA256SUMS.txt) · [v4 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-v4-source.zip)
+[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-289 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/SHA256SUMS.txt) · [v4 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-v4.1-source.zip)
 
 Links become available after the v4 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
 
@@ -22,30 +22,20 @@ Links become available after the v4 build and release workflow succeeds. Each ma
 
 - Automatic or manual CPU, GPU, RAM, dedicated VRAM, CPU core and disk configuration.
 - **Model type** dropdown: **Standard** (default) or **Uncensored** (community-modified models).
-- 23 standard catalog entries and 33 community-modified entries; five candidate quantizations. Availability is checked live; unavailable files are excluded from verified installation.
+- 44 standard catalog entries and 45 community-modified entries; ten candidate quantizations. Availability is checked live; unavailable files are excluded from verified installation.
 - Recommendations for everyday chat, coding, reasoning or creative writing, with Speed, Balanced and Capability priorities.
 - Analyze without installing; select a verified candidate to download through Ollama.
 - Downloaded GB / total GB, percentage, speed and estimated remaining time.
-- Local chat with streaming, stop, new conversation, optional reasoning and CPU-only generation.
+- Personalized saved generation profiles for daily use, coding, reasoning and creative writing, with hardware-fitted context, output budget, sampling and CPU thread count.
+- Local chat with streaming, stop, new conversation, optional reasoning and CPU-only generation. English commands: /help, /new, /settings, /stop.
+- Persistent chat launchers: Windows desktop shortcut, macOS Desktop .command, Linux application-menu entry and desktop shortcut when available.
 - Native Windows UI; local browser UI for macOS and Linux (no cloud UI server).
 
 ## Screenshots
 
-<!-- v4-screenshots:start -->
-Actual screenshots of v4 running on GitHub-hosted test systems. No reconstructed UI images. Hardware and model availability reflect the test environment.
-
-![Windows — hardware advisor and model type](docs/v4-screenshots/hardware-advisor.png)
-
-![Windows — actual model analysis](docs/v4-screenshots/model-results.png)
-
-![Windows — actual download progress](docs/v4-screenshots/download-progress.png)
-
-![Linux — actual local application](docs/v4-screenshots/linux-advisor.png)
-
-![Linux — Uncensored selected](docs/v4-screenshots/linux-model-type.png)
-
-![Linux — actual analysis result](docs/v4-screenshots/linux-results.png)
-<!-- v4-screenshots:end -->
+<!-- v4.1-screenshots:start -->
+Only actual captures of the v4.1 executable are published here after successful capture.
+<!-- v4.1-screenshots:end -->
 
 ## Getting started
 
@@ -64,9 +54,20 @@ chmod +x LocalAI-macOS-Apple-Silicon
 ./LocalAI-macOS-Apple-Silicon
 ```
 
-Replace the filename with your architecture's executable. On Linux, a file manager may also offer an executable permission setting. The app opens a browser window at a randomly selected loopback port and prints its URL if automatic opening fails. Keep the executable running while using the app; close the launcher process to stop the interface. An existing Ollama service may continue running independently.
+Replace the filename with your architecture's executable. On Linux, a file manager may also offer an executable permission setting. The app opens a browser window at a randomly selected loopback port and prints its URL if automatic opening fails. Keep the executable running while using the app; close the launcher process to stop the interface. After installing a model, the app copies itself into the per-user configuration directory and creates a persistent chat launcher. Linux desktop environments may require marking the launcher trusted; the application menu entry is also provided. On macOS the .command launcher opens Terminal and the local chat in the browser. Use Create / repair chat shortcut to recreate it. An existing Ollama service may continue running independently.
 
 Apple Silicon uses unified memory, so the hardware estimator conservatively counts it once as system RAM. Linux automatically detects NVIDIA VRAM when nvidia-smi is available; other GPU memory can be entered manually. Intel Mac discrete VRAM can also be entered manually. Ollama determines actual GPU support.
+
+## Automatic generation profiles
+
+| Primary use | Temperature | Top-p | Top-k | Repeat penalty |
+| --- | ---: | ---: | ---: | ---: |
+| Daily use | 0.60 | 0.90 | 40 | 1.05 |
+| Coding | 0.20 | 0.90 | 30 | 1.05 |
+| Research / reasoning | 0.45 | 0.95 | 40 | 1.05 |
+| Creative writing | 0.85 | 0.95 | 60 | 1.10 |
+
+The context is limited by the hardware fit (2K–16K), output budget depends on context and priority, and CPU threads are estimated from logical cores. These are conservative starting settings, not measured optimum values. They are stored in the app configuration and applied to every chat request; they do not overwrite global Ollama model settings. Type `/settings` in the chat to see the saved profile.
 
 ## Signing and verification
 

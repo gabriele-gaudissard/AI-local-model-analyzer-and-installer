@@ -28,10 +28,13 @@ type Options struct {
 	TopP          float64 `json:"top_p"`
 	TopK          int     `json:"top_k"`
 	RepeatPenalty float64 `json:"repeat_penalty"`
+	NumThread     int `json:"num_thread,omitempty"`
 	NumGPU        *int    `json:"num_gpu,omitempty"`
 }
 type Config struct {
 	Model   string  `json:"model"`
+	Use string `json:"use,omitempty"`
+	Priority string `json:"priority,omitempty"`
 	Think   bool    `json:"think"`
 	Options Options `json:"options"`
 }

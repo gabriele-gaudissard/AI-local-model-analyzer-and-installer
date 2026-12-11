@@ -27,7 +27,8 @@ var work struct {
 }
 var workEpoch int
 var lastWorkEpoch int
-var currentPriority string
+var currentPriority, currentUse string
+var currentHardware Hardware
 
 func add(cls, caption string, style, ex, id uintptr) uintptr {
 	h := child(cls, caption, style, ex, id)
@@ -204,7 +205,7 @@ func startWizardWork(detect, install bool) {
 		use = choiceText(wUse)
 		priority = choiceText(wPriority)
 		kind = choiceText(wType)
-		currentPriority = priority
+		currentPriority, currentUse, currentHardware = priority, use, h
 		autoInstall = install
 	}
 	workEpoch++
@@ -262,7 +263,7 @@ func displayCandidate(i int) {
 		status = "File size checked against Hugging Face metadata"
 	}
 	active(wInstallSelected, c.Verified)
-	text(wResult, resultText(c)+"\r\n"+status+"\r\nRanking is a heuristic; actual performance and model behavior vary.\r\nModel source: https://huggingface.co/"+c.Model.Repo)
+	text(wResult, resultText(c)+"\r\n"+profileText(personalizedConfig(c,currentUse,currentPriority,currentHardware))+"\r\n"+status+"\r\nRanking is a heuristic; actual performance and model behavior vary.\r\nModel source: https://huggingface.co/"+c.Model.Repo)
 }
 func wizardTick() {
 	mu.Lock()
@@ -343,7 +344,7 @@ func installCandidate(i int) {
 	}
 	c := candidates[i]
 	modelName = c.Tag()
-	selectedConfig = configFor(c, currentPriority)
+	selectedConfig = personalizedConfig(c, currentUse, currentPriority, currentHardware)
 	for _, h := range wizardControls {
 		destroy.Call(h)
 	}
