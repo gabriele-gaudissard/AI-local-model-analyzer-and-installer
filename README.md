@@ -4,7 +4,11 @@
 
 A Windows x64 model advisor and graphical installer for Ollama and community-modified GGUF models hosted on Hugging Face.
 
-> **Publication status:** the v3.0 Windows installer and complete Go source package are prepared but are not yet uploaded to this repository. The interface illustrations below are mockups, not screenshots of a running Windows build.
+## Download
+
+[Download the complete v3.0 Windows installer and source package (ZIP)](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/raw/main/downloads/AI-local-model-analyzer-and-installer.zip)
+
+Extract the archive and open `downloads/LocalAI_Universal_Setup.exe`. It contains the complete Go sources, installer, screenshots/mockups and SHA-256 checksum. The interface illustrations are mockups, not screenshots of a running Windows build.
 
 ## Features
 
@@ -44,7 +48,7 @@ The advisor estimates memory and disk requirements using model metadata, quantiz
 
 ## Build from source
 
-Once the complete source package is uploaded, Go 1.23 or later is required. From the project directory on Linux or macOS:
+Extract the downloaded source package. Go 1.23 or later is required. From the project directory on Linux or macOS:
 
 ```sh
 go test ./...
