@@ -10,6 +10,7 @@ on:
       - 'go.mod'
       - 'cyber.ico'
       - 'scripts/capture-portable.cjs'
+      - 'scripts/verify-macho.py'
   workflow_dispatch:
 
 permissions:
@@ -133,7 +134,8 @@ jobs:
           tar -xzf "$dir/$name.tar.gz" -C "$dir"
           signer="$(find "$dir" -type f -name rcodesign | head -n1)"
           test -x "$signer"
-          for f in dist/*; do "$signer" sign "$f"; "$signer" verify "$f"; done
+          for f in dist/*; do "$signer" sign "$f"; done
+          python3 scripts/verify-macho.py dist/LocalAI-macOS-Intel dist/LocalAI-macOS-Apple-Silicon
       - uses: actions/upload-artifact@v4
         with:
           name: macos-binaries
@@ -171,7 +173,7 @@ jobs:
             gh release upload v4.0 dist/* --clobber
             gh release edit v4.0 --latest
           else
-            gh release create v4.0 dist/* --target "${GITHUB_SHA}" --latest --title "Local AI Universal v4.0" --notes "Windows x64, macOS Intel/Apple Silicon, Linux x64/ARM64. Standard and Uncensored model types. macOS binaries are ad-hoc signed, not notarized. Windows Authenticode requires a configured publisher certificate. Linux downloads include SHA-256 checksums. Ollama must be installed separately on macOS and Linux."
+            gh release create v4.0 dist/* --target "${GITHUB_SHA}" --latest --title "Local AI Universal v4.0" --notes "Windows x64, macOS Intel/Apple Silicon, Linux x64/ARM64. Standard and Uncensored model types. macOS binaries are ad-hoc signed with verified CodeDirectory page hashes, not notarized or tested on macOS. Windows Authenticode requires a configured publisher certificate. Linux downloads include SHA-256 checksums. Ollama must be installed separately on macOS and Linux."
           fi
       - name: Replace legacy Windows download links with v4
         run: |

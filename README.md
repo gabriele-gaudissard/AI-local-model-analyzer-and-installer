@@ -59,7 +59,7 @@ Apple Silicon uses unified memory, so the hardware estimator conservatively coun
 ## Signing and verification
 
 - Windows: the build supports Authenticode when a legitimate publisher PFX certificate is configured; otherwise it is unsigned. An unsigned build may trigger SmartScreen. A signature is not a guarantee of safety.
-- macOS: build workflow cross-compiles both architectures and applies ad-hoc signatures using a pinned rcodesign release. This is **not** Apple Developer ID signing or notarization, so Gatekeeper can still warn or block.
+- macOS: build workflow cross-compiles both architectures and applies ad-hoc signatures using a pinned rcodesign release. The embedded SHA-256 CodeDirectory page hashes are checked on Linux; Apple's native verification and Gatekeeper are not tested. This is **not** Apple Developer ID signing or notarization, so Gatekeeper can still warn or block.
 - Linux: SHA-256 checksums are provided, not a publisher signature.
 - Verify a downloaded file against the SHA-256 manifest. For example, on macOS run `shasum -a 256 FILENAME`, on Linux `sha256sum FILENAME`, and on Windows PowerShell `Get-FileHash FILENAME -Algorithm SHA256`.
 
