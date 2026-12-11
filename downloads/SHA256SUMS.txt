@@ -1,1 +1,1 @@
-a08a021410bae2100638083013c0cc87594ff61835c3a2f0a0497552c1495c2a  downloads/LocalAI_Universal_Setup.exe
+c0dd5f6a32ae3a800d809832a593fd732cff71268d754876e87e6d446feeda89  downloads/LocalAI_Universal_Setup.exe
