@@ -1,0 +1,61 @@
+name: Publish v3.0 installer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v3.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract original package
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '0f662ea6548919780a33db279cc5dc0f86ee19d8a6bbea4aee50c882ca92a56e  downloads/AI-local-model-analyzer-and-installer.zip' | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/package"
+          unzip -q downloads/AI-local-model-analyzer-and-installer.zip -d "$RUNNER_TEMP/package"
+          cd "$RUNNER_TEMP/package"
+          sha256sum -c downloads/SHA256SUMS.txt
+      - name: Add original source and installer to repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/package/"*.go .
+          cp "$RUNNER_TEMP/package/go.mod" "$RUNNER_TEMP/package/.gitignore" "$RUNNER_TEMP/package/cyber.ico" .
+          cp "$RUNNER_TEMP/package/docs/"*.png docs/
+          cp "$RUNNER_TEMP/package/downloads/"* downloads/
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("README.md")
+          s = p.read_text()
+          link = "[Download the Windows x64 installer (.exe)](downloads/LocalAI_Universal_Setup.exe) · [SHA-256 checksum](downloads/SHA256SUMS.txt)"
+          if link not in s:
+              s = s.replace("## Download\n\n", "## Download\n\n" + link + "\n\n", 1)
+          p.write_text(s)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- .gitignore go.mod '*.go' cyber.ico docs downloads README.md
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish original v3.0 executable and source files"
+            git push origin HEAD:main
+          fi
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v3.0 >/dev/null 2>&1; then
+            gh release upload v3.0 downloads/LocalAI_Universal_Setup.exe downloads/AI-local-model-analyzer-and-installer.zip downloads/SHA256SUMS.txt
+          else
+            gh release create v3.0 downloads/LocalAI_Universal_Setup.exe downloads/AI-local-model-analyzer-and-installer.zip downloads/SHA256SUMS.txt --title "AI Local Model Analyzer and Installer v3.0" --notes "Windows x64 installer and complete source package. Unsigned; physical Windows end-to-end testing remains unverified. Verify the SHA-256 checksum before running."
+          fi
