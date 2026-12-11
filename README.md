@@ -59,7 +59,7 @@ Apple Silicon uses unified memory, so the hardware estimator conservatively coun
 ## Signing and verification
 
 - Windows: the build supports Authenticode when a legitimate publisher PFX certificate is configured; otherwise it is unsigned. An unsigned build may trigger SmartScreen. A signature is not a guarantee of safety.
-- macOS: build workflow ad-hoc signs and verifies both architectures. This is **not** Apple Developer ID signing or notarization, so Gatekeeper can still warn or block.
+- macOS: build workflow cross-compiles both architectures and applies ad-hoc signatures using a pinned rcodesign release. This is **not** Apple Developer ID signing or notarization, so Gatekeeper can still warn or block.
 - Linux: SHA-256 checksums are provided, not a publisher signature.
 - Verify a downloaded file against the SHA-256 manifest. For example, on macOS run `shasum -a 256 FILENAME`, on Linux `sha256sum FILENAME`, and on Windows PowerShell `Get-FileHash FILENAME -Algorithm SHA256`.
 
@@ -80,7 +80,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o LocalAI-Linux-x64 .
 CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o LocalAI-macOS-Apple-Silicon .
 ```
 
-Change GOARCH for Intel Mac or Linux ARM64. The v4 workflow tests the shared Go code, builds the target executables and attempts actual UI captures; this is not a substitute for end-to-end testing on every physical machine.
+Change GOARCH for Intel Mac or Linux ARM64. The v4 workflow tests shared Go code on Windows/Linux, cross-compiles macOS and attempts actual Windows/Linux UI captures. Native macOS runtime testing and screenshots require a macOS runner. This is not a substitute for end-to-end testing on every physical machine.
 
 ## Privacy and limitations
 

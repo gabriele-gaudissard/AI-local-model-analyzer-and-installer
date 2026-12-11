@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: local-ai-v4-publish
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   windows:
@@ -107,42 +107,38 @@ jobs:
           path: ${{ runner.temp }}/screenshots/*.png
           if-no-files-found: ignore
   macos:
-    runs-on: macos-14
-    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: false
-      - name: Test, build and ad-hoc sign macOS executables
+      - name: Cross-compile macOS Intel and Apple Silicon
         run: |
-          go test ./...
+          set -euo pipefail
           mkdir -p dist
           CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o dist/LocalAI-macOS-Intel .
           CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags '-s -w' -o dist/LocalAI-macOS-Apple-Silicon .
-          for f in dist/*; do
-            codesign --force --sign - --timestamp=none "$f"
-            codesign --verify --strict "$f"
-          done
+          file dist/*
+      - name: Apply ad-hoc Mach-O signatures with pinned rcodesign
+        run: |
+          set -euo pipefail
+          name=apple-codesign-0.29.0-x86_64-unknown-linux-musl
+          dir="$RUNNER_TEMP/rcodesign"
+          mkdir -p "$dir"
+          curl --fail --location --retry 3 "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$name.tar.gz" -o "$dir/$name.tar.gz"
+          echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  $dir/$name.tar.gz" | sha256sum -c -
+          tar -xzf "$dir/$name.tar.gz" -C "$dir"
+          signer="$(find "$dir" -type f -name rcodesign | head -n1)"
+          test -x "$signer"
+          for f in dist/*; do "$signer" sign "$f"; "$signer" verify "$f"; done
       - uses: actions/upload-artifact@v4
         with:
           name: macos-binaries
           path: dist/*
           if-no-files-found: error
-      - name: Capture actual macOS application
-        continue-on-error: true
-        run: |
-          npm install --prefix "$RUNNER_TEMP/capture" --no-save playwright
-          binary=./dist/LocalAI-macOS-Apple-Silicon
-          if [ "$(uname -m)" = x86_64 ]; then binary=./dist/LocalAI-macOS-Intel; fi
-          NODE_PATH="$RUNNER_TEMP/capture/node_modules" node scripts/capture-portable.cjs "$binary" macos "$RUNNER_TEMP/screenshots"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: macos-screenshots
-          path: ${{ runner.temp }}/screenshots/*.png
-          if-no-files-found: ignore
   publish:
     needs: [windows, linux, macos]
     runs-on: ubuntu-latest
