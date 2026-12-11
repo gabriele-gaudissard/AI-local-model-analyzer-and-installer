@@ -27,7 +27,13 @@ Extract the archive and open `downloads/LocalAI_Universal_Setup.exe`. It contain
 ## Screenshots
 
 <!-- actual-screenshots:start -->
-No verified screenshots are available yet. Illustrative mockups have been removed.
+Screenshots captured from the published Windows executable running on a Windows GitHub-hosted virtual machine. Hardware and download values reflect that test environment; no UI mockups or reconstructed images are used.
+
+![Hardware advisor — actual Windows window](docs/screenshots/hardware-advisor.png)
+
+![Model analysis — actual Windows window](docs/screenshots/model-results.png)
+
+![Download progress — actual Windows window](docs/screenshots/download-progress.png)
 <!-- actual-screenshots:end -->
 
 ## Requirements
