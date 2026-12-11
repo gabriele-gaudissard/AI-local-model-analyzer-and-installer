@@ -172,8 +172,11 @@ func fit(h Hardware, m Model, q Quant, size float64, use, priority string) (Cand
 	return Candidate{}, false
 }
 func rank(h Hardware, use, priority string) []Candidate {
+	return rankType(h, use, priority, "Uncensored")
+}
+func rankType(h Hardware, use, priority, kind string) []Candidate {
 	var out []Candidate
-	for _, m := range models {
+	for _, m := range modelCatalog(kind) {
 		for _, q := range quants {
 			if c, ok := fit(h, m, q, 0, use, priority); ok {
 				out = append(out, c)

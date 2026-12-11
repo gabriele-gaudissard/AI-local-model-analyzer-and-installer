@@ -50,21 +50,25 @@ func sizesFor(ctx context.Context, repo string) (map[string]float64, error) {
 	return result, nil
 }
 func verifiedRank(h Hardware, use, priority string, progress func(int, int)) ([]Candidate, int) {
+	return verifiedRankType(h, use, priority, "Uncensored", progress)
+}
+func verifiedRankType(h Hardware, use, priority, kind string, progress func(int, int)) ([]Candidate, int) {
+	catalog := modelCatalog(kind)
 	type report struct {
 		m Model
 		s map[string]float64
 		e error
 	}
-	ch := make(chan report, len(models))
+	ch := make(chan report, len(catalog))
 	sem := make(chan struct{}, 6)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	for _, m := range models {
+	for _, m := range catalog {
 		go func(m Model) { sem <- struct{}{}; s, e := sizesFor(ctx, m.Repo); <-sem; ch <- report{m, s, e} }(m)
 	}
 	var result []Candidate
 	checked := 0
-	for i := 0; i < len(models); i++ {
+	for i := 0; i < len(catalog); i++ {
 		r := <-ch
 		if r.e == nil {
 			checked++
@@ -77,7 +81,7 @@ func verifiedRank(h Hardware, use, priority string, progress func(int, int)) ([]
 				}
 			}
 		}
-		progress(i+1, len(models))
+		progress(i+1, len(catalog))
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].Score > result[j].Score })
 	return result, checked

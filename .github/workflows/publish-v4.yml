@@ -1,0 +1,223 @@
+name: Build and publish Local AI Universal v4
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v4.yml'
+      - '**.go'
+      - 'portable.html'
+      - 'go.mod'
+      - 'cyber.ico'
+      - 'scripts/capture-portable.cjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-ai-v4-publish
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test and build Windows x64
+        shell: pwsh
+        run: |
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $env:CGO_ENABLED='0'
+          go build -trimpath -ldflags '-H windowsgui -s -w -X main.edition=universal' -o dist/LocalAI-Windows-x64.exe .
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+      - name: Authenticode signing if a certificate is configured
+        shell: pwsh
+        env:
+          CERTIFICATE: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+        run: |
+          if (-not $env:CERTIFICATE) { Write-Host 'No publisher certificate; Windows build is unsigned.'; exit 0 }
+          $pfx=Join-Path $env:RUNNER_TEMP 'publisher.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx,[Convert]::FromBase64String($env:CERTIFICATE))
+            $sdk=Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse | Where-Object FullName -match '\\x64\\' | Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $sdk) { throw 'SignTool unavailable' }
+            & $sdk.FullName sign /fd SHA256 /f $pfx /p $env:CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 dist/LocalAI-Windows-x64.exe
+            if ($LASTEXITCODE -ne 0) { throw 'Authenticode signing failed' }
+            & $sdk.FullName verify /pa dist/LocalAI-Windows-x64.exe
+            if ($LASTEXITCODE -ne 0) { throw 'Authenticode verification failed' }
+          } finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-binaries
+          path: dist/*
+          if-no-files-found: error
+      - name: Capture actual v4 Windows windows
+        continue-on-error: true
+        shell: powershell
+        run: |
+          Remove-Item docs/screenshots -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item dist/LocalAI-Windows-x64.exe downloads/LocalAI_Universal_Setup.exe -Force
+          $hash=(Get-FileHash downloads/LocalAI_Universal_Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content downloads/SHA256SUMS.txt "$hash  downloads/LocalAI_Universal_Setup.exe"
+          ./scripts/capture-screenshots.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screenshots
+          path: docs/screenshots/*.png
+          if-no-files-found: ignore
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test and build Linux
+        run: |
+          go test ./...
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o dist/LocalAI-Linux-x64 .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags '-s -w' -o dist/LocalAI-Linux-arm64 .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-binaries
+          path: dist/*
+          if-no-files-found: error
+      - name: Capture actual Linux application
+        continue-on-error: true
+        run: |
+          npm install --prefix "$RUNNER_TEMP/capture" --no-save playwright
+          NODE_PATH="$RUNNER_TEMP/capture/node_modules" node scripts/capture-portable.cjs ./dist/LocalAI-Linux-x64 linux "$RUNNER_TEMP/screenshots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-screenshots
+          path: ${{ runner.temp }}/screenshots/*.png
+          if-no-files-found: ignore
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test, build and ad-hoc sign macOS executables
+        run: |
+          go test ./...
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o dist/LocalAI-macOS-Intel .
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags '-s -w' -o dist/LocalAI-macOS-Apple-Silicon .
+          for f in dist/*; do
+            codesign --force --sign - --timestamp=none "$f"
+            codesign --verify --strict "$f"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-binaries
+          path: dist/*
+          if-no-files-found: error
+      - name: Capture actual macOS application
+        continue-on-error: true
+        run: |
+          npm install --prefix "$RUNNER_TEMP/capture" --no-save playwright
+          binary=./dist/LocalAI-macOS-Apple-Silicon
+          if [ "$(uname -m)" = x86_64 ]; then binary=./dist/LocalAI-macOS-Intel; fi
+          NODE_PATH="$RUNNER_TEMP/capture/node_modules" node scripts/capture-portable.cjs "$binary" macos "$RUNNER_TEMP/screenshots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-screenshots
+          path: ${{ runner.temp }}/screenshots/*.png
+          if-no-files-found: ignore
+  publish:
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-binaries'
+          merge-multiple: true
+          path: dist
+      - name: Assemble release files
+        run: |
+          set -euo pipefail
+          for f in LocalAI-Windows-x64.exe LocalAI-Linux-x64 LocalAI-Linux-arm64 LocalAI-macOS-Intel LocalAI-macOS-Apple-Silicon; do test -s "dist/$f"; done
+          chmod +x dist/LocalAI-Linux-* dist/LocalAI-macOS-*
+          # ZIP copies preserve executable permissions on macOS and Linux.
+          for f in dist/LocalAI-Linux-* dist/LocalAI-macOS-*; do (cd dist && zip -q "$(basename "$f").zip" "$(basename "$f")"); done
+          zip -q -r dist/LocalAI-v4-source.zip *.go go.mod portable.html cyber.ico README.md scripts .github
+          (cd dist && sha256sum LocalAI-* > SHA256SUMS.txt)
+      - name: Publish v4 as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v4.0 >/dev/null 2>&1; then
+            gh release upload v4.0 dist/* --clobber
+            gh release edit v4.0 --latest
+          else
+            gh release create v4.0 dist/* --target "${GITHUB_SHA}" --latest --title "Local AI Universal v4.0" --notes "Windows x64, macOS Intel/Apple Silicon, Linux x64/ARM64. Standard and Uncensored model types. macOS binaries are ad-hoc signed, not notarized. Windows Authenticode requires a configured publisher certificate. Linux downloads include SHA-256 checksums. Ollama must be installed separately on macOS and Linux."
+          fi
+      - name: Replace legacy Windows download links with v4
+        run: |
+          cp dist/LocalAI-Windows-x64.exe downloads/LocalAI_Universal_Setup.exe
+          sha256sum downloads/LocalAI_Universal_Setup.exe > downloads/SHA256SUMS.txt
+          rm -f downloads/AI-local-model-analyzer-and-installer.zip
+          zip -q -r downloads/AI-local-model-analyzer-and-installer.zip *.go go.mod portable.html cyber.ico README.md scripts downloads/LocalAI_Universal_Setup.exe downloads/SHA256SUMS.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add downloads
+          if ! git diff --cached --quiet; then git commit -m "Replace Windows v3 downloads with v4"; git pull --rebase origin main; git push origin HEAD:main; fi
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-screenshots'
+          merge-multiple: true
+          path: docs/v4-screenshots
+        continue-on-error: true
+      - name: Publish only actual v4 screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p docs/v4-screenshots
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path('docs/v4-screenshots')
+          names=[
+              ('hardware-advisor.png','Windows — hardware advisor and model type'),
+              ('model-results.png','Windows — actual model analysis'),
+              ('download-progress.png','Windows — actual download progress'),
+              ('linux-advisor.png','Linux — actual local application'),
+              ('linux-model-type.png','Linux — Uncensored selected'),
+              ('linux-results.png','Linux — actual analysis result'),
+              ('macos-advisor.png','macOS — actual local application'),
+              ('macos-model-type.png','macOS — Uncensored selected'),
+              ('macos-results.png','macOS — actual analysis result')]
+          images=[f'![{label}](docs/v4-screenshots/{name})' for name,label in names if (root/name).is_file() and (root/name).stat().st_size>1000]
+          if not images:
+              print('No successful captures; README remains honest.')
+          else:
+              p=Path('README.md')
+              block='<!-- v4-screenshots:start -->\nActual screenshots of v4 running on GitHub-hosted test systems. No reconstructed UI images. Hardware and model availability reflect the test environment.\n\n'+'\n\n'.join(images)+'\n<!-- v4-screenshots:end -->'
+              p.write_text(re.sub(r'<!-- v4-screenshots:start -->.*?<!-- v4-screenshots:end -->',lambda _:block,p.read_text(),flags=re.S))
+          PY
+          git add README.md docs/v4-screenshots
+          if ! git diff --cached --quiet; then git commit -m "Add actual v4 application screenshots"; git pull --rebase origin main; git push origin HEAD:main; fi

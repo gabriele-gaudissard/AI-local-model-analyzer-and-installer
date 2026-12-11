@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -47,7 +48,11 @@ func appDir() string {
 	if universal() {
 		name = "LocalAI-Universal"
 	}
-	return filepath.Join(os.Getenv("LOCALAPPDATA"), name)
+	if root := os.Getenv("LOCALAPPDATA"); root != "" { return filepath.Join(root, name) }
+	root, err := os.UserConfigDir()
+	if err != nil { root = os.TempDir() }
+	if runtime.GOOS == "darwin" || runtime.GOOS == "linux" { return filepath.Join(root, name) }
+	return filepath.Join(root, name)
 }
 func configPath() string { return filepath.Join(appDir(), "config.json") }
 func loadConfig() Config {
@@ -220,7 +225,7 @@ func elapsed(d time.Duration) string {
 }
 
 func modelSupportsThink(tag string) bool {
-	for _, m := range models {
+	for _, m := range allModels() {
 		if strings.HasPrefix(tag, "hf.co/"+m.Repo+":") {
 			return m.Think
 		}

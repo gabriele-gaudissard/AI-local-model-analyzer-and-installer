@@ -1,67 +1,87 @@
 # AI Local Model Analyzer and Installer
 
-**Find the right local AI model for your hardware — and install it without using a terminal.**
+**Find the right local AI model for your hardware — and install it without using a terminal on Windows.**
 
-A Windows x64 model advisor and graphical installer for Ollama and community-modified GGUF models hosted on Hugging Face.
+Local AI Universal v4.0 is a cross-platform model advisor and graphical installer for Ollama and GGUF models. It replaces v3 as the current version. Windows retains the native interface; macOS and Linux open a local browser-based interface from a single executable.
 
-## Download
+## Download v4.0
 
-[Download the Windows x64 installer (.exe)](downloads/LocalAI_Universal_Setup.exe) · [SHA-256 checksum](downloads/SHA256SUMS.txt)
+| Platform | Architecture | Single executable |
+| --- | --- | --- |
+| Windows 10/11 | x64 | [LocalAI-Windows-x64.exe](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-Windows-x64.exe) |
+| macOS | Apple Silicon (ARM64) | [LocalAI-macOS-Apple-Silicon.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-macOS-Apple-Silicon.zip) |
+| macOS | Intel (x64) | [LocalAI-macOS-Intel.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-macOS-Intel.zip) |
+| Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-Linux-x64.zip) |
+| Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-Linux-arm64.zip) |
 
-[Download the complete v3.0 Windows installer and source package (ZIP)](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/raw/main/downloads/AI-local-model-analyzer-and-installer.zip)
+[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-256 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/SHA256SUMS.txt) · [v4 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.0/LocalAI-v4-source.zip)
 
-Extract the archive and open `downloads/LocalAI_Universal_Setup.exe`. It contains the complete Go sources, installer and SHA-256 checksum.
+Links become available after the v4 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
 
 ## Features
 
-- Automatic hardware detection or manual CPU, GPU, RAM, dedicated VRAM, CPU core and disk configuration.
-- Model ranking based on intended use: everyday chat, coding, reasoning or creative writing.
-- Speed, balanced and capability preferences.
-- Analyze-only and analyze-and-install modes.
-- Curated catalog of 33 repository entries and five candidate quantizations, subject to availability.
-- Live Hugging Face metadata checks for file sizes and available GGUF variants.
-- Automatic Ollama setup when required; reuse existing installations and models.
-- Downloaded GB / total GB, percentage, transfer speed, estimated remaining time and elapsed time.
-- Desktop shortcut and local chat with streaming, stop, new conversation, optional reasoning and CPU-only generation.
+- Automatic or manual CPU, GPU, RAM, dedicated VRAM, CPU core and disk configuration.
+- **Model type** dropdown: **Standard** (default) or **Uncensored** (community-modified models).
+- 23 standard catalog entries and 33 community-modified entries; five candidate quantizations. Availability is checked live; unavailable files are excluded from verified installation.
+- Recommendations for everyday chat, coding, reasoning or creative writing, with Speed, Balanced and Capability priorities.
+- Analyze without installing; select a verified candidate to download through Ollama.
+- Downloaded GB / total GB, percentage, speed and estimated remaining time.
+- Local chat with streaming, stop, new conversation, optional reasoning and CPU-only generation.
+- Native Windows UI; local browser UI for macOS and Linux (no cloud UI server).
 
 ## Screenshots
 
-<!-- actual-screenshots:start -->
-Screenshots captured from the published Windows executable running on a Windows GitHub-hosted virtual machine. Hardware and download values reflect that test environment; no UI mockups or reconstructed images are used.
+<!-- v4-screenshots:start -->
+Only actual captures of the v4 executable will appear here. The release workflow captures the running application on supported test systems; previous v3 illustrations are not used.
+<!-- v4-screenshots:end -->
 
-![Hardware advisor — actual Windows window](docs/screenshots/hardware-advisor.png)
+## Getting started
 
-![Model analysis — actual Windows window](docs/screenshots/model-results.png)
+### Windows
 
-![Download progress — actual Windows window](docs/screenshots/download-progress.png)
-<!-- actual-screenshots:end -->
+Run the EXE, enter or auto-detect your hardware, choose Model type, Primary use and Priority, then analyze and install a verified recommendation. The existing Windows setup can install Ollama and create the desktop shortcut.
 
-## Requirements
+### macOS and Linux
 
-Windows 10/11 x64. RAM, VRAM and free disk space depend on the selected model. Internet access is needed for metadata and initial installation; local chat works offline afterward.
+1. Download the matching ZIP and extract the single executable.
+2. Install Ollama from [the official website](https://ollama.com/download) if it is not already installed.
+3. Launch the executable. If needed, use the terminal in the extracted directory:
 
-## How to use
+```sh
+chmod +x LocalAI-macOS-Apple-Silicon
+./LocalAI-macOS-Apple-Silicon
+```
 
-1. Open the Windows installer.
-2. Select **Auto-detect hardware** or enter the hardware details manually.
-3. Choose your primary use and performance priority.
-4. Select **Analyze only** to view compatible models, or **Analyze & install** to review and install the recommendation.
-5. Setup downloads missing components and creates a desktop shortcut.
+Replace the filename with your architecture's executable. On Linux, a file manager may also offer an executable permission setting. The app opens a browser window at a randomly selected loopback port and prints its URL if automatic opening fails. Keep the executable running while using the app; close the launcher process to stop the interface. An existing Ollama service may continue running independently.
 
-## How model selection works
+Apple Silicon uses unified memory, so the hardware estimator conservatively counts it once as system RAM. Linux automatically detects NVIDIA VRAM when nvidia-smi is available; other GPU memory can be entered manually. Intel Mac discrete VRAM can also be entered manually. Ollama determines actual GPU support.
 
-The advisor estimates memory and disk requirements using model metadata, quantization and context settings. It avoids double-counting shared integrated GPU memory. Rankings are heuristic estimates, not measured benchmarks. Model behavior, licensing and actual compatibility vary.
+## Signing and verification
+
+- Windows: the build supports Authenticode when a legitimate publisher PFX certificate is configured; otherwise it is unsigned. An unsigned build may trigger SmartScreen. A signature is not a guarantee of safety.
+- macOS: build workflow ad-hoc signs and verifies both architectures. This is **not** Apple Developer ID signing or notarization, so Gatekeeper can still warn or block.
+- Linux: SHA-256 checksums are provided, not a publisher signature.
+- Verify a downloaded file against the SHA-256 manifest. For example, on macOS run `shasum -a 256 FILENAME`, on Linux `sha256sum FILENAME`, and on Windows PowerShell `Get-FileHash FILENAME -Algorithm SHA256`.
+
+Do not disable operating-system security checks globally. Full publisher signing/notarization requires credentials from the appropriate certificate authority or Apple Developer Program.
+
+## Model selection
+
+The advisor estimates memory and disk requirements from model metadata, quantization and context length. It avoids double-counting integrated GPU memory. Rankings are heuristics, not measured benchmarks. A Standard model is not intentionally modified to remove refusals; Uncensored denotes community modifications, not a guarantee of any specific behavior. Check model cards, licenses and intended use before downloading. Only live-verified GGUF file variants can be installed from the advisor.
 
 ## Build from source
 
-Extract the downloaded source package. Go 1.23 or later is required. From the project directory on Linux or macOS:
+Go 1.23 or newer. From the project root:
 
 ```sh
 go test ./...
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags '-H windowsgui -s -w -X main.edition=universal' -o LocalAI_Universal_Setup.exe .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags '-H windowsgui -s -w -X main.edition=universal' -o LocalAI-Windows-x64.exe .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o LocalAI-Linux-x64 .
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o LocalAI-macOS-Apple-Silicon .
 ```
+
+Change GOARCH for Intel Mac or Linux ARM64. The v4 workflow tests the shared Go code, builds the target executables and attempts actual UI captures; this is not a substitute for end-to-end testing on every physical machine.
 
 ## Privacy and limitations
 
-Hardware data is processed locally. The app contacts Hugging Face for public metadata and Ollama for installation and model downloads. Chat uses the local Ollama endpoint at `127.0.0.1:11434`. Community-modified models do not guarantee absence of refusals or accurate output. Review each model's license and model card. No weights are bundled. This project is not affiliated with Ollama or Hugging Face.
-
+Hardware data is processed locally. The app requests public metadata from Hugging Face and uses the local Ollama endpoint at `127.0.0.1:11434` for model downloads and chat. The portable UI binds only to loopback and uses a random session token for its API. Initial installation and metadata checks need internet access; installed models can chat offline. No model weights are bundled. This project is not affiliated with Ollama or Hugging Face.

@@ -11,6 +11,7 @@ import (
 )
 
 var labels, fields []uintptr
+var wType uintptr
 var wLogo, wTitle, wIntro, wDetect, wAnalyze, wInstall, wResult, wStatus, wUse, wPriority, wIntegrated, wChoice, wInstallSelected uintptr
 var wizardControls []uintptr
 var candidates []Candidate
@@ -63,6 +64,8 @@ func initWizard(logo uintptr) {
 	labels = append(labels, add("STATIC", "Primary use", 0, 0, 0), add("STATIC", "Priority", 0, 0, 0))
 	wUse = combo([]string{"Daily use", "Coding", "Research / reasoning", "Creative writing"}, 322)
 	wPriority = combo([]string{"Balanced", "Speed", "Capability"}, 323)
+	labels = append(labels, add("STATIC", "Model type", 0, 0, 0))
+	wType = combo([]string{"Standard", "Uncensored"}, 324)
 	wDetect = add("BUTTON", "Auto-detect hardware", wsTab, 0, 300)
 	wAnalyze = add("BUTTON", "Analyze only", wsTab, 0, 301)
 	wInstall = add("BUTTON", "Analyze & install", wsTab, 0, 302)
@@ -91,10 +94,12 @@ func wizardLayout() {
 		pos(fields[i], x, y+24, half, 28)
 	}
 	pos(wIntegrated, 20, 279, w-40, 24)
-	pos(labels[6], 20, 311, half, 23)
-	pos(labels[7], 20+half+20, 311, half, 23)
-	pos(wUse, 20, 335, half, 180)
-	pos(wPriority, 20+half+20, 335, half, 180)
+	third := (w-80)/3
+	for i, ctl := range []uintptr{wUse, wPriority, wType} {
+		x := 20+i*(third+20)
+		pos(labels[6+i], x, 311, third, 23)
+		pos(ctl, x, 335, third, 180)
+	}
 	pos(wDetect, 20, 378, 225, 36)
 	pos(wAnalyze, 255, 378, 165, 36)
 	pos(wInstall, 430, 378, 205, 36)
@@ -186,7 +191,7 @@ func startWizardWork(detect, install bool) {
 	mu.Unlock()
 	var h Hardware
 	var e error
-	use, priority := "", ""
+	use, priority, kind := "", "", "Standard"
 	if !detect {
 		h, e = readHardware()
 		if e != nil {
@@ -198,6 +203,7 @@ func startWizardWork(detect, install bool) {
 		}
 		use = choiceText(wUse)
 		priority = choiceText(wPriority)
+		kind = choiceText(wType)
 		currentPriority = priority
 		autoInstall = install
 	}
@@ -227,14 +233,14 @@ func startWizardWork(detect, install bool) {
 			mu.Unlock()
 			return
 		}
-		v, n := verifiedRank(h, use, priority, func(i, n int) {
+		v, n := verifiedRankType(h, use, priority, kind, func(i, n int) {
 			mu.Lock()
 			work.status = fmt.Sprintf("Checking Hugging Face catalog: %d / %d repositories", i, n)
 			mu.Unlock()
 		})
-		status := fmt.Sprintf("Verified %d/%d repositories; %d fitting file variants. Estimates, not benchmarks.", n, len(models), len(v))
+		status := fmt.Sprintf("Verified %d/%d repositories; %d fitting file variants. Estimates, not benchmarks.", n, len(modelCatalog(kind)), len(v))
 		if len(v) == 0 {
-			v = rank(h, use, priority)
+			v = rankType(h, use, priority, kind)
 			status = "No compatible live-verified files found. Offline estimates only; automatic installation disabled."
 		}
 		mu.Lock()
@@ -280,6 +286,7 @@ func wizardTick() {
 		}
 		active(wUse, false)
 		active(wPriority, false)
+		active(wType, false)
 		active(wIntegrated, false)
 		return
 	}
@@ -288,6 +295,7 @@ func wizardTick() {
 	}
 	active(wUse, true)
 	active(wPriority, true)
+	active(wType, true)
 	active(wIntegrated, true)
 	if !v.complete || v.epoch == lastWorkEpoch {
 		return
@@ -351,8 +359,8 @@ func installCandidate(i int) {
 func wizardCommand(w uintptr) {
 	id := w & 0xffff
 	switch id {
-	case 310, 311, 312, 313, 314, 315, 321, 322, 323:
-		if (id >= 310 && id <= 315 && w>>16 == 0x300) || (id == 321 && w>>16 == 0) || ((id == 322 || id == 323) && w>>16 == 1) {
+	case 310, 311, 312, 313, 314, 315, 321, 322, 323, 324:
+		if (id >= 310 && id <= 315 && w>>16 == 0x300) || (id == 321 && w>>16 == 0) || ((id == 322 || id == 323 || id == 324) && w>>16 == 1) {
 			candidates = nil
 			if wChoice != 0 {
 				send.Call(wChoice, 0x14b, 0, 0)
