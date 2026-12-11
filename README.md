@@ -61,4 +61,3 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags '-H windowsg
 
 Hardware data is processed locally. The app contacts Hugging Face for public metadata and Ollama for installation and model downloads. Chat uses the local Ollama endpoint at `127.0.0.1:11434`. Community-modified models do not guarantee absence of refusals or accurate output. Review each model's license and model card. No weights are bundled. This project is not affiliated with Ollama or Hugging Face.
 
-The installer is unsigned and has not been end-to-end tested on physical Windows hardware. Verify its checksum and inspect the source before running it.
