@@ -1,0 +1,58 @@
+# AI Local Model Analyzer and Installer
+
+**Find the right local AI model for your hardware — and install it without using a terminal.**
+
+A Windows x64 model advisor and graphical installer for Ollama and community-modified GGUF models hosted on Hugging Face.
+
+> **Publication status:** the v3.0 Windows installer and complete Go source package are prepared but are not yet uploaded to this repository. The interface illustrations below are mockups, not screenshots of a running Windows build.
+
+## Features
+
+- Automatic hardware detection or manual CPU, GPU, RAM, dedicated VRAM, CPU core and disk configuration.
+- Model ranking based on intended use: everyday chat, coding, reasoning or creative writing.
+- Speed, balanced and capability preferences.
+- Analyze-only and analyze-and-install modes.
+- Curated catalog of 33 repository entries and five candidate quantizations, subject to availability.
+- Live Hugging Face metadata checks for file sizes and available GGUF variants.
+- Automatic Ollama setup when required; reuse existing installations and models.
+- Downloaded GB / total GB, percentage, transfer speed, estimated remaining time and elapsed time.
+- Desktop shortcut and local chat with streaming, stop, new conversation, optional reasoning and CPU-only generation.
+
+## Interface previews
+
+Illustrative mockups with example hardware and download values.
+
+![Hardware advisor mockup](docs/hardware-advisor.svg)
+
+![Download progress mockup](docs/download-progress.svg)
+
+## Requirements
+
+Windows 10/11 x64. RAM, VRAM and free disk space depend on the selected model. Internet access is needed for metadata and initial installation; local chat works offline afterward.
+
+## How to use
+
+1. Open the Windows installer.
+2. Select **Auto-detect hardware** or enter the hardware details manually.
+3. Choose your primary use and performance priority.
+4. Select **Analyze only** to view compatible models, or **Analyze & install** to review and install the recommendation.
+5. Setup downloads missing components and creates a desktop shortcut.
+
+## How model selection works
+
+The advisor estimates memory and disk requirements using model metadata, quantization and context settings. It avoids double-counting shared integrated GPU memory. Rankings are heuristic estimates, not measured benchmarks. Model behavior, licensing and actual compatibility vary.
+
+## Build from source
+
+Once the complete source package is uploaded, Go 1.23 or later is required. From the project directory on Linux or macOS:
+
+```sh
+go test ./...
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags '-H windowsgui -s -w -X main.edition=universal' -o LocalAI_Universal_Setup.exe .
+```
+
+## Privacy and limitations
+
+Hardware data is processed locally. The app contacts Hugging Face for public metadata and Ollama for installation and model downloads. Chat uses the local Ollama endpoint at `127.0.0.1:11434`. Community-modified models do not guarantee absence of refusals or accurate output. Review each model's license and model card. No weights are bundled. This project is not affiliated with Ollama or Hugging Face.
+
+The installer is unsigned and has not been end-to-end tested on physical Windows hardware. Verify its checksum and inspect the source before running it.
