@@ -14,9 +14,9 @@ Local AI Universal v4.1 is a cross-platform model advisor and graphical installe
 | Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-Linux-x64.zip) |
 | Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-Linux-arm64.zip) |
 
-[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-289 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/SHA256SUMS.txt) · [v4 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-v4.1-source.zip)
+[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-256 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/SHA256SUMS.txt) · [v4.1 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-v4.1-source.zip)
 
-Links become available after the v4 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
+Links become available after the v4.1 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
 
 ## Features
 
