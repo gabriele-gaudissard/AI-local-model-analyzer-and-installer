@@ -34,7 +34,21 @@ Links become available after the v4.4 build and release workflow succeeds. Each 
 ## Screenshots
 
 <!-- v4.4-screenshots:start -->
-Only actual captures of the v4.4 executable are published here after successful capture.
+Actual screenshots of v4.4 running on GitHub-hosted test systems. No reconstructed UI images. Hardware and model availability reflect the test environment.
+
+![Windows — hardware advisor and model type](docs/v4.4-screenshots/hardware-advisor.png)
+
+![Windows — actual model analysis](docs/v4.4-screenshots/model-results.png)
+
+![Windows — actual download progress](docs/v4.4-screenshots/download-progress.png)
+
+![Linux — actual Italian interface](docs/v4.4-screenshots/linux-italian.png)
+
+![Linux — actual local application](docs/v4.4-screenshots/linux-advisor.png)
+
+![Linux — Uncensored selected](docs/v4.4-screenshots/linux-model-type.png)
+
+![Linux — actual analysis result](docs/v4.4-screenshots/linux-results.png)
 <!-- v4.4-screenshots:end -->
 
 ## Getting started
