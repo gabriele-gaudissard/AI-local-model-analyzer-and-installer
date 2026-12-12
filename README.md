@@ -2,52 +2,40 @@
 
 **Find the right local AI model for your hardware — and install it without using a terminal on Windows.**
 
-Local AI Universal v4.2 is a cross-platform model advisor and graphical installer for Ollama and GGUF models. It replaces v4.1 as the current version. Windows retains the native interface; macOS and Linux open a local browser-based interface from a single executable.
+Local AI Universal v4.3 is a cross-platform model advisor and graphical installer for Ollama and GGUF models. It replaces v4.2 as the current version. Windows retains the native interface; macOS and Linux open a local browser-based interface from a single executable.
 
-## Download v4.2
+## Download v4.3
 
 | Platform | Architecture | Single executable |
 | --- | --- | --- |
-| Windows 10/11 | x64 | [LocalAI-Windows-x64.exe](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-Windows-x64.exe) |
-| macOS | Apple Silicon (ARM64) | [LocalAI-macOS-Apple-Silicon.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-macOS-Apple-Silicon.zip) |
-| macOS | Intel (x64) | [LocalAI-macOS-Intel.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-macOS-Intel.zip) |
-| Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-Linux-x64.zip) |
-| Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-Linux-arm64.zip) |
+| Windows 10/11 | x64 | [LocalAI-Windows-x64.exe](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-Windows-x64.exe) |
+| macOS | Apple Silicon (ARM64) | [LocalAI-macOS-Apple-Silicon.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-macOS-Apple-Silicon.zip) |
+| macOS | Intel (x64) | [LocalAI-macOS-Intel.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-macOS-Intel.zip) |
+| Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-Linux-x64.zip) |
+| Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-Linux-arm64.zip) |
 
-[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-256 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/SHA256SUMS.txt) · [v4.2 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-v4.2-source.zip)
+[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-256 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/SHA256SUMS.txt) · [v4.3 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-v4.3-source.zip)
 
-Links become available after the v4.2 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
+Links become available after the v4.3 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
 
 ## Features
 
 - Automatic or manual CPU, GPU, RAM, dedicated VRAM, CPU core and disk configuration.
 - **Model type** dropdown: **Standard** (default) or **Uncensored** (community-modified models).
-- 79 standard catalog entries and 73 community-modified entries (152 built in); 21 candidate quantizations. Up to 120 additional public repositories per selected model type are discovered dynamically on each analysis. Availability is checked live; unavailable files are excluded from verified installation.
+- 83 standard catalog entries and 75 community-modified entries (158 built in); 21 candidate quantizations. Up to 120 additional public repositories per selected model type are discovered dynamically on each analysis. Availability is checked live; unavailable files are excluded from verified installation.
 - Recommendations for everyday chat, coding, reasoning or creative writing, with Speed, Balanced and Capability priorities.
 - Analyze without installing; select a verified candidate to download through Ollama.
 - Downloaded GB / total GB, percentage, speed and estimated remaining time.
 - Personalized saved generation profiles for daily use, coding, reasoning and creative writing, with hardware-fitted context, output budget, sampling and CPU thread count.
-- Local chat with streaming, stop, new conversation, optional reasoning and CPU-only generation. English commands: /help, /new, /settings, /stop.
+- Local chat with streaming, stop, new conversation, optional reasoning and CPU-only generation. English commands: /help, /new, /settings, /save, /stop.
 - Persistent chat launchers: Windows desktop shortcut, macOS Desktop .command, Linux application-menu entry and desktop shortcut when available.
 - Native Windows UI; local browser UI for macOS and Linux (no cloud UI server).
 
 ## Screenshots
 
-<!-- v4.2-screenshots:start -->
-Actual screenshots of v4.2 running on GitHub-hosted test systems. No reconstructed UI images. Hardware and model availability reflect the test environment.
-
-![Windows — hardware advisor and model type](docs/v4.2-screenshots/hardware-advisor.png)
-
-![Windows — actual model analysis](docs/v4.2-screenshots/model-results.png)
-
-![Windows — actual download progress](docs/v4.2-screenshots/download-progress.png)
-
-![Linux — actual local application](docs/v4.2-screenshots/linux-advisor.png)
-
-![Linux — Uncensored selected](docs/v4.2-screenshots/linux-model-type.png)
-
-![Linux — actual analysis result](docs/v4.2-screenshots/linux-results.png)
-<!-- v4.2-screenshots:end -->
+<!-- v4.3-screenshots:start -->
+Only actual captures of the v4.3 executable are published here after successful capture.
+<!-- v4.3-screenshots:end -->
 
 ## Getting started
 
@@ -89,6 +77,16 @@ The context is limited by the hardware fit (2K–16K), output budget depends on 
 - Verify a downloaded file against the SHA-256 manifest. For example, on macOS run `shasum -a 256 FILENAME`, on Linux `sha256sum FILENAME`, and on Windows PowerShell `Get-FileHash FILENAME -Algorithm SHA256`.
 
 Do not disable operating-system security checks globally. Full publisher signing/notarization requires credentials from the appropriate certificate authority or Apple Developer Program.
+
+## Reliability and privacy improvements in v4.3
+
+- Up to three automatic retries for interrupted model pulls and transient connection/server failures, with 2/5/10 second backoff. Ollama handles reusable partial layers. Invalid requests, unsupported models and disk errors are not intentionally retried.
+- Local chat requests never follow HTTP redirects. Settings are written atomically, and invalid or missing saved settings no longer silently select a different model when opening chat.
+- Installed Ollama metadata can lower the context limit and correct reasoning support when available. Hardware estimates remain heuristics.
+- Chat requests retain recent complete turns within an approximate context budget, reserve output space and reject oversized new prompts instead of silently cutting them. The budget is an estimate, not the model tokenizer.
+- Type /save to export the visible chat as a UTF-8 text file in the per-user configuration directory. Exported chats are local plaintext; no automatic chat logging.
+- Successful GGUF metadata checks are cached in memory for ten minutes. Catalog availability remains subject to change.
+- Added regression tests for retries, configuration validation, context handling and model capabilities.
 
 ## Model selection
 

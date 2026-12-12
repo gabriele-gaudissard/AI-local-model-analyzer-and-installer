@@ -82,6 +82,10 @@ var standardModels = []Model{
 	{"bartowski/ibm-granite_granite-3.3-2b-instruct-GGUF", "Granite 3.3 2B", 2, 2, 3.7, 4.2, 3.5, false},
 	{"bartowski/microsoft_Phi-3.5-mini-instruct-GGUF", "Phi 3.5 Mini", 3.8, 3.8, 5.1, 5.4, 5.2, false},
 	{"ggml-org/Qwen4-35B-A3B-GGUF", "Qwen4 35B-A3B GGML", 56, 3, 9.5, 9.5, 9.5, true},
+	{"bartowski/HuggingFaceTB_SmolLM3-3B-GGUF", "SmolLM3 3B", 3, 3, 5, 4.7, 5, false},
+	{"ggml-org/SmolLM3-3B-GGUF", "SmolLM3 3B (GGML)", 3, 3, 5, 4.7, 5, false},
+	{"unsloth/Olmo-3-7B-Instruct-GGUF", "Olmo 3 7B Instruct", 7, 7, 6.6, 6.3, 6.6, false},
+	{"unsloth/gemma-3n-E4B-it-GGUF", "Gemma 3n E4B", 8, 8, 6.3, 5.8, 6, false},
 }
 
 func modelCatalog(kind string) []Model {

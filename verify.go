@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"sync"
 )
 
 type HFFile struct {
@@ -19,6 +20,15 @@ type HFFile struct {
 
 var hfClient = &http.Client{Timeout: 12 * time.Second}
 
+type sizeCacheEntry struct{ sizes map[string]float64; at time.Time }
+var sizeCache=struct{sync.Mutex; entries map[string]sizeCacheEntry}{entries:map[string]sizeCacheEntry{}}
+func cachedSizes(ctx context.Context,repo string)(map[string]float64,error){
+ sizeCache.Lock();v,ok:=sizeCache.entries[repo];sizeCache.Unlock()
+ if ok&&time.Since(v.at)<10*time.Minute{return v.sizes,nil}
+ sizes,e:=sizesFor(ctx,repo)
+ if e==nil&&len(sizes)>0{sizeCache.Lock();if len(sizeCache.entries)>=512{sizeCache.entries=map[string]sizeCacheEntry{}};sizeCache.entries[repo]=sizeCacheEntry{sizes,time.Now()};sizeCache.Unlock()}
+ return sizes,e
+}
 func sizesFor(ctx context.Context, repo string) (map[string]float64, error) {
 	req, e := http.NewRequestWithContext(ctx, "GET", "https://huggingface.co/api/models/"+repo+"/tree/main", nil)
 	if e != nil {
@@ -77,7 +87,7 @@ func verifiedRankType(h Hardware, use, priority, kind string, progress func(int,
 	ctx, cancel := context.WithTimeout(context.Background(), 85*time.Second)
 	defer cancel()
 	for _, m := range catalog {
-		go func(m Model) { sem <- struct{}{}; s, e := sizesFor(ctx, m.Repo); <-sem; ch <- report{m, s, e} }(m)
+		go func(m Model) { sem <- struct{}{}; s, e := cachedSizes(ctx, m.Repo); <-sem; ch <- report{m, s, e} }(m)
 	}
 	var result []Candidate
 	checked := 0
@@ -96,6 +106,6 @@ func verifiedRankType(h Hardware, use, priority, kind string, progress func(int,
 		}
 		progress(i+1, len(catalog))
 	}
-	sort.SliceStable(result, func(i, j int) bool { return result[i].Score > result[j].Score })
+	sort.SliceStable(result, func(i, j int) bool { if result[i].Score==result[j].Score{return result[i].Tag()<result[j].Tag()};return result[i].Score > result[j].Score })
 	return result, checked, len(catalog)
 }

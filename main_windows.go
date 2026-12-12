@@ -406,7 +406,7 @@ func setup(ctx context.Context) error {
 		var mainDigest string
 		var mainTotal int64
 		var lastPhase string
-		e := pull(ctx, func(p PullEvent) {
+		e := pullResilient(ctx, func(p PullEvent) {
 			if p.Digest != "" && p.Total > 0 {
 				layers[p.Digest] = record{p.Completed, p.Total}
 				if p.Total > mainTotal {
@@ -430,6 +430,8 @@ func setup(ctx context.Context) error {
 			} else if p.Status != lastPhase {
 				lastPhase = p.Status
 				switch {
+				case strings.HasPrefix(p.Status,"Connection interrupted."):
+					setSetup(45,0,false,"Download del modello AI",p.Status)
 				case strings.Contains(p.Status, "verifying"):
 					setSetup(82, 100, true, "Verifica del modello", "Ollama verifica i dati scaricati.")
 				case strings.Contains(p.Status, "writing"):
@@ -455,6 +457,7 @@ func setup(ctx context.Context) error {
 	if universal() {
 		cfg = selectedConfig
 	}
+	cfg = inspectInstalled(ctx,cfg)
 	if e := saveConfig(cfg); e != nil {
 		return e
 	}
@@ -552,6 +555,8 @@ func chatSend() {
 		case "/help": chatState.transcript += crlf(chatHelp)+"\r\n"
 		case "/settings": chatState.transcript += crlf(profileText(chatConfig))+"\r\n"
 		case "/new": chatHistory=nil;chatState.transcript=""
+		case "/save":
+			if path,e:=saveTranscript(chatState.transcript);e!=nil{chatState.transcript+="Export failed: "+e.Error()+"\r\n"}else{chatState.transcript+="Saved chat: "+path+"\r\n"}
 		case "/stop": chatState.transcript += "No generation in progress. Use Stop while generating.\r\n"
 		default: goto sendPrompt
 		}
@@ -624,6 +629,7 @@ func chatSend() {
 			chatState.status = "Pronto"
 		} else {
 			chatHistory = append(m, Message{Role: "assistant", Content: answer.String()})
+			if len(chatHistory)>100{chatHistory=append([]Message(nil),chatHistory[len(chatHistory)-100:]...)}
 			chatState.status = "Pronto"
 			if speed > 0 {
 				chatState.status += fmt.Sprintf(" • %.1f token/s", speed)
@@ -701,7 +707,7 @@ func tick() {
 		active(hSend, s.ready && !s.busy)
 		active(hStop, s.busy && s.cancel != nil)
 		active(hNew, !s.busy)
-		active(hThink, !s.busy && modelSupportsThink(chatConfig.Model))
+		active(hThink, !s.busy && supportsThinking(chatConfig))
 		active(hCPU, !s.busy)
 	} else {
 		mu.Lock()
@@ -881,8 +887,9 @@ func main() {
 		hTitle = child("STATIC", "LOCAL AI", 0, 0, 0)
 		send.Call(hTitle, wmSetFont, titleFont, 1)
 		if modeChat {
-			chatConfig = loadConfig()
-			modelName = chatConfig.Model
+			var cfgErr error
+			chatConfig,cfgErr = readSavedConfig()
+			if cfgErr==nil{modelName=chatConfig.Model}
 			hSub = child("STATIC", chatConfig.Model+" • Modalità locale", 0, 0, 0)
 			hNew = child("BUTTON", "Nuova chat", wsTab, 0, 202)
 			hThink = child("BUTTON", "Ragionamento", wsTab|3, 0, 203)
@@ -902,7 +909,7 @@ func main() {
 			hDetail = child("STATIC", "Connessione...", 0, 0, 0)
 			active(hSend, false)
 			active(hStop, false)
-			chatReady()
+			if cfgErr==nil{chatReady()}else{chatState.status="No valid saved configuration. Run the model installer again."}
 		} else {
 			initSetupControls()
 			beginSetup()

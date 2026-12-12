@@ -88,6 +88,8 @@ var models = []Model{
 	{"mradermacher/Qwen4-35B-A3B-Uncensored-v2-GGUF", "Qwen4 35B-A3B Heretic v2", 56, 3, 9.4, 9.4, 9.4, true},
 	{"mradermacher/Qwen3.5-0.8B-Uncensored-Peymandc-V2-i1-GGUF", "Qwen3.5 0.8B Uncensored v2", 0.8, 0.8, 2.5, 2.5, 2.5, true},
 	{"mradermacher/Qwen3.5-9B-DS-v4-Flash-uncensored-heretic-i1-GGUF", "Qwen3.5 9B Distill Heretic", 9, 9, 7.8, 7.8, 7.9, true},
+	{"mradermacher/SmolLM3-3B-gabliterated-GGUF", "SmolLM3 3B Gabliterated", 3, 3, 4.9, 4.6, 4.9, false},
+	{"mradermacher/Huihui-SmolLM3-3B-abliterated-GGUF", "SmolLM3 3B Huihui", 3, 3, 4.9, 4.6, 4.9, false},
 }
 
 type Hardware struct {

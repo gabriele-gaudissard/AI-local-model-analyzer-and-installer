@@ -36,6 +36,8 @@ type Config struct {
 	Use string `json:"use,omitempty"`
 	Priority string `json:"priority,omitempty"`
 	Think   bool    `json:"think"`
+	ThinkKnown bool `json:"think_known,omitempty"`
+	ThinkSupported bool `json:"think_supported,omitempty"`
 	Options Options `json:"options"`
 }
 
@@ -59,24 +61,17 @@ func appDir() string {
 }
 func configPath() string { return filepath.Join(appDir(), "config.json") }
 func loadConfig() Config {
-	c := defaults()
-	if b, e := os.ReadFile(configPath()); e == nil {
-		var v Config
-		if json.Unmarshal(b, &v) == nil && (v.Model == modelName || (universal() && strings.HasPrefix(v.Model, "hf.co/"))) && v.Options.NumCtx >= 2048 && v.Options.NumCtx <= 16384 && v.Options.NumPredict > 0 {
-			c = v
-		}
-	}
-	return c
+	if c,e:=readSavedConfig();e==nil{return c};return defaults()
 }
 func saveConfig(c Config) error {
 	b, e := json.MarshalIndent(c, "", "  ")
 	if e != nil {
 		return e
 	}
-	return os.WriteFile(configPath(), b, 0600)
+	return atomicWrite(configPath(), b)
 }
 
-var localClient = &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext, ResponseHeaderTimeout: 2 * time.Minute, IdleConnTimeout: 90 * time.Second}}
+var localClient = &http.Client{CheckRedirect:func(req *http.Request, via []*http.Request)error{return http.ErrUseLastResponse},Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext, ResponseHeaderTimeout: 2 * time.Minute, IdleConnTimeout: 90 * time.Second}}
 
 func api(ctx context.Context, method, path string, payload any) (*http.Response, error) {
 	var body io.Reader
@@ -99,7 +94,7 @@ func api(ctx context.Context, method, path string, payload any) (*http.Response,
 	if r.StatusCode >= 300 {
 		defer r.Body.Close()
 		b, _ := io.ReadAll(io.LimitReader(r.Body, 32768))
-		return nil, fmt.Errorf("Ollama HTTP %d: %s", r.StatusCode, strings.TrimSpace(string(b)))
+		return nil, &httpStatusError{r.StatusCode,strings.TrimSpace(string(b))}
 	}
 	return r, nil
 }
@@ -144,7 +139,7 @@ func pull(ctx context.Context, onEvent func(PullEvent)) error {
 		var p PullEvent
 		e = d.Decode(&p)
 		if e == io.EOF {
-			return fmt.Errorf("download terminato senza conferma di successo; riprova")
+			return errPullInterrupted
 		}
 		if e != nil {
 			return e
@@ -173,8 +168,9 @@ type ChatEvent struct {
 }
 
 func chat(ctx context.Context, c Config, m []Message, onEvent func(ChatEvent)) error {
-	payload := map[string]any{"model": c.Model, "messages": m, "stream": true, "options": c.Options, "keep_alive": "5m"}
-	if modelSupportsThink(c.Model) {
+	prepared,e:=prepareMessages(c,m);if e!=nil{return e}
+	payload := map[string]any{"model": c.Model, "messages": prepared, "stream": true, "options": c.Options, "keep_alive": "5m"}
+	if supportsThinking(c) {
 		payload["think"] = c.Think
 	}
 	r, e := api(ctx, "POST", "/api/chat", payload)

@@ -31,4 +31,4 @@ func personalizedConfig(c Candidate, use, priority string, h Hardware) Config {
 func profileText(v Config) string {
 	return fmt.Sprintf("%s / %s | Context: %d | Max output: %d | Temperature: %.2f | Top-p: %.2f | Top-k: %d | Repeat penalty: %.2f | CPU threads: %d | Reasoning: %t",v.Use,v.Priority,v.Options.NumCtx,v.Options.NumPredict,v.Options.Temperature,v.Options.TopP,v.Options.TopK,v.Options.RepeatPenalty,v.Options.NumThread,v.Think)
 }
-const chatHelp = "/help — Show commands\n/new — Clear conversation\n/settings — Show saved model parameters\n/stop — Cancel generation (Stop button also works)\n"
+const chatHelp = "/help — Show commands\n/new — Clear conversation\n/settings — Show saved model parameters\n/save — Export chat locally as text\n/stop — Cancel generation (Stop button also works)\n"
