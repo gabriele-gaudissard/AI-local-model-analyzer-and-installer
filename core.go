@@ -69,7 +69,7 @@ func saveConfig(c Config) error {
 	if e != nil {
 		return e
 	}
-	if e:=storeProfile(c);e!=nil{return e};return atomicWrite(configPath(), b)
+	if e:=storeRecommended(c);e!=nil{return e};if e:=storeProfile(c);e!=nil{return e};return atomicWrite(configPath(), b)
 }
 
 var localClient = &http.Client{CheckRedirect:func(req *http.Request, via []*http.Request)error{return http.ErrUseLastResponse},Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext, ResponseHeaderTimeout: 2 * time.Minute, IdleConnTimeout: 90 * time.Second}}

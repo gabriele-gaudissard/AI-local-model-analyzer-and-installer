@@ -1,0 +1,56 @@
+const {spawn}=require('node:child_process');
+const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const http=require('node:http');
+const {chromium}=require('playwright');
+const [binary,out]=process.argv.slice(2);
+(async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'localai-suite-'));
+ const appdir=path.join(root,'LocalAI-Universal');fs.mkdirSync(appdir,{recursive:true});
+ fs.writeFileSync(path.join(appdir,'config.json'),JSON.stringify({model:'demo:latest',use:'Daily use',priority:'Balanced',think:false,options:{num_ctx:4096,num_predict:1024,temperature:.6,top_p:.9,top_k:40,repeat_penalty:1.05,num_thread:2}}));
+ const env={...process.env,LOCALAPPDATA:root,HOME:root,XDG_DATA_HOME:path.join(root,'data')};
+ const children=[];let browser,server;
+ const names=['demo:latest','coding:latest'];
+ function respond(res,v){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(v))}
+ server=http.createServer(async(req,res)=>{
+  let raw='';for await(const c of req)raw+=c;let b={};try{b=JSON.parse(raw||'{}')}catch{}
+  if(req.url==='/api/version')return respond(res,{version:'0.0-test'});
+  if(req.url==='/api/tags')return respond(res,{models:names.map(name=>({name,size:1234567890}))});
+  if(req.url==='/api/show')return respond(res,{capabilities:['completion','vision'],model_info:{'general.architecture':'demo','demo.context_length':8192}});
+  if(req.url==='/api/ps')return respond(res,{models:[{name:'coding:latest',size:1234567890,size_vram:1000000000}]});
+  if(req.url==='/api/chat'){res.setHeader('Content-Type','application/x-ndjson');res.end(JSON.stringify({message:{role:'assistant',content:'**Test reply**'},done:false})+'\n'+JSON.stringify({message:{role:'assistant',content:''},done:true,eval_count:24,eval_duration:1000000000})+'\n');return}
+  res.statusCode=404;respond(res,{error:'unknown endpoint'});
+ });
+ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(11434,'127.0.0.1',ok)});
+ async function launch(p){
+  const child=spawn(p,['--no-browser'],{env,stdio:['ignore','pipe','inherit']});children.push(child);
+  return new Promise((resolve,reject)=>{let buf='';const timer=setTimeout(()=>reject(Error('Application did not launch')),20000);child.stdout.on('data',x=>{buf+=x;let m=buf.match(/http:\/\/127\.0\.0\.1:\d+\/(?:\?chat=1)?#\w{64}/);if(m){clearTimeout(timer);resolve(m[0])}});child.once('error',reject);child.once('exit',x=>reject(Error('App exited '+x)))})
+ }
+ async function api(url,route,body={}){
+  const u=new URL(url);let r=await fetch(u.origin+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-LocalAI-Token':u.hash.slice(1)},body:JSON.stringify(body)});if(!r.ok)throw Error(route+' '+await r.text());return r.json()
+ }
+ try{
+  const advisor=await launch(binary);
+  if(advisor.includes('?chat=1'))throw Error('Analyzer opened in chat mode');
+  await api(advisor,'shortcut');
+  const installed=path.join(appdir,'LocalAI-Chat');let a=fs.statSync(installed);
+  await api(advisor,'shortcut');let b=fs.statSync(installed);
+  if(a.ino!==b.ino||a.mtimeMs!==b.mtimeMs)throw Error('Chat executable copied twice');
+  const chat=await launch(installed);if(!chat.includes('?chat=1'))throw Error('Installed app did not open directly in chat mode');
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
+  let page=await browser.newPage({viewport:{width:1200,height:950},deviceScaleFactor:1});
+  await page.goto(chat);
+  await page.waitForFunction(()=>document.getElementById('model').options.length===2&&!document.getElementById('send').disabled);
+  await page.locator('#model').selectOption('coding:latest');
+  await page.waitForFunction(()=>document.getElementById('model').value==='coding:latest'&&!document.getElementById('send').disabled);
+  await page.locator('#remember').check();await page.locator('#prompt').fill('Test chat');
+  await page.locator('#send').click();
+  await page.waitForFunction(()=>document.getElementById('transcript').innerText.includes('Test reply')&&document.getElementById('history').options.length===1&&!document.getElementById('send').disabled);
+  const items=await api(chat,'history',{Action:'list'});if(items.length!==1)throw Error('History not saved');
+  const row=await api(chat,'history',{Action:'load',ID:items[0].ID});if(row.Messages.length!==2)throw Error('History incomplete');
+  await page.locator('#benchmark').click();await page.waitForFunction(()=>document.getElementById('info').innerText.includes('24.00 tokens/s')&&!document.getElementById('send').disabled);
+  await page.locator('summary').first().click();await page.locator('#temperature').fill('0.2');await page.locator('#saveSettings').click();
+  await page.waitForFunction(()=>document.getElementById('status').innerText==='Settings saved.'&&!document.getElementById('send').disabled);
+  const backup=await api(chat,'backup');if(!backup.Profiles.some(c=>c.model==='coding:latest'&&c.options.temperature===.2))throw Error('Profile not persisted');
+  fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'chat-application.png'),fullPage:true});
+  console.log('Passed: separate app launch, no duplicate executable, model switch, history, benchmark and profile persistence. Screenshot uses synthetic Ollama responses.');
+ }finally{if(browser)await browser.close();for(const child of children)child.kill();await new Promise(ok=>server.close(ok));fs.rmSync(root,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});

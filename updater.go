@@ -117,7 +117,7 @@ func applyUpdate()error{
   e=os.Rename(candidate,q.Target);if e==nil{break};time.Sleep(500*time.Millisecond)
  }
  if e!=nil{return e}
- args:=[]string{"--skip-update"};if q.Chat{args=append([]string{"--chat"},args...)}
+ args:=[]string{"--skip-update"};if q.Chat{args=append([]string{"--chat"},args...)}else{args=append([]string{"--advisor"},args...)}
  c:=exec.Command(q.Target,args...);configureUpdateProcess(c)
  if e=c.Start();e!=nil{_ = os.Rename(backup,q.Target);return e};_ = c.Process.Release()
  if strings.EqualFold(filepath.Clean(q.Target),filepath.Clean(chatExecutable())){_ = recordChatVersion(q.Target,q.Version)}
@@ -135,6 +135,6 @@ func restartOldAfterFailure(){
  raw,e:=os.ReadFile(filepath.Join(dir,"request.json"));if e!=nil||len(raw)>8192{return}
  var q applyRequest;if json.Unmarshal(raw,&q)!=nil||filepath.Dir(q.Target)!=filepath.Dir(dir)||!isAppBinary(q.Target){return}
  if h,e:=fileDigest(q.Target);e!=nil||h!=q.OldHash{return}
- args:=[]string{"--skip-update"};if q.Chat{args=append([]string{"--chat"},args...)}
+ args:=[]string{"--skip-update"};if q.Chat{args=append([]string{"--chat"},args...)}else{args=append([]string{"--advisor"},args...)}
  c:=exec.Command(q.Target,args...);configureUpdateProcess(c);if c.Start()==nil{_ = c.Process.Release()}
 }

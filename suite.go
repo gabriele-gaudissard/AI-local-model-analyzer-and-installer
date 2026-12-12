@@ -31,6 +31,7 @@ func ensureChatBinary() (string,error){
  target:=chatExecutable()
  if e=os.MkdirAll(appDir(),0700);e!=nil{return "",e}
  if strings.EqualFold(filepath.Clean(src),filepath.Clean(target)){return target,nil}
+ if e:=atomicWrite(filepath.Join(appDir(),"analyzer-path.txt"),[]byte(src));e!=nil{return "",e}
  if st,e:=os.Stat(target);e==nil{
   if !st.Mode().IsRegular()||!isAppBinary(target){return "",fmt.Errorf("Existing chat executable is invalid; inspect it before replacing it.")}
   a,ae:=fileDigest(src);b,be:=fileDigest(target)
@@ -39,7 +40,7 @@ func ensureChatBinary() (string,error){
    var v struct{Version,Hash string}
    if json.Unmarshal(raw,&v)==nil&&be==nil&&v.Hash==b&&(v.Version==appVersion||newer(v.Version,appVersion)){return target,nil}
   }
- }
+ }else if !os.IsNotExist(e){return "",e}
  in,e:=os.Open(src);if e!=nil{return "",e};defer in.Close()
  f,e:=os.CreateTemp(appDir(),".chat-install-*");if e!=nil{return "",e};defer os.Remove(f.Name())
  _,e=io.Copy(f,in);if e==nil{e=f.Chmod(0700)};if e==nil{e=f.Sync()};ce:=f.Close();if e==nil{e=ce};if e!=nil{return "",e}
@@ -129,4 +130,12 @@ func checkLocalModel(ctx context.Context,name string)error{
  if v.RemoteHost!=""||v.RemoteModel!=""{return fmt.Errorf("Cloud models are not supported.")}
  return nil
 }
-func startAnalyzer()error{p,e:=os.Executable();if e!=nil{return e};c:=exec.Command(p,"--advisor");configureUpdateProcess(c);if e=c.Start();e!=nil{return e};return c.Process.Release()}
+func startAnalyzer()error{p,e:=os.Executable();if e!=nil{return e};if raw,x:=os.ReadFile(filepath.Join(appDir(),"analyzer-path.txt"));x==nil&&len(raw)<4096&&filepath.IsAbs(string(raw))&&isAppBinary(string(raw)){p=string(raw)};c:=exec.Command(p,"--advisor");configureUpdateProcess(c);if e=c.Start();e!=nil{return e};return c.Process.Release()}
+
+func recommendedPath(name string)string{return filepath.Join(appDir(),"recommended",digest([]byte(name))+".json")}
+func storeRecommended(c Config)error{b,e:=json.Marshal(c);if e!=nil{return e};return atomicWrite(recommendedPath(c.Model),b)}
+func recommendedProfile(name string)Config{
+ b,e:=os.ReadFile(recommendedPath(name));var c Config
+ if e==nil&&json.Unmarshal(b,&c)==nil&&c.Model==name&&validOptions(c.Options){return c}
+ c=defaults();c.Model=name;return c
+}

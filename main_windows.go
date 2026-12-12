@@ -180,7 +180,7 @@ func finishSetup(e error) {
 		setupState.detail = e.Error() + "\r\nRiprova: le parti già scaricate da Ollama non vengono eliminate."
 	} else {
 		setupState.phase = "Installazione completata"
-		setupState.detail = "Tutto pronto. Il collegamento Local AI è sul desktop."
+		setupState.detail = "Local AI Chat is on your desktop."
 		setupState.step = 100
 		setupState.progress = 100
 		setupState.known = true
@@ -334,12 +334,12 @@ func installOllama(ctx context.Context) error {
 func copySelf() (string,error){return ensureChatBinary()}
 func linkName() string {
 	if universal() {
-		return "Local AI Universal.lnk" // reuse existing shortcut rather than duplicate it
+		return "Local AI Chat.lnk"
 	}
 	return "Local AI.lnk"
 }
 func shortcut(target string) error {
-	out, e := ps(`$ErrorActionPreference='Stop'; $desktop=[Environment]::GetFolderPath('DesktopDirectory'); if(-not $desktop){throw 'Desktop non trovato'}; $shell=New-Object -ComObject WScript.Shell; $link=$shell.CreateShortcut((Join-Path $desktop $env:LOCALAI_LINK)); $link.TargetPath=$env:LOCALAI_TARGET; $link.Arguments='--chat'; $link.WorkingDirectory=[IO.Path]::GetDirectoryName($env:LOCALAI_TARGET); $link.Description=$env:LOCALAI_DESCRIPTION; $link.IconLocation=(Join-Path ([IO.Path]::GetDirectoryName($env:LOCALAI_TARGET)) 'cyber.ico')+',0'; $link.Save(); if(-not (Test-Path (Join-Path $desktop $env:LOCALAI_LINK))){throw 'Collegamento non creato'}; 'OK'`, "LOCALAI_TARGET="+target, "LOCALAI_LINK="+linkName(), "LOCALAI_DESCRIPTION="+translateUI("Local AI - Chat privata"))
+	out, e := ps(`$ErrorActionPreference='Stop'; $desktop=[Environment]::GetFolderPath('DesktopDirectory'); if(-not $desktop){throw 'Desktop non trovato'}; $shell=New-Object -ComObject WScript.Shell; $link=$shell.CreateShortcut((Join-Path $desktop $env:LOCALAI_LINK)); $link.TargetPath=$env:LOCALAI_TARGET; $link.Arguments='--chat'; $link.WorkingDirectory=[IO.Path]::GetDirectoryName($env:LOCALAI_TARGET); $link.Description=$env:LOCALAI_DESCRIPTION; $link.IconLocation=(Join-Path ([IO.Path]::GetDirectoryName($env:LOCALAI_TARGET)) 'cyber.ico')+',0'; $link.Save(); if($env:LOCALAI_LINK -eq 'Local AI Chat.lnk'){ $legacy=Join-Path $desktop 'Local AI Universal.lnk'; if(Test-Path -LiteralPath $legacy){$old=$shell.CreateShortcut($legacy); if($old.TargetPath -eq $env:LOCALAI_TARGET -and $old.Arguments -eq '--chat'){Remove-Item -LiteralPath $legacy -Force}} }; if(-not (Test-Path (Join-Path $desktop $env:LOCALAI_LINK))){throw 'Collegamento non creato'}; 'OK'`, "LOCALAI_TARGET="+target, "LOCALAI_LINK="+linkName(), "LOCALAI_DESCRIPTION="+translateUI("Local AI - Chat privata"))
 	if e != nil || !strings.Contains(out, "OK") {
 		return fmt.Errorf("Collegamento desktop: %s", out)
 	}

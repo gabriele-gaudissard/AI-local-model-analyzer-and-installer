@@ -11,6 +11,7 @@ import(
  "os"
  "path/filepath"
  "regexp"
+ "runtime"
  "sort"
  "strings"
  "time"
@@ -98,7 +99,7 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
   s.Lock();c,configured:=s.cfg,s.hasConfig;s.Unlock()
   if !configured||!engineHas(ctx,c.Model){problem(w,fmt.Errorf("Install a model first."));return}
-  if a.Reset{v:=defaults();c.Options=v.Options;c.Think=false}else{
+  if a.Reset{c=recommendedProfile(c.Model)}else{
    if !validOptions(a.Options)||!contains([]string{"Daily use","Coding","Research / reasoning","Creative writing"},a.Use){problem(w,fmt.Errorf("Invalid saved generation settings"));return}
    c.Options=a.Options;c.Use=a.Use;c.Think=a.Think
   }
@@ -143,14 +144,27 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   s.Lock();c,configured:=s.cfg,s.hasConfig;s.Unlock()
   if !configured{problem(w,fmt.Errorf("Install a model first."));return}
   if e:=checkLocalModel(ctx,c.Model);e!=nil{problem(w,e);return}
-  q,cancel:=context.WithTimeout(ctx,2*time.Minute);defer cancel()
+  q,cancel:=context.WithTimeout(ctx,3*time.Minute);defer cancel()
   c.Options.NumPredict=min(128,c.Options.NumPredict);c.Think=false
-  start:=time.Now();var first time.Duration;var final ChatEvent
-  e:=chat(q,c,[]Message{{Role:"user",Content:"Write a numbered list of twenty everyday household objects, each with a short description."}},func(v ChatEvent){if first==0&&v.Message.Content!=""{first=time.Since(start)};if v.Done{final=v}})
-  if e!=nil{problem(w,e);return}
-  speed:=0.0;if final.EvalDuration>0{speed=float64(final.EvalCount)*1e9/float64(final.EvalDuration)}
+  type measurement struct{ Speed float64; Tokens int64; First,Elapsed int64 }
+  run:=func(cfg Config)(measurement,error){
+   start:=time.Now();var first time.Duration;var final ChatEvent
+   e:=chat(q,cfg,[]Message{{Role:"user",Content:"Write a numbered list of twenty everyday household objects, each with a short description."}},func(v ChatEvent){if first==0&&v.Message.Content!=""{first=time.Since(start)};if v.Done{final=v}})
+   v:=measurement{Tokens:final.EvalCount,First:first.Milliseconds(),Elapsed:time.Since(start).Milliseconds()}
+   if final.EvalDuration>0{v.Speed=float64(final.EvalCount)*1e9/float64(final.EvalDuration)}
+   return v,e
+  }
+  baseline,e:=run(c);if e!=nil{problem(w,e);return}
+  alternate:=c;alternate.Options.NumThread=max(1,min(32,runtime.NumCPU()/2))
+  if alternate.Options.NumThread==c.Options.NumThread{alternate.Options.NumThread=max(1,min(32,runtime.NumCPU()))}
+  recommended:=c.Options.NumThread
+  var comparison measurement
+  if alternate.Options.NumThread!=c.Options.NumThread{
+   if v,e:=run(alternate);e==nil{comparison=v;if v.Tokens>=16&&baseline.Tokens>=16&&baseline.Speed>0&&v.Speed>baseline.Speed*1.1{recommended=alternate.Options.NumThread}}
+  }
+  if ctx.Err()!=nil{problem(w,ctx.Err());return}
   rows,_:=listEngine(q,"/api/ps")
-  jsonOut(w,map[string]any{"tokensPerSecond":speed,"tokens":final.EvalCount,"firstTokenMs":first.Milliseconds(),"elapsedMs":time.Since(start).Milliseconds(),"loaded":rows})
+  jsonOut(w,map[string]any{"tokensPerSecond":baseline.Speed,"tokens":baseline.Tokens,"firstTokenMs":baseline.First,"elapsedMs":baseline.Elapsed,"loaded":rows,"recommendedThreads":recommended,"comparison":comparison})
  })
  mux.HandleFunc("/api/history",func(w http.ResponseWriter,r *http.Request){
   if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
