@@ -338,11 +338,13 @@ func wizardTick() {
 		}
 	}
 }
+var selectedCandidate Candidate
 func installCandidate(i int) {
 	if i < 0 || i >= len(candidates) || !candidates[i].Verified {
 		return
 	}
 	c := candidates[i]
+	selectedCandidate = c
 	modelName = c.Tag()
 	selectedConfig = personalizedConfig(c, currentUse, currentPriority, currentHardware)
 	for _, h := range wizardControls {

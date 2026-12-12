@@ -92,7 +92,7 @@ func jsonOut(w http.ResponseWriter,v any){w.Header().Set("Content-Type","applica
 func problem(w http.ResponseWriter,e error){w.WriteHeader(400);jsonOut(w,map[string]string{"error":translateUI(e.Error())})}
 func decode(w http.ResponseWriter,r *http.Request,v any)error{return json.NewDecoder(http.MaxBytesReader(w,r.Body,2<<20)).Decode(v)}
 func validInput(a analysisInput)bool{
-	return a.RAM>=2&&a.RAM<=4096&&a.VRAM>=0&&a.VRAM<=1024&&a.Disk>0&&a.Disk<=100000&&a.Cores>=1&&a.Cores<=1024&&(!a.Integrated||a.VRAM==0)&&(a.Kind=="Standard"||a.Kind=="Uncensored")&&contains([]string{"Daily use","Coding","Research / reasoning","Creative writing"},a.Use)&&contains([]string{"Balanced","Speed","Capability"},a.Priority)
+	return a.Available>=0&&a.Available<=a.RAM&&a.RAM>=2&&a.RAM<=4096&&a.VRAM>=0&&a.VRAM<=1024&&a.Disk>0&&a.Disk<=100000&&a.Cores>=1&&a.Cores<=1024&&(!a.Integrated||a.VRAM==0)&&(a.Kind=="Standard"||a.Kind=="Uncensored")&&contains([]string{"Daily use","Coding","Research / reasoning","Creative writing"},a.Use)&&contains([]string{"Balanced","Speed","Capability"},a.Priority)
 }
 func contains(a []string,v string)bool{for _,x:=range a{if x==v{return true}};return false}
 func (s *session) acquire() (context.Context,context.CancelFunc,bool) {
@@ -134,12 +134,14 @@ func main(){
 	mux.HandleFunc("/api/install",func(w http.ResponseWriter,r *http.Request){
 		var a struct{Index int;Tag string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
 		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
-		s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();problem(w,fmt.Errorf("Select a live-verified candidate."));return};cfg:=personalizedConfig(s.candidates[a.Index],s.use,s.priority,s.hardware);s.Unlock()
+		s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();problem(w,fmt.Errorf("Select a live-verified candidate."));return};candidate:=s.candidates[a.Index];cfg:=personalizedConfig(candidate,s.use,s.priority,s.hardware);s.Unlock()
 		send:=stream(w);send(map[string]any{"status":"Checking Ollama..."})
 		if e:=portableOllama(ctx);e!=nil{send(map[string]any{"error":e.Error()});return}
 		modelName=cfg.Model
 		var m transferMeter;var largest int64;var digest string
 		if !installed(ctx){
+			send(map[string]any{"status":"Rechecking selected GGUF metadata..."})
+			if e:=recheckCandidate(ctx,candidate);e!=nil{send(map[string]any{"error":e.Error()});return}
 			e:=pullResilient(ctx,func(p PullEvent){
 				event:=map[string]any{"status":p.Status}
 				if p.Total>largest{largest=p.Total;digest=p.Digest;m=transferMeter{}}
@@ -162,7 +164,9 @@ func main(){
 		if e:=decode(w,r,&a);e!=nil||len(a.Messages)==0||len(a.Messages)>101{problem(w,fmt.Errorf("Invalid conversation."));return}
 		for _,m:=range a.Messages{if !contains([]string{"user","assistant"},m.Role){problem(w,fmt.Errorf("Invalid role."));return}}
 		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
-		stopRequest:=context.AfterFunc(r.Context(),func(){s.Lock();if s.cancel!=nil{s.cancel()};s.Unlock()});defer stopRequest()
+		requestCtx,requestCancel:=context.WithCancel(ctx);defer requestCancel()
+		stopRequest:=context.AfterFunc(r.Context(),requestCancel);defer stopRequest()
+		ctx=requestCtx
 		s.Lock();cfg,configured:=s.cfg,s.hasConfig;s.Unlock()
 		if !configured{problem(w,fmt.Errorf("Install a model first."));return}
 		cfg.Think=a.Think&&supportsThinking(cfg);if a.CPU{z:=0;cfg.Options.NumGPU=&z}

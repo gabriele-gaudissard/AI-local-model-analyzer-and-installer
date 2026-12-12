@@ -1,5 +1,5 @@
 package main
-import("context";"errors";"io";"strings";"testing";"time";"os")
+import("context";"errors";"io";"strings";"testing";"time";"os";"net/http")
 func TestRetryTransient(t *testing.T){
  n:=0; e:=retryPull(context.Background(),func(context.Context,func(PullEvent))error{n++;if n<3{return io.ErrUnexpectedEOF};return nil},func(PullEvent){},[]time.Duration{0,0})
  if e!=nil||n!=3{t.Fatal(n,e)}
@@ -32,4 +32,14 @@ func TestAtomicConfigAndExport(t *testing.T){
  b,e:=os.ReadFile(path);if e!=nil||string(b)!="local test"{t.Fatal(string(b),e)}
  if e=os.WriteFile(configPath(),[]byte("broken"),0600);e!=nil{t.Fatal(e)}
  if _,e=readSavedConfig();e==nil{t.Fatal("corrupt config accepted")}
+}
+
+func TestFreshCandidate(t *testing.T){
+ old:=hfClient;defer func(){hfClient=old}()
+ hfClient=&http.Client{Transport:mockRT(func(r *http.Request)(*http.Response,error){
+ return &http.Response{StatusCode:200,Body:io.NopCloser(strings.NewReader(`[{"path":"x.Q4_K_M.gguf","size":3000000000,"type":"file"}]`))},nil
+ })}
+ c:=Candidate{Model:Model{Repo:"test/test"},Quant:Quant{Name:"Q4_K_M"},Size:3,Verified:true}
+ if e:=recheckCandidate(context.Background(),c);e!=nil{t.Fatal(e)}
+ c.Size=2;if e:=recheckCandidate(context.Background(),c);e==nil{t.Fatal("changed size accepted")}
 }

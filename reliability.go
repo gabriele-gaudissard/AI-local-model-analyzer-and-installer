@@ -22,12 +22,12 @@ var errPullInterrupted=errors.New("download ended without success confirmation; 
 func transientPull(e error) bool {
  if errors.Is(e,context.Canceled)||errors.Is(e,context.DeadlineExceeded){return false}
  if errors.Is(e,errPullInterrupted)||errors.Is(e,io.ErrUnexpectedEOF){return true}
+ s:=strings.ToLower(e.Error())
+ if strings.Contains(s,"no space")||strings.Contains(s,"disk full")||strings.Contains(s,"unauthorized")||strings.Contains(s,"not found")||strings.Contains(s,"unsupported")||strings.Contains(s,"checksum")||strings.Contains(s,"digest mismatch"){return false}
  var status *httpStatusError
  if errors.As(e,&status){return status.Code==408||status.Code==429||status.Code>=500}
  var ne net.Error
  if errors.As(e,&ne){return true}
- s:=strings.ToLower(e.Error())
- if strings.Contains(s,"no space")||strings.Contains(s,"disk full")||strings.Contains(s,"unauthorized")||strings.Contains(s,"not found")||strings.Contains(s,"unsupported")||strings.Contains(s,"checksum")||strings.Contains(s,"digest mismatch"){return false}
  return strings.Contains(s,"unexpected eof")||strings.Contains(s,"connection reset")||strings.Contains(s,"connection refused")||strings.Contains(s,"network error")||strings.Contains(s,"timeout")||strings.Contains(s,"temporary failure")||strings.Contains(s,"max retries exceeded")
 }
 func retryPull(ctx context.Context,attempt func(context.Context,func(PullEvent))error,onEvent func(PullEvent),delays []time.Duration)error{
@@ -77,7 +77,7 @@ func readSavedConfig()(Config,error){
  if e=json.Unmarshal(b,&v);e!=nil{return Config{},e}
  if v.Model!=modelName&&(!universal()||!validModelTag(v.Model)){return Config{},fmt.Errorf("Invalid saved model tag")}
  o:=v.Options
- if o.NumCtx<2048||o.NumCtx>16384||o.NumPredict<1||o.NumPredict>=o.NumCtx||o.NumThread<0||o.NumThread>1024||o.Temperature<0||o.Temperature>2||o.TopP<0||o.TopP>1||o.TopK<0||o.TopK>1024||o.RepeatPenalty<0||o.RepeatPenalty>3||math.IsNaN(o.Temperature){return Config{},fmt.Errorf("Invalid saved generation settings")}
+ if o.NumCtx<512||o.NumCtx>16384||o.NumPredict<1||o.NumPredict>=o.NumCtx||o.NumThread<0||o.NumThread>1024||o.Temperature<0||o.Temperature>2||o.TopP<0||o.TopP>1||o.TopK<0||o.TopK>1024||o.RepeatPenalty<0||o.RepeatPenalty>3||math.IsNaN(o.Temperature){return Config{},fmt.Errorf("Invalid saved generation settings")}
  return v,nil
 }
 func validModelTag(tag string)bool{

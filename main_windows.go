@@ -399,6 +399,7 @@ func setup(ctx context.Context) error {
 	if installed(ctx) {
 		setSetup(85, 100, true, "Modello già presente", "Download del modello saltato.")
 	} else {
+		if universal(){setSetup(42,0,false,"Checking model file","Rechecking selected GGUF metadata...");if e:=recheckCandidate(ctx,selectedCandidate);e!=nil{return e}}
 		setSetup(45, 0, false, "Download del modello AI", "Contatto Hugging Face tramite Ollama.")
 		type record struct{ done, total int64 }
 		layers := map[string]record{}

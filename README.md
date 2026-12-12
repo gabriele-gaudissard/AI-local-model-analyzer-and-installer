@@ -82,10 +82,10 @@ Do not disable operating-system security checks globally. Full publisher signing
 
 - Up to three automatic retries for interrupted model pulls and transient connection/server failures, with 2/5/10 second backoff. Ollama handles reusable partial layers. Invalid requests, unsupported models and disk errors are not intentionally retried.
 - Local chat requests never follow HTTP redirects. Settings are written atomically, and invalid or missing saved settings no longer silently select a different model when opening chat.
-- Installed Ollama metadata can lower the context limit and correct reasoning support when available. Hardware estimates remain heuristics.
+- Installed Ollama metadata can lower the context limit and correct reasoning support when available. Hardware estimates remain heuristics. Linux hardware detection also uses detected available system RAM for the initial recommendation.
 - Chat requests retain recent complete turns within an approximate context budget, reserve output space and reject oversized new prompts instead of silently cutting them. The budget is an estimate, not the model tokenizer.
 - Type /save to export the visible chat as a UTF-8 text file in the per-user configuration directory. Exported chats are local plaintext; no automatic chat logging.
-- Successful GGUF metadata checks are cached in memory for ten minutes. Catalog availability remains subject to change.
+- Successful GGUF metadata checks are cached in memory for ten minutes; the chosen file is checked again before a new download. Catalog availability remains subject to change.
 - Added regression tests for retries, configuration validation, context handling and model capabilities.
 
 ## Model selection

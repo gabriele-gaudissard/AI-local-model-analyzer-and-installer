@@ -109,3 +109,12 @@ func verifiedRankType(h Hardware, use, priority, kind string, progress func(int,
 	sort.SliceStable(result, func(i, j int) bool { if result[i].Score==result[j].Score{return result[i].Tag()<result[j].Tag()};return result[i].Score > result[j].Score })
 	return result, checked, len(catalog)
 }
+
+// The cached ranking is advisory; check the selected file against fresh metadata
+// before starting any new download. Previously installed models need no recheck.
+func recheckCandidate(ctx context.Context,c Candidate)error{
+ sizes,e:=sizesFor(ctx,c.Model.Repo);if e!=nil{return fmt.Errorf("Could not recheck selected model: %w. Retry when Hugging Face is reachable.",e)}
+ size,ok:=sizes[c.Quant.Name]
+ if !ok||size!=c.Size{return fmt.Errorf("Model file availability or size changed. Reopen the advisor and analyze again.")}
+ return nil
+}
