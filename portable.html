@@ -13,7 +13,7 @@
 const $=id=>document.getElementById(id),token=location.hash.slice(1);
 let dict={},replacePattern=null;
 function tr(s){s=String(s??'');return replacePattern?s.replace(replacePattern,k=>dict[k]??k):s}
-function setDictionary(d){dict=d;const keys=Object.keys(d).sort((a,b)=>b.length-a.length||a.localeCompare(b));replacePattern=keys.length?new RegExp(keys.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\let candidates=[],history=[]')).join('|'),'g'):null}
+function setDictionary(d){dict=d;const keys=Object.keys(d).sort((a,b)=>b.length-a.length||a.localeCompare(b));replacePattern=keys.length?new RegExp(keys.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g'):null}
 function translateDocument(){const main=document.querySelector('main');const walker=document.createTreeWalker(main,NodeFilter.SHOW_TEXT);let nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);for(const n of nodes){let p=n.parentElement;if(!p||['SCRIPT','STYLE'].includes(p.tagName))continue;if(p.tagName==='OPTION'&&!p.hasAttribute('value'))p.value=p.textContent;let original=n.nodeValue,trimmed=original.trim();if(trimmed)n.nodeValue=original.replace(trimmed,tr(trimmed))}for(const el of main.querySelectorAll('[aria-label]'))el.setAttribute('aria-label',tr(el.getAttribute('aria-label')))}
 let candidates=[],history=[],configured=false,busy=false,thinkingSupported=false,savedProfile='',detectedRAM=0,detectedAvailable=0;
 const chatOnly=new URLSearchParams(location.search).get('chat')==='1';

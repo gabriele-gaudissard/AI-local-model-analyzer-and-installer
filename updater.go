@@ -73,7 +73,7 @@ func checkUpdate(ctx context.Context)(*updateInfo,error){
 }
 func digest(b []byte)string{h:=sha256.Sum256(b);return hex.EncodeToString(h[:])}
 func fileDigest(path string)(string,error){f,e:=os.Open(path);if e!=nil{return "",e};defer f.Close();h:=sha256.New();if _,e=io.Copy(h,io.LimitReader(f,maxUpdateSize+1));e!=nil{return "",e};return hex.EncodeToString(h.Sum(nil)),nil}
-func isAppBinary(path string)bool{b,e:=buildinfo.ReadFile(path);return e==nil&&b.Path=="localai"}
+func isAppBinary(path string)bool{b,e:=buildinfo.ReadFile(path);if e!=nil||b.Path!="localai"{return false};var goos,arch string;for _,s:=range b.Settings{if s.Key=="GOOS"{goos=s.Value};if s.Key=="GOARCH"{arch=s.Value}};return goos==runtime.GOOS&&arch==runtime.GOARCH}
 type applyRequest struct{ Target, OldHash, NewHash, Version string; Size int64; Chat bool }
 func stageUpdate(ctx context.Context,u *updateInfo,chat bool)error{
  if u==nil||!newer(u.Tag,appVersion)||u.Asset!=updateAsset()||u.Size<1||u.Size>maxUpdateSize||!hashPattern.MatchString(u.Hash){return fmt.Errorf("Invalid update metadata")}
@@ -124,6 +124,16 @@ func applyUpdate()error{
  return nil
 }
 func handleUpdateHelper()bool{
- if len(os.Args)>1&&os.Args[1]=="--apply-update"{if e:=applyUpdate();e!=nil{if p,x:=os.Executable();x==nil{_ = os.WriteFile(filepath.Join(filepath.Dir(p),"result.txt"),[]byte("failed: "+e.Error()),0600)};fmt.Fprintln(os.Stderr,e)};return true};return false
+ if len(os.Args)>1&&os.Args[1]=="--apply-update"{if e:=applyUpdate();e!=nil{if p,x:=os.Executable();x==nil{_ = os.WriteFile(filepath.Join(filepath.Dir(p),"result.txt"),[]byte("failed: "+e.Error()),0600)};fmt.Fprintln(os.Stderr,e);restartOldAfterFailure()};return true};return false
 }
 func skipAutoUpdate()bool{if os.Getenv("GITHUB_ACTIONS")=="true"{return true};for _,a:=range os.Args[1:]{if a=="--skip-update"||a=="--no-browser"{return true}};return false}
+
+func restartOldAfterFailure(){
+ self,e:=os.Executable();if e!=nil{return};dir:=filepath.Dir(self)
+ if !strings.HasPrefix(filepath.Base(dir),".localai-update-"){return}
+ raw,e:=os.ReadFile(filepath.Join(dir,"request.json"));if e!=nil||len(raw)>8192{return}
+ var q applyRequest;if json.Unmarshal(raw,&q)!=nil||filepath.Dir(q.Target)!=filepath.Dir(dir)||!isAppBinary(q.Target){return}
+ if h,e:=fileDigest(q.Target);e!=nil||h!=q.OldHash{return}
+ args:=[]string{"--skip-update"};if q.Chat{args=append([]string{"--chat"},args...)}
+ c:=exec.Command(q.Target,args...);configureUpdateProcess(c);if c.Start()==nil{_ = c.Process.Release()}
+}

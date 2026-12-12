@@ -97,7 +97,6 @@ jobs:
           path: dist/*
           if-no-files-found: error
       - name: Capture actual Linux application
-        continue-on-error: true
         run: |
           npm install --prefix "$RUNNER_TEMP/capture" --no-save playwright
           NODE_PATH="$RUNNER_TEMP/capture/node_modules" node scripts/capture-portable.cjs ./dist/LocalAI-Linux-x64 linux "$RUNNER_TEMP/screenshots"
@@ -203,6 +202,7 @@ jobs:
               ('hardware-advisor.png','Windows — hardware advisor and model type'),
               ('model-results.png','Windows — actual model analysis'),
               ('download-progress.png','Windows — actual download progress'),
+              ('linux-italian.png','Linux — actual Italian interface'),
               ('linux-advisor.png','Linux — actual local application'),
               ('linux-model-type.png','Linux — Uncensored selected'),
               ('linux-results.png','Linux — actual analysis result'),

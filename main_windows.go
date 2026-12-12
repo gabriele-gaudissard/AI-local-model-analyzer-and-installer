@@ -124,6 +124,7 @@ func pos(h uintptr, x, y, w, z int) {
 }
 func child(cls, label string, style, ex, id uintptr) uintptr {
 	label = translateUI(label)
+	if cls=="BUTTON"{label=strings.ReplaceAll(label,"&","&&")}
 	h, _, _ := create.Call(ex, uintptr(unsafe.Pointer(u16(cls))), uintptr(unsafe.Pointer(u16(label))), wsChild|wsVisible|style, 0, 0, 10, 10, window, id, instance, 0)
 	send.Call(h, wmSetFont, normalFont, 1)
 	return h
@@ -781,7 +782,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		return 0
 	case wmCommand:
 		if universal()&&preferenceCommand(w){return 0}
-		if updateInProgress(){return 0}
+		if nativeInstallingUpdate(){return 0}
 		if wizardMode {
 			wizardCommand(w)
 			return 0

@@ -70,7 +70,7 @@ func initWizard(logo uintptr) {
 	wType = combo([]string{"Standard", "Uncensored"}, 324)
 	wDetect = add("BUTTON", "Auto-detect hardware", wsTab, 0, 300)
 	wAnalyze = add("BUTTON", "Analyze only", wsTab, 0, 301)
-	wInstall = add("BUTTON", "Analyze && install", wsTab, 0, 302)
+	wInstall = add("BUTTON", "Analyze & install", wsTab, 0, 302)
 	wInstallSelected = add("BUTTON", "Install selected", wsTab, 0, 304)
 	active(wInstallSelected, false)
 	wChoice = add("COMBOBOX", "", wsTab|wsVScroll|3, 0, 303)
