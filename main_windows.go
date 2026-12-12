@@ -86,7 +86,9 @@ func u16(s string) *uint16 {
 	return p
 }
 func text(h uintptr, s string) {
-	if h != hLog && h != hInput {
+	raw:=h==hLog||h==hInput
+	for _,f:=range fields{if f==h{raw=true;break}}
+	if !raw {
 		s = translateUI(s)
 	}
 	p, _ := syscall.UTF16PtrFromString(strings.ReplaceAll(s, "\x00", ""))
@@ -536,7 +538,7 @@ func chatReady() {
 			chatState.status = e.Error()
 		} else {
 			chatState.status = "Pronto • le conversazioni restano sul computer"
-			if universal() { chatState.transcript = "Local AI is ready. Type /help for commands.\r\n\r\n" }
+			if universal() { chatState.transcript = translateUI("Local AI is ready. Type /help for commands.")+"\r\n\r\n" }
 		}
 	}()
 }
@@ -553,12 +555,12 @@ func chatSend() {
 	}
 	if strings.HasPrefix(prompt, "/") {
 		switch strings.ToLower(prompt) {
-		case "/help": chatState.transcript += crlf(chatHelp)+"\r\n"
-		case "/settings": chatState.transcript += crlf(profileText(chatConfig))+"\r\n"
+		case "/help": chatState.transcript += crlf(translateUI(chatHelp))+"\r\n"
+		case "/settings": chatState.transcript += crlf(translateUI(profileText(chatConfig)))+"\r\n"
 		case "/new": chatHistory=nil;chatState.transcript=""
 		case "/save":
-			if path,e:=saveTranscript(chatState.transcript);e!=nil{chatState.transcript+="Export failed: "+e.Error()+"\r\n"}else{chatState.transcript+="Saved chat: "+path+"\r\n"}
-		case "/stop": chatState.transcript += "No generation in progress. Use Stop while generating.\r\n"
+			if path,e:=saveTranscript(chatState.transcript);e!=nil{chatState.transcript+=translateUI("Export failed: ")+e.Error()+"\r\n"}else{chatState.transcript+=translateUI("Saved chat: ")+path+"\r\n"}
+		case "/stop": chatState.transcript += translateUI("No generation in progress. Use Stop while generating.")+"\r\n"
 		default: goto sendPrompt
 		}
 		mu.Unlock();text(hInput,"");return
@@ -579,7 +581,7 @@ func chatSend() {
 	chatState.status = "Caricamento del modello..."
 	role := "Tu"
 	if universal() {
-		role = "You"
+		role = translateUI("You")
 	}
 	chatState.transcript += role + "\r\n" + crlf(prompt) + "\r\n\r\nLocal AI\r\n"
 	m := append(append([]Message{}, chatHistory...), Message{Role: "user", Content: prompt})
@@ -658,7 +660,9 @@ func layout() {
 	w, h := int(r.R), int(r.B)
 	if modeChat {
 		pos(hLogo, 20, 14, 32, 32)
-		pos(hTitle, 62, 14, w-82, 33)
+		pos(hTitle, 62, 14, w-390, 33)
+		pos(hLang,w-310,14,115,230)
+		pos(hUpdate,w-185,14,165,33)
 		pos(hSub, 20, 52, w-40, 24)
 		pos(hNew, 20, 82, 120, 31)
 		pos(hThink, 153, 85, 155, 25)
@@ -773,8 +777,11 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		return 0
 	case wmTimer:
 		tick()
+		if universal(){nativeUpdateTick()}
 		return 0
 	case wmCommand:
+		if universal()&&preferenceCommand(w){return 0}
+		if updateInProgress(){return 0}
 		if wizardMode {
 			wizardCommand(w)
 			return 0
@@ -849,11 +856,14 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	return r
 }
 func main() {
+	if handleUpdateHelper(){return}
+	loadLanguage()
 	runtime.LockOSThread()
 	modeChat = len(os.Args) > 1 && os.Args[1] == "--chat"
 	wizardMode = universal() && !modeChat
 	instance, _, _ = getModule.Call(0)
-	normalFont = makeFont(-18, 400)
+	fontSize:=-18;if languageID()!="en"{fontSize=-16}
+	normalFont = makeFont(fontSize, 400)
 	titleFont = makeFont(-26, 700)
 	ic := struct{ Size, ICC uint32 }{8, 0x20}
 	initCC.Call(uintptr(unsafe.Pointer(&ic)))
@@ -892,6 +902,7 @@ func main() {
 			chatConfig,cfgErr = readSavedConfig()
 			if cfgErr==nil{modelName=chatConfig.Model}
 			hSub = child("STATIC", chatConfig.Model+" • Modalità locale", 0, 0, 0)
+			createPreferences(false)
 			hNew = child("BUTTON", "Nuova chat", wsTab, 0, 202)
 			hThink = child("BUTTON", "Ragionamento", wsTab|3, 0, 203)
 			hCPU = child("BUTTON", "Solo CPU", wsTab|3, 0, 204)
@@ -920,6 +931,7 @@ func main() {
 	show.Call(window, 5)
 	update.Call(window)
 	timer.Call(window, 1, 350, 0)
+	if universal()&&!skipAutoUpdate(){startNativeCheck(false)}
 	var m winmsg
 	for {
 		r, _, _ := getmsg.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)

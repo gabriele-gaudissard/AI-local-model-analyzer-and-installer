@@ -38,7 +38,7 @@ func add(cls, caption string, style, ex, id uintptr) uintptr {
 func combo(items []string, id uintptr) uintptr {
 	h := add("COMBOBOX", "", wsTab|wsVScroll|3, 0, id)
 	for _, v := range items {
-		send.Call(h, 0x143, 0, uintptr(unsafe.Pointer(u16(v))))
+		send.Call(h, 0x143, 0, uintptr(unsafe.Pointer(u16(translateUI(v)))))
 	}
 	send.Call(h, 0x14e, 0, 0)
 	return h
@@ -48,6 +48,7 @@ func initWizard(logo uintptr) {
 	send.Call(wLogo, 0x170, logo, 0)
 	wTitle = add("STATIC", "LOCAL AI UNIVERSAL", 0, 0, 0)
 	send.Call(wTitle, wmSetFont, titleFont, 1)
+	createPreferences(true)
 	wIntro = add("STATIC", "Choose your hardware and priorities. Analyze first, then optionally install a local model. No account required.", 0, 0, 0)
 	for i, v := range []string{"Processor (CPU)", "Graphics card (GPU)", "System RAM (GiB)", "Dedicated VRAM (GiB)", "Logical CPU cores", "Free model disk (GiB)"} {
 		labels = append(labels, add("STATIC", v, 0, 0, 0))
@@ -69,7 +70,7 @@ func initWizard(logo uintptr) {
 	wType = combo([]string{"Standard", "Uncensored"}, 324)
 	wDetect = add("BUTTON", "Auto-detect hardware", wsTab, 0, 300)
 	wAnalyze = add("BUTTON", "Analyze only", wsTab, 0, 301)
-	wInstall = add("BUTTON", "Analyze & install", wsTab, 0, 302)
+	wInstall = add("BUTTON", "Analyze && install", wsTab, 0, 302)
 	wInstallSelected = add("BUTTON", "Install selected", wsTab, 0, 304)
 	active(wInstallSelected, false)
 	wChoice = add("COMBOBOX", "", wsTab|wsVScroll|3, 0, 303)
@@ -85,7 +86,9 @@ func wizardLayout() {
 	clientRect.Call(window, uintptr(unsafe.Pointer(&r)))
 	w, h := int(r.R), int(r.B)
 	pos(wLogo, 20, 16, 32, 32)
-	pos(wTitle, 62, 15, w-82, 34)
+	pos(wTitle, 62, 15, w-390, 34)
+	pos(hLang,w-310,15,115,230)
+	pos(hUpdate,w-185,15,165,34)
 	pos(wIntro, 20, 56, w-40, 43)
 	half := (w - 60) / 2
 	for i := 0; i < 6; i++ {
@@ -144,9 +147,10 @@ func readHardware() (Hardware, error) {
 }
 func choiceText(h uintptr) string {
 	n, _, _ := send.Call(h, 0x147, 0, 0)
-	if int32(n) < 0 {
-		return ""
-	}
+	if int32(n) < 0 {return ""}
+	var values []string
+	switch h{case wUse:values=[]string{"Daily use","Coding","Research / reasoning","Creative writing"};case wPriority:values=[]string{"Balanced","Speed","Capability"};case wType:values=[]string{"Standard","Uncensored"}}
+	if values!=nil{if n<uintptr(len(values)){return values[n]};return ""}
 	l, _, _ := send.Call(h, 0x149, n, 0)
 	if int32(l) < 0 {
 		return ""
@@ -351,6 +355,7 @@ func installCandidate(i int) {
 		destroy.Call(h)
 	}
 	wizardMode = false
+	hLang,hUpdate=0,0
 	hLogo = child("STATIC", "", 3, 0, 0)
 	send.Call(hLogo, 0x170, makeLogo(), 0)
 	hTitle = child("STATIC", "LOCAL AI UNIVERSAL", 0, 0, 0)

@@ -40,6 +40,7 @@ type session struct {
 	cfg Config
 	hasConfig bool
 	cancel context.CancelFunc
+	pendingUpdate *updateInfo
 }
 
 func runCommand(name string, args ...string) string {
@@ -89,7 +90,7 @@ func portableOllama(ctx context.Context) error {
 	return fmt.Errorf("Ollama did not start on 127.0.0.1:11434")
 }
 func jsonOut(w http.ResponseWriter,v any){w.Header().Set("Content-Type","application/json");_ = json.NewEncoder(w).Encode(v)}
-func problem(w http.ResponseWriter,e error){w.WriteHeader(400);jsonOut(w,map[string]string{"error":translateUI(e.Error())})}
+func problem(w http.ResponseWriter,e error){w.WriteHeader(400);jsonOut(w,map[string]string{"error":normalizeUI(e.Error())})}
 func decode(w http.ResponseWriter,r *http.Request,v any)error{return json.NewDecoder(http.MaxBytesReader(w,r.Body,2<<20)).Decode(v)}
 func validInput(a analysisInput)bool{
 	return a.Available>=0&&a.Available<=a.RAM&&a.RAM>=2&&a.RAM<=4096&&a.VRAM>=0&&a.VRAM<=1024&&a.Disk>0&&a.Disk<=100000&&a.Cores>=1&&a.Cores<=1024&&(!a.Integrated||a.VRAM==0)&&(a.Kind=="Standard"||a.Kind=="Uncensored")&&contains([]string{"Daily use","Coding","Research / reasoning","Creative writing"},a.Use)&&contains([]string{"Balanced","Speed","Capability"},a.Priority)
@@ -107,6 +108,7 @@ func stream(w http.ResponseWriter)func(any){
 }
 func main(){
 	edition="universal"
+	if handleUpdateHelper(){return};loadLanguage()
 	var b [32]byte;if _,e:=rand.Read(b[:]);e!=nil{panic(e)};token:=hex.EncodeToString(b[:])
 	ln,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{panic(e)}
 	host:=ln.Addr().String()
@@ -116,6 +118,30 @@ func main(){
 	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){
 		if r.URL.Path!="/"||r.Method!="GET"{http.NotFound(w,r);return}
 		w.Header().Set("Content-Type","text/html; charset=utf-8");_,_=io.WriteString(w,page)
+	})
+	mux.HandleFunc("/api/preferences",func(w http.ResponseWriter,r *http.Request){
+		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"autoUpdate":!skipAutoUpdate()})
+	})
+	mux.HandleFunc("/api/language",func(w http.ResponseWriter,r *http.Request){
+		var a struct{Language string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+		_,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+		if e:=saveLanguage(a.Language);e!=nil{problem(w,e);return};loadLanguage();jsonOut(w,map[string]bool{"ok":true})
+	})
+	mux.HandleFunc("/api/update/check",func(w http.ResponseWriter,r *http.Request){
+		ctx,cancel:=context.WithTimeout(r.Context(),15*time.Second);defer cancel()
+		u,e:=checkUpdate(ctx);if e!=nil{problem(w,e);return};s.Lock();s.pendingUpdate=u;s.Unlock()
+		if u==nil{jsonOut(w,map[string]any{"available":false,"version":appVersion});return}
+		jsonOut(w,map[string]any{"available":true,"version":u.Version})
+	})
+	mux.HandleFunc("/api/update/apply",func(w http.ResponseWriter,r *http.Request){
+		var a struct{Chat bool};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return}
+		s.Lock();u:=s.pendingUpdate;s.Unlock()
+		q,cancel:=context.WithTimeout(ctx,2*time.Minute);defer cancel()
+		if e:=stageUpdate(q,u,a.Chat);e!=nil{done();problem(w,e);return}
+		jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()}
+		// Hold operation lock until this process exits.
+		go func(){time.Sleep(500*time.Millisecond);os.Exit(0)}()
 	})
 	mux.HandleFunc("/api/hardware",func(w http.ResponseWriter,r *http.Request){jsonOut(w,portableHardware())})
 	mux.HandleFunc("/api/config",func(w http.ResponseWriter,r *http.Request){s.Lock();defer s.Unlock();jsonOut(w,map[string]any{"configured":s.hasConfig,"model":s.cfg.Model,"think":s.cfg.Think,"supportsThink":supportsThinking(s.cfg),"profile":profileText(s.cfg)})})
@@ -145,10 +171,10 @@ func main(){
 			e:=pullResilient(ctx,func(p PullEvent){
 				event:=map[string]any{"status":p.Status}
 				if p.Total>largest{largest=p.Total;digest=p.Digest;m=transferMeter{}}
-				if p.Total>0&&p.Digest==digest{m.sample(time.Now(),p.Completed,p.Total);event["percent"]=pct(p.Completed,p.Total);event["detail"]=bytesText(p.Completed)+" / "+bytesText(p.Total)+" • "+translateUI(m.status(time.Now()))}
+				if p.Total>0&&p.Digest==digest{m.sample(time.Now(),p.Completed,p.Total);event["percent"]=pct(p.Completed,p.Total);event["detail"]=bytesText(p.Completed)+" / "+bytesText(p.Total)+" • "+normalizeUI(m.status(time.Now()))}
 				send(event)
 			})
-			if e!=nil{send(map[string]any{"error":translateUI(e.Error())});return}
+			if e!=nil{send(map[string]any{"error":normalizeUI(e.Error())});return}
 		}
 		if !installed(ctx){send(map[string]any{"error":"Model not confirmed by Ollama."});return}
 		if e:=os.MkdirAll(appDir(),0700);e!=nil{send(map[string]any{"error":e.Error()});return}
@@ -173,7 +199,7 @@ func main(){
 		send:=stream(w)
 		if e:=portableOllama(ctx);e!=nil{send(map[string]any{"error":e.Error()});return}
 		e:=chat(ctx,cfg,a.Messages,func(v ChatEvent){send(map[string]any{"content":v.Message.Content,"thinking":v.Message.Thinking,"done":v.Done})})
-		if e!=nil{send(map[string]any{"error":translateUI(e.Error())})}
+		if e!=nil{send(map[string]any{"error":normalizeUI(e.Error())})}
 	})
 	mux.HandleFunc("/api/shortcut",func(w http.ResponseWriter,r *http.Request){
 		s.Lock();configured:=s.hasConfig;s.Unlock()

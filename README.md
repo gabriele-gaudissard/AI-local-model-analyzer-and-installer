@@ -2,21 +2,21 @@
 
 **Find the right local AI model for your hardware — and install it without using a terminal on Windows.**
 
-Local AI Universal v4.3 is a cross-platform model advisor and graphical installer for Ollama and GGUF models. It replaces v4.2 as the current version. Windows retains the native interface; macOS and Linux open a local browser-based interface from a single executable.
+Local AI Universal v4.4 is a cross-platform model advisor and graphical installer for Ollama and GGUF models. It replaces v4.3 as the current version. Windows retains the native interface; macOS and Linux open a local browser-based interface from a single executable.
 
-## Download v4.3
+## Download v4.4
 
 | Platform | Architecture | Single executable |
 | --- | --- | --- |
-| Windows 10/11 | x64 | [LocalAI-Windows-x64.exe](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-Windows-x64.exe) |
-| macOS | Apple Silicon (ARM64) | [LocalAI-macOS-Apple-Silicon.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-macOS-Apple-Silicon.zip) |
-| macOS | Intel (x64) | [LocalAI-macOS-Intel.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-macOS-Intel.zip) |
-| Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-Linux-x64.zip) |
-| Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-Linux-arm64.zip) |
+| Windows 10/11 | x64 | [LocalAI-Windows-x64.exe](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.4/LocalAI-Windows-x64.exe) |
+| macOS | Apple Silicon (ARM64) | [LocalAI-macOS-Apple-Silicon.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.4/LocalAI-macOS-Apple-Silicon.zip) |
+| macOS | Intel (x64) | [LocalAI-macOS-Intel.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.4/LocalAI-macOS-Intel.zip) |
+| Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.4/LocalAI-Linux-x64.zip) |
+| Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.4/LocalAI-Linux-arm64.zip) |
 
-[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-256 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/SHA256SUMS.txt) · [v4.3 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.3/LocalAI-v4.3-source.zip)
+[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-256 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.4/SHA256SUMS.txt) · [v4.4 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.4/LocalAI-v4.4-source.zip)
 
-Links become available after the v4.3 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
+Links become available after the v4.4 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
 
 ## Features
 
@@ -33,21 +33,9 @@ Links become available after the v4.3 build and release workflow succeeds. Each 
 
 ## Screenshots
 
-<!-- v4.3-screenshots:start -->
-Actual screenshots of v4.3 running on GitHub-hosted test systems. No reconstructed UI images. Hardware and model availability reflect the test environment.
-
-![Windows — hardware advisor and model type](docs/v4.3-screenshots/hardware-advisor.png)
-
-![Windows — actual model analysis](docs/v4.3-screenshots/model-results.png)
-
-![Windows — actual download progress](docs/v4.3-screenshots/download-progress.png)
-
-![Linux — actual local application](docs/v4.3-screenshots/linux-advisor.png)
-
-![Linux — Uncensored selected](docs/v4.3-screenshots/linux-model-type.png)
-
-![Linux — actual analysis result](docs/v4.3-screenshots/linux-results.png)
-<!-- v4.3-screenshots:end -->
+<!-- v4.4-screenshots:start -->
+Only actual captures of the v4.4 executable are published here after successful capture.
+<!-- v4.4-screenshots:end -->
 
 ## Getting started
 
@@ -81,6 +69,14 @@ Apple Silicon uses unified memory, so the hardware estimator conservatively coun
 
 The context is limited by the hardware fit (2K–16K), output budget depends on context and priority, and CPU threads are estimated from logical cores. These are conservative starting settings, not measured optimum values. They are stored in the app configuration and applied to every chat request; they do not overwrite global Ollama model settings. Type `/settings` in the chat to see the saved profile.
 
+## Automatic application updates
+
+On launch, Local AI checks the latest stable GitHub release. When a newer version is available, it asks before downloading the correct executable for the current OS and architecture. The download must match the published size and SHA-256 checksum, and must be a Local AI Go binary. A separate updater replaces the executable, keeps a backup in the update staging directory and restarts the same advisor/chat mode. A manual Check for updates button is also available. No update is installed during model download or generation. A release must have its executable and checksum asset available; if not, retry later. Updates need write permission to the current executable's folder and never request administrator privileges. Checksums protect against corruption, not a compromised publisher account; publisher signing limitations still apply.
+
+## Languages
+
+English (default), Italian, Spanish, French, German, Portuguese, Russian, Simplified Chinese, Japanese and Hindi. Select a language in the advisor or chat. The choice is stored locally in the per-user configuration directory and restored on the next launch. Applying a different language restarts the current screen; export any chat first if needed. The catalog is embedded and works offline. Application labels, preferences, installation states, progress, common application errors, updater messages and command descriptions are localized; model identifiers, technical units, slash command syntax, generated model responses, and diagnostic text from external tools remain in their original form. Native operating-system dialog buttons follow OS settings.
+
 ## Signing and verification
 
 - Windows: the build supports Authenticode when a legitimate publisher PFX certificate is configured; otherwise it is unsigned. An unsigned build may trigger SmartScreen. A signature is not a guarantee of safety.
@@ -90,7 +86,7 @@ The context is limited by the hardware fit (2K–16K), output budget depends on 
 
 Do not disable operating-system security checks globally. Full publisher signing/notarization requires credentials from the appropriate certificate authority or Apple Developer Program.
 
-## Reliability and privacy improvements in v4.3
+## Reliability and privacy improvements in v4.4
 
 - Up to three automatic retries for interrupted model pulls and transient connection/server failures, with 2/5/10 second backoff. Ollama handles reusable partial layers. Invalid requests, unsupported models and disk errors are not intentionally retried.
 - Local chat requests never follow HTTP redirects. Settings are written atomically, and invalid or missing saved settings no longer silently select a different model when opening chat.

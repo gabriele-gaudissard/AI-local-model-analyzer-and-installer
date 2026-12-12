@@ -162,18 +162,18 @@ jobs:
           chmod +x dist/LocalAI-Linux-* dist/LocalAI-macOS-*
           # ZIP copies preserve executable permissions on macOS and Linux.
           for f in dist/LocalAI-Linux-* dist/LocalAI-macOS-*; do (cd dist && zip -q "$(basename "$f").zip" "$(basename "$f")"); done
-          zip -q -r dist/LocalAI-v4.3-source.zip *.go go.mod portable.html cyber.ico README.md scripts .github
+          zip -q -r dist/LocalAI-v4.4-source.zip *.go go.mod portable.html cyber.ico README.md scripts .github
           (cd dist && sha256sum LocalAI-* > SHA256SUMS.txt)
       - name: Publish v4 as the latest release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v4.3 >/dev/null 2>&1; then
-            gh release upload v4.3 dist/* --clobber
-            gh release edit v4.3 --latest
+          if gh release view v4.4 >/dev/null 2>&1; then
+            gh release upload v4.4 dist/* --clobber
+            gh release edit v4.4 --latest
           else
-            gh release create v4.3 dist/* --target "${GITHUB_SHA}" --latest --title "Local AI Universal v4.3" --notes "Windows x64, macOS Intel/Apple Silicon, Linux x64/ARM64. 158 built-in model catalog entries, 21 candidate quantizations, dynamic discovery of up to 120 additional repositories per selected type; personalized generation profiles, persistent chat launchers, transient download retries and local chat export. macOS binaries are ad-hoc signed with verified CodeDirectory page hashes, not notarized or tested on macOS. Windows Authenticode requires a configured publisher certificate. Linux downloads include SHA-256 checksums. Ollama must be installed separately on macOS and Linux."
+            gh release create v4.4 dist/* --target "${GITHUB_SHA}" --latest --title "Local AI Universal v4.4" --notes "Windows x64, macOS Intel/Apple Silicon, Linux x64/ARM64. 158 built-in model catalog entries, 21 candidate quantizations, dynamic discovery of up to 120 additional repositories per selected type; personalized generation profiles, persistent chat launchers, transient download retries, local chat export, automatic application updates and ten persistent interface languages. macOS binaries are ad-hoc signed with verified CodeDirectory page hashes, not notarized or tested on macOS. Windows Authenticode requires a configured publisher certificate. Linux downloads include SHA-256 checksums. Ollama must be installed separately on macOS and Linux."
           fi
       - name: Replace legacy Windows download links with v4
         run: |
@@ -184,21 +184,21 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add downloads
-          if ! git diff --cached --quiet; then git commit -m "Replace Windows downloads with v4.3"; git pull --rebase origin main; git push origin HEAD:main; fi
+          if ! git diff --cached --quiet; then git commit -m "Replace Windows downloads with v4.4"; git pull --rebase origin main; git push origin HEAD:main; fi
       - uses: actions/download-artifact@v4
         with:
           pattern: '*-screenshots'
           merge-multiple: true
-          path: docs/v4.3-screenshots
+          path: docs/v4.4-screenshots
         continue-on-error: true
       - name: Publish only actual v4 screenshots
         run: |
           set -euo pipefail
-          mkdir -p docs/v4.3-screenshots
+          mkdir -p docs/v4.4-screenshots
           python3 - <<'PY'
           from pathlib import Path
           import re
-          root=Path('docs/v4.3-screenshots')
+          root=Path('docs/v4.4-screenshots')
           names=[
               ('hardware-advisor.png','Windows — hardware advisor and model type'),
               ('model-results.png','Windows — actual model analysis'),
@@ -209,13 +209,13 @@ jobs:
               ('macos-advisor.png','macOS — actual local application'),
               ('macos-model-type.png','macOS — Uncensored selected'),
               ('macos-results.png','macOS — actual analysis result')]
-          images=[f'![{label}](docs/v4.3-screenshots/{name})' for name,label in names if (root/name).is_file() and (root/name).stat().st_size>1000]
+          images=[f'![{label}](docs/v4.4-screenshots/{name})' for name,label in names if (root/name).is_file() and (root/name).stat().st_size>1000]
           if not images:
               print('No successful captures; README remains honest.')
           else:
               p=Path('README.md')
-              block='<!-- v4.3-screenshots:start -->\nActual screenshots of v4.3 running on GitHub-hosted test systems. No reconstructed UI images. Hardware and model availability reflect the test environment.\n\n'+'\n\n'.join(images)+'\n<!-- v4.3-screenshots:end -->'
-              p.write_text(re.sub(r'<!-- v4.3-screenshots:start -->.*?<!-- v4.3-screenshots:end -->',lambda _:block,p.read_text(),flags=re.S))
+              block='<!-- v4.4-screenshots:start -->\nActual screenshots of v4.4 running on GitHub-hosted test systems. No reconstructed UI images. Hardware and model availability reflect the test environment.\n\n'+'\n\n'.join(images)+'\n<!-- v4.4-screenshots:end -->'
+              p.write_text(re.sub(r'<!-- v4.4-screenshots:start -->.*?<!-- v4.4-screenshots:end -->',lambda _:block,p.read_text(),flags=re.S))
           PY
-          git add README.md docs/v4.3-screenshots
-          if ! git diff --cached --quiet; then git commit -m "Add actual v4.3 application screenshots"; git pull --rebase origin main; git push origin HEAD:main; fi
+          git add README.md docs/v4.4-screenshots
+          if ! git diff --cached --quiet; then git commit -m "Add actual v4.4 application screenshots"; git pull --rebase origin main; git push origin HEAD:main; fi
