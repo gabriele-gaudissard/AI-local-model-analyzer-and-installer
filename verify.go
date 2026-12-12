@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"sort"
 	"strings"
@@ -32,36 +33,48 @@ func sizesFor(ctx context.Context, repo string) (map[string]float64, error) {
 		return nil, fmt.Errorf("Hugging Face HTTP %d", r.StatusCode)
 	}
 	var files []HFFile
-	if e = json.NewDecoder(r.Body).Decode(&files); e != nil {
+	if e = json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&files); e != nil {
 		return nil, e
 	}
 	result := map[string]float64{}
+	ambiguous:=map[string]bool{}
+	ordered:=append([]Quant(nil),quants...)
+	sort.SliceStable(ordered,func(i,j int)bool{return len(ordered[i].Name)>len(ordered[j].Name)})
 	for _, f := range files {
 		n := strings.ToUpper(f.Path)
 		if f.Type != "file" || f.Size <= 0 || strings.Contains(n, "MMPROJ") || strings.Contains(n, "/") {
 			continue
 		}
-		for _, q := range quants {
+		for _, q := range ordered {
 			if strings.HasSuffix(n, "."+q.Name+".GGUF") || strings.HasSuffix(n, "-"+q.Name+".GGUF") || strings.HasSuffix(n, "_"+q.Name+".GGUF") {
+				if _,exists:=result[q.Name];exists{ambiguous[q.Name]=true}
 				result[q.Name] = float64(f.Size) / 1e9
+				break
 			}
 		}
 	}
+	for q:=range ambiguous{delete(result,q)}
 	return result, nil
 }
 func verifiedRank(h Hardware, use, priority string, progress func(int, int)) ([]Candidate, int) {
-	return verifiedRankType(h, use, priority, "Uncensored", progress)
+	cs,n,_:=verifiedRankType(h, use, priority, "Uncensored", progress)
+	return cs,n
 }
-func verifiedRankType(h Hardware, use, priority, kind string, progress func(int, int)) ([]Candidate, int) {
-	catalog := modelCatalog(kind)
+func verifiedRankType(h Hardware, use, priority, kind string, progress func(int, int)) ([]Candidate, int, int) {
+	builtIn := modelCatalog(kind)
+	progress(0,0)
+	discoveryCtx,stopDiscovery:=context.WithTimeout(context.Background(),12*time.Second)
+	extra:=discoverModels(discoveryCtx,kind,h,builtIn)
+	stopDiscovery()
+	catalog:=append(append([]Model(nil),builtIn...),extra...)
 	type report struct {
 		m Model
 		s map[string]float64
 		e error
 	}
 	ch := make(chan report, len(catalog))
-	sem := make(chan struct{}, 8)
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
+	sem := make(chan struct{}, 12)
+	ctx, cancel := context.WithTimeout(context.Background(), 85*time.Second)
 	defer cancel()
 	for _, m := range catalog {
 		go func(m Model) { sem <- struct{}{}; s, e := sizesFor(ctx, m.Repo); <-sem; ch <- report{m, s, e} }(m)
@@ -70,7 +83,7 @@ func verifiedRankType(h Hardware, use, priority, kind string, progress func(int,
 	checked := 0
 	for i := 0; i < len(catalog); i++ {
 		r := <-ch
-		if r.e == nil {
+		if r.e == nil && len(r.s)>0 {
 			checked++
 			for _, q := range quants {
 				if size, ok := r.s[q.Name]; ok {
@@ -84,5 +97,5 @@ func verifiedRankType(h Hardware, use, priority, kind string, progress func(int,
 		progress(i+1, len(catalog))
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].Score > result[j].Score })
-	return result, checked
+	return result, checked, len(catalog)
 }

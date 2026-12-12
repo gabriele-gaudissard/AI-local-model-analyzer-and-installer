@@ -234,12 +234,12 @@ func startWizardWork(detect, install bool) {
 			mu.Unlock()
 			return
 		}
-		v, n := verifiedRankType(h, use, priority, kind, func(i, n int) {
+		v, n, total := verifiedRankType(h, use, priority, kind, func(i, n int) {
 			mu.Lock()
-			work.status = fmt.Sprintf("Checking Hugging Face catalog: %d / %d repositories", i, n)
+			if n==0{work.status="Discovering additional public GGUF models..."}else{work.status = fmt.Sprintf("Checking Hugging Face catalog: %d / %d repositories", i, n)}
 			mu.Unlock()
 		})
-		status := fmt.Sprintf("Verified %d/%d repositories; %d fitting file variants. Estimates, not benchmarks.", n, len(modelCatalog(kind)), len(v))
+		status := fmt.Sprintf("Verified %d/%d repositories; %d fitting file variants. Estimates, not benchmarks.", n, total, len(v))
 		if len(v) == 0 {
 			v = rankType(h, use, priority, kind)
 			status = "No compatible live-verified files found. Offline estimates only; automatic installation disabled."

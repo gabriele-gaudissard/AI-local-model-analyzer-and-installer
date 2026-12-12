@@ -2,27 +2,27 @@
 
 **Find the right local AI model for your hardware — and install it without using a terminal on Windows.**
 
-Local AI Universal v4.1 is a cross-platform model advisor and graphical installer for Ollama and GGUF models. It replaces v4.0 as the current version. Windows retains the native interface; macOS and Linux open a local browser-based interface from a single executable.
+Local AI Universal v4.2 is a cross-platform model advisor and graphical installer for Ollama and GGUF models. It replaces v4.1 as the current version. Windows retains the native interface; macOS and Linux open a local browser-based interface from a single executable.
 
-## Download v4.1
+## Download v4.2
 
 | Platform | Architecture | Single executable |
 | --- | --- | --- |
-| Windows 10/11 | x64 | [LocalAI-Windows-x64.exe](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-Windows-x64.exe) |
-| macOS | Apple Silicon (ARM64) | [LocalAI-macOS-Apple-Silicon.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-macOS-Apple-Silicon.zip) |
-| macOS | Intel (x64) | [LocalAI-macOS-Intel.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-macOS-Intel.zip) |
-| Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-Linux-x64.zip) |
-| Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-Linux-arm64.zip) |
+| Windows 10/11 | x64 | [LocalAI-Windows-x64.exe](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-Windows-x64.exe) |
+| macOS | Apple Silicon (ARM64) | [LocalAI-macOS-Apple-Silicon.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-macOS-Apple-Silicon.zip) |
+| macOS | Intel (x64) | [LocalAI-macOS-Intel.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-macOS-Intel.zip) |
+| Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-Linux-x64.zip) |
+| Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-Linux-arm64.zip) |
 
-[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-256 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/SHA256SUMS.txt) · [v4.1 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.1/LocalAI-v4.1-source.zip)
+[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-256 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/SHA256SUMS.txt) · [v4.2 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.2/LocalAI-v4.2-source.zip)
 
-Links become available after the v4.1 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
+Links become available after the v4.2 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
 
 ## Features
 
 - Automatic or manual CPU, GPU, RAM, dedicated VRAM, CPU core and disk configuration.
 - **Model type** dropdown: **Standard** (default) or **Uncensored** (community-modified models).
-- 44 standard catalog entries and 45 community-modified entries; ten candidate quantizations. Availability is checked live; unavailable files are excluded from verified installation.
+- 79 standard catalog entries and 73 community-modified entries (152 built in); 21 candidate quantizations. Up to 120 additional public repositories per selected model type are discovered dynamically on each analysis. Availability is checked live; unavailable files are excluded from verified installation.
 - Recommendations for everyday chat, coding, reasoning or creative writing, with Speed, Balanced and Capability priorities.
 - Analyze without installing; select a verified candidate to download through Ollama.
 - Downloaded GB / total GB, percentage, speed and estimated remaining time.
@@ -33,21 +33,9 @@ Links become available after the v4.1 build and release workflow succeeds. Each 
 
 ## Screenshots
 
-<!-- v4.1-screenshots:start -->
-Actual screenshots of v4.1 running on GitHub-hosted test systems. No reconstructed UI images. Hardware and model availability reflect the test environment.
-
-![Windows — hardware advisor and model type](docs/v4.1-screenshots/hardware-advisor.png)
-
-![Windows — actual model analysis](docs/v4.1-screenshots/model-results.png)
-
-![Windows — actual download progress](docs/v4.1-screenshots/download-progress.png)
-
-![Linux — actual local application](docs/v4.1-screenshots/linux-advisor.png)
-
-![Linux — Uncensored selected](docs/v4.1-screenshots/linux-model-type.png)
-
-![Linux — actual analysis result](docs/v4.1-screenshots/linux-results.png)
-<!-- v4.1-screenshots:end -->
+<!-- v4.2-screenshots:start -->
+Only actual captures of the v4.2 executable are published here after successful capture.
+<!-- v4.2-screenshots:end -->
 
 ## Getting started
 
@@ -91,6 +79,8 @@ The context is limited by the hardware fit (2K–16K), output budget depends on 
 Do not disable operating-system security checks globally. Full publisher signing/notarization requires credentials from the appropriate certificate authority or Apple Developer Program.
 
 ## Model selection
+
+Dynamic discovery uses the public Hugging Face GGUF catalog, searches known publishers for Standard and explicit modification markers for Uncensored, rejects gated/private or non-chat listings, estimates parameter count and deduplicates repository IDs. At most 120 additional repositories per selected type enter the bounded live metadata scan. Discovery is best effort; the built-in catalog remains available if the Hub is unavailable. Model names, metadata and quality scores are not independent certification; only unambiguous supported single-file GGUF quantizations are eligible for verified installation. Newly discovered models default to reasoning off because chat templates differ.
 
 The advisor estimates memory and disk requirements from model metadata, quantization and context length. It avoids double-counting integrated GPU memory. Rankings are heuristics, not measured benchmarks. A Standard model is not intentionally modified to remove refusals; Uncensored denotes community modifications, not a guarantee of any specific behavior. Check model cards, licenses and intended use before downloading. Only live-verified GGUF file variants can be installed from the advisor.
 

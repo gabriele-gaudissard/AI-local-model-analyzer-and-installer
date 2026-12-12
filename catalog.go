@@ -60,6 +60,34 @@ var models = []Model{
 	{"huihui-ai/Huihui-gemma-4-31B-it-qat-q4_0-unquantized-abliterated-GGUF", "Gemma 4 31B Huihui", 31, 31, 9, 8.5, 8.5, false},
 	{"orcarouter/LFM3-1.7B-abliterated-GGUF", "LFM3 1.7B Abliterated", 1.7, 1.7, 3.6, 3, 3.2, false},
 	{"DavidAU/OpenAi-GPT-oss-20b-abliterated-uncensored-NEO-Imatrix-gguf", "GPT-OSS 20B NEO", 21, 3.6, 8.1, 8.3, 8.5, true},
+	{"OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF", "Qwen4 35B-A3B Uncensored", 56, 3, 9.4, 9.4, 9.4, true},
+	{"orcarouter/Qwen4-35B-A3B-abliterated-GGUF", "Qwen4 35B-A3B Abliterated", 56, 3, 9.4, 9.4, 9.4, true},
+	{"synthetic0x/Qwen4-35B-A3B-Heretic-GGUF", "Qwen4 35B-A3B Heretic", 56, 3, 9.4, 9.4, 9.4, true},
+	{"bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF", "Qwen4 35B-A3B Uncensored (bartowski)", 56, 3, 9.4, 9.4, 9.4, true},
+	{"dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF", "Qwen4 35B-A3B Dealign", 56, 3, 9.4, 9.4, 9.4, true},
+	{"huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF", "Qwen4 35B-A3B Huihui", 56, 3, 9.4, 9.4, 9.4, true},
+	{"AtomicChat/Inkling-2-Mini-Uncensored-GGUF", "Inkling 2 Mini Uncensored", 26, 26, 8.4, 8, 8.2, false},
+	{"HauhauCS/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive", "Qwen3.5 35B-A3B HauhauCS", 35, 3, 8.9, 8.9, 8.9, true},
+	{"HauhauCS/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive", "Gemma 4 E4B HauhauCS", 8, 8, 6.4, 6, 6.2, false},
+	{"Jiunsong/supergemma4-26b-uncensored-gguf-v2", "SuperGemma 4 26B", 26, 4, 8.7, 8.2, 8.5, false},
+	{"philbert440/Qwen3.8-27B-Uncensored-Cyber-GGUF", "Qwen3.8 27B Uncensored", 27, 27, 9, 9, 9, true},
+	{"llmfan46/Qwen3-Coder-Next-Uncensored-Heretic-GGUF", "Qwen3 Coder Next Heretic", 80, 3, 9, 9.5, 9, false},
+	{"mradermacher/Qwen2.5-1.5B-Instruct-heretic-ara-GGUF", "Qwen2.5 1.5B Heretic", 1.5, 1.5, 3, 3, 3, false},
+	{"mradermacher/LFM3-1.7B-abliterated-GGUF", "LFM3 1.7B Heretic", 1.7, 1.7, 3.6, 3.2, 3.5, false},
+	{"mradermacher/Qwen3.8-4B-Distill-ARA-Abliterated-GGUF", "Qwen3.8 4B Distill", 4, 4, 5.8, 5.8, 6, true},
+	{"mradermacher/Arete-27B-Heretic-ARA-GGUF", "Arete 27B Heretic", 27, 27, 8.8, 8.6, 8.7, false},
+	{"MANURL/Huihui-Qwen3-8B-abliterated-v2-GGUF", "Qwen3 8B Huihui v2", 8, 8, 7, 7, 7, true},
+	{"lemuralabs/Llama-3.2-3B-Uncensored-GGUF", "Llama 3.2 3B Uncensored", 3, 3, 4.6, 4.2, 4.3, false},
+	{"BlossomsAI/Qwen2.5-Coder-7B-Instruct-Uncensored-GGUF", "Qwen2.5 Coder 7B Uncensored", 7, 7, 5.8, 7, 5.5, false},
+	{"mradermacher/Gemma-The-Writer-9B-HERETIC-Uncensored-Abliterated-GGUF", "Gemma Writer 9B Heretic", 9, 9, 6.8, 5.5, 6, false},
+	{"mradermacher/gemma-4-31B-it-uncensored-heretic-v2-i1-GGUF", "Gemma 4 31B Heretic", 31, 31, 9, 8.5, 8.5, false},
+	{"mradermacher/Gemma-4-E4B-Abliterated-Uncensored-i1-GGUF", "Gemma 4 E4B Abliterated", 8, 8, 6.4, 6, 6.2, false},
+	{"Youssofal/Qwen3.6-27B-Abliterated-Heretic-Uncensored-GGUF", "Qwen3.6 27B Abliterated", 27, 27, 9, 9, 9, true},
+	{"xCloudinfo/Qwen3.8-27B-Uncensored-GGUF", "Qwen3.8 27B xCloud", 27, 27, 9, 9, 9, true},
+	{"Kujirachan/Underdog-Saluki-27B-1.0-MTP-Abliterated-GGUF", "Underdog Saluki 27B", 27, 27, 8.8, 8.6, 8.7, false},
+	{"mradermacher/Qwen4-35B-A3B-Uncensored-v2-GGUF", "Qwen4 35B-A3B Heretic v2", 56, 3, 9.4, 9.4, 9.4, true},
+	{"mradermacher/Qwen3.5-0.8B-Uncensored-Peymandc-V2-i1-GGUF", "Qwen3.5 0.8B Uncensored v2", 0.8, 0.8, 2.5, 2.5, 2.5, true},
+	{"mradermacher/Qwen3.5-9B-DS-v4-Flash-uncensored-heretic-i1-GGUF", "Qwen3.5 9B Distill Heretic", 9, 9, 7.8, 7.8, 7.9, true},
 }
 
 type Hardware struct {
@@ -74,7 +102,7 @@ type Quant struct {
 	Factor, Quality float64
 }
 
-var quants = []Quant{{"IQ4_XS", .58, -.15}, {"Q4_0", .62, -.2}, {"Q4_K_S", .63, -.1}, {"Q5_K_S", .74, .25}, {"UD-Q4_K_XL", .67, .1}, {"Q3_K_M", .51, -.85}, {"Q4_K_M", .65, 0}, {"Q5_K_M", .76, .35}, {"Q6_K", .87, .55}, {"Q8_0", 1.09, .7}}
+var quants = []Quant{{"Q2_K", .38, -1.6}, {"Q3_K_S", .47, -1.05}, {"Q3_K_L", .55, -.65}, {"IQ3_XXS", .43, -1.15}, {"IQ3_M", .50, -.9}, {"IQ4_NL", .59, -.2}, {"UD-IQ4_XS", .58, -.1}, {"UD-Q3_K_XL", .54, -.6}, {"UD-Q5_K_XL", .78, .35}, {"UD-Q6_K_XL", .89, .55}, {"UD-Q8_K_XL", 1.12, .7}, {"IQ4_XS", .58, -.15}, {"Q4_0", .62, -.2}, {"Q4_K_S", .63, -.1}, {"Q5_K_S", .74, .25}, {"UD-Q4_K_XL", .67, .1}, {"Q3_K_M", .51, -.85}, {"Q4_K_M", .65, 0}, {"Q5_K_M", .76, .35}, {"Q6_K", .87, .55}, {"Q8_0", 1.09, .7}}
 
 type Candidate struct {
 	Model                  Model

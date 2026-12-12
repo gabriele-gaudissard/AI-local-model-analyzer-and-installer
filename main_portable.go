@@ -125,11 +125,11 @@ func main(){
 		_,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
 		s.Lock();s.candidates=nil;s.Unlock()
 		send:=stream(w)
-		cs,n:=verifiedRankType(a.Hardware,a.Use,a.Priority,a.Kind,func(i,n int){send(map[string]any{"status":fmt.Sprintf("Checking model metadata: %d / %d",i,n)})})
+		cs,n,total:=verifiedRankType(a.Hardware,a.Use,a.Priority,a.Kind,func(i,n int){if n==0{send(map[string]any{"status":"Discovering additional public GGUF models..."})}else{send(map[string]any{"status":fmt.Sprintf("Checking model metadata: %d / %d",i,n)})}})
 		if len(cs)==0 {cs=rankType(a.Hardware,a.Use,a.Priority,a.Kind)}
 		// Keep all fitting variants available for selection.
 		s.Lock();s.candidates=cs;s.priority=a.Priority;s.use=a.Use;s.hardware=a.Hardware;s.Unlock()
-		send(map[string]any{"candidates":cs,"status":fmt.Sprintf("Verified %d/%d repositories; %d candidates shown. Unverified estimates cannot be installed.",n,len(modelCatalog(a.Kind)),len(cs))})
+		send(map[string]any{"candidates":cs,"status":fmt.Sprintf("Verified %d/%d repositories; %d candidates shown. Unverified estimates cannot be installed.",n,total,len(cs))})
 	})
 	mux.HandleFunc("/api/install",func(w http.ResponseWriter,r *http.Request){
 		var a struct{Index int;Tag string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
