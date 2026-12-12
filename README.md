@@ -34,7 +34,23 @@ Links become available after the v4.5 build and release workflow succeeds. Each 
 ## Screenshots
 
 <!-- v4.5-screenshots:start -->
-Only actual captures of the v4.5 executables are published here after successful capture.
+Actual screenshots of v4.5 running on GitHub-hosted test systems. No reconstructed UI images. Hardware and model availability reflect the test environment.
+
+![Windows — hardware advisor and model type](docs/v4.5-screenshots/hardware-advisor.png)
+
+![Windows — actual model analysis](docs/v4.5-screenshots/model-results.png)
+
+![Windows — actual download progress](docs/v4.5-screenshots/download-progress.png)
+
+![Local AI Chat — actual running interface with simulated local test model data](docs/v4.5-screenshots/chat-application.png)
+
+![Linux — actual Italian interface](docs/v4.5-screenshots/linux-italian.png)
+
+![Linux — actual local application](docs/v4.5-screenshots/linux-advisor.png)
+
+![Linux — Uncensored selected](docs/v4.5-screenshots/linux-model-type.png)
+
+![Linux — actual analysis result](docs/v4.5-screenshots/linux-results.png)
 <!-- v4.5-screenshots:end -->
 
 ## Getting started
