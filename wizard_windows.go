@@ -11,7 +11,7 @@ import (
 )
 
 var labels, fields []uintptr
-var wType uintptr
+var wType,wOpenChat uintptr
 var wLogo, wTitle, wIntro, wDetect, wAnalyze, wInstall, wResult, wStatus, wUse, wPriority, wIntegrated, wChoice, wInstallSelected uintptr
 var wizardControls []uintptr
 var candidates []Candidate
@@ -46,7 +46,7 @@ func combo(items []string, id uintptr) uintptr {
 func initWizard(logo uintptr) {
 	wLogo = add("STATIC", "", 3, 0, 0)
 	send.Call(wLogo, 0x170, logo, 0)
-	wTitle = add("STATIC", "LOCAL AI UNIVERSAL", 0, 0, 0)
+	wTitle = add("STATIC", "LOCAL AI ANALYZER", 0, 0, 0)
 	send.Call(wTitle, wmSetFont, titleFont, 1)
 	createPreferences(true)
 	wIntro = add("STATIC", "Choose your hardware and priorities. Analyze first, then optionally install a local model. No account required.", 0, 0, 0)
@@ -71,6 +71,7 @@ func initWizard(logo uintptr) {
 	wDetect = add("BUTTON", "Auto-detect hardware", wsTab, 0, 300)
 	wAnalyze = add("BUTTON", "Analyze only", wsTab, 0, 301)
 	wInstall = add("BUTTON", "Analyze & install", wsTab, 0, 302)
+	wOpenChat = add("BUTTON", "Open Local AI Chat", wsTab, 0, 305)
 	wInstallSelected = add("BUTTON", "Install selected", wsTab, 0, 304)
 	active(wInstallSelected, false)
 	wChoice = add("COMBOBOX", "", wsTab|wsVScroll|3, 0, 303)
@@ -107,6 +108,7 @@ func wizardLayout() {
 	pos(wDetect, 20, 378, 225, 36)
 	pos(wAnalyze, 255, 378, 165, 36)
 	pos(wInstall, 430, 378, 205, 36)
+	pos(wOpenChat, 645, 378, w-665, 36)
 	pos(wChoice, 20, 426, w-220, 240)
 	pos(wInstallSelected, w-190, 425, 170, 30)
 	pos(wResult, 20, 466, w-40, h-520)
@@ -376,6 +378,8 @@ func wizardCommand(w uintptr) {
 				active(wInstallSelected, false)
 			}
 		}
+	case 305:
+		if w>>16==0{mu.Lock();busy:=work.busy;mu.Unlock();if busy{return};if _,e:=readSavedConfig();e!=nil{dialog("Install a model first.",0x30);return};if _,e:=installChatShortcut();e!=nil{dialog(e.Error(),0x30);return};if e:=startInstalledChat();e!=nil{dialog(e.Error(),0x30)}}
 	case 300:
 		if w>>16 == 0 {
 			startWizardWork(true, false)

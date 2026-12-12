@@ -6,7 +6,6 @@ import (
  "errors"
  "fmt"
  "io"
- "math"
  "net"
  "os"
  "path/filepath"
@@ -50,7 +49,7 @@ func prepareMessages(c Config,m []Message)([]Message,error){
  if len(m)==0{return m,nil}
  limit:=c.Options.NumCtx-c.Options.NumPredict-192
  if limit<256{limit=256}
- cost:=func(x Message)int{return (len(x.Content)+2)/3+24}
+ cost:=func(x Message)int{return (len(x.Content)+2)/3+24+len(x.Images)*1024}
  end:=len(m)-1
  if cost(m[end])>limit{return nil,fmt.Errorf("Message is too long for the saved context. Shorten it or install a model with a larger context.")}
  start:=end
@@ -75,8 +74,7 @@ func readSavedConfig()(Config,error){
  var v Config
  if e=json.Unmarshal(b,&v);e!=nil{return Config{},e}
  if v.Model!=modelName&&(!universal()||!validModelTag(v.Model)){return Config{},fmt.Errorf("Invalid saved model tag")}
- o:=v.Options
- if o.NumCtx<512||o.NumCtx>16384||o.NumPredict<1||o.NumPredict>=o.NumCtx||o.NumThread<0||o.NumThread>1024||o.Temperature<0||o.Temperature>2||o.TopP<0||o.TopP>1||o.TopK<0||o.TopK>1024||o.RepeatPenalty<0||o.RepeatPenalty>3||math.IsNaN(o.Temperature){return Config{},fmt.Errorf("Invalid saved generation settings")}
+ if !validOptions(v.Options){return Config{},fmt.Errorf("Invalid saved generation settings")}
  return v,nil
 }
 func validModelTag(tag string)bool{

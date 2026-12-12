@@ -19,7 +19,7 @@ import (
  "time"
 )
 
-const appVersion="4.4.0"
+const appVersion="4.5.0"
 const updateRepo="gabriele-gaudissard/AI-local-model-analyzer-and-installer"
 const maxUpdateSize int64=100<<20
 var versionPattern=regexp.MustCompile(`^v?([0-9]{1,6})\.([0-9]{1,6})(?:\.([0-9]{1,6}))?$`)
@@ -120,6 +120,7 @@ func applyUpdate()error{
  args:=[]string{"--skip-update"};if q.Chat{args=append([]string{"--chat"},args...)}
  c:=exec.Command(q.Target,args...);configureUpdateProcess(c)
  if e=c.Start();e!=nil{_ = os.Rename(backup,q.Target);return e};_ = c.Process.Release()
+ if strings.EqualFold(filepath.Clean(q.Target),filepath.Clean(chatExecutable())){_ = recordChatVersion(q.Target,q.Version)}
  _=os.WriteFile(filepath.Join(dir,"result.txt"),[]byte("updated"),0600)
  return nil
 }

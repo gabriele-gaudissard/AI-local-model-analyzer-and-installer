@@ -331,44 +331,10 @@ func installOllama(ctx context.Context) error {
 	}
 	return nil
 }
-func copySelf() (string, error) {
-	self, e := os.Executable()
-	if e != nil {
-		return "", e
-	}
-	target := filepath.Join(appDir(), "LocalAI.exe")
-	if strings.EqualFold(filepath.Clean(self), filepath.Clean(target)) {
-		return target, nil
-	}
-	f, e := os.Open(self)
-	if e != nil {
-		return "", e
-	}
-	defer f.Close()
-	tmp, e := os.CreateTemp(appDir(), "LocalAI-*.tmp")
-	if e != nil {
-		return "", e
-	}
-	defer os.Remove(tmp.Name())
-	_, e = io.Copy(tmp, f)
-	ce := tmp.Close()
-	if e != nil {
-		return "", e
-	}
-	if ce != nil {
-		return "", ce
-	}
-	// MoveFileExW replaces an existing closed executable atomically on Windows.
-	ret, _, moveErr := kernel32.NewProc("MoveFileExW").Call(uintptr(unsafe.Pointer(u16(tmp.Name()))), uintptr(unsafe.Pointer(u16(target))), 1|8)
-	if ret == 0 {
-		e = moveErr
-		return "", fmt.Errorf("Impossibile aggiornare l'app. Chiudi Local AI e riprova: %w", e)
-	}
-	return target, nil
-}
+func copySelf() (string,error){return ensureChatBinary()}
 func linkName() string {
 	if universal() {
-		return "Local AI Universal.lnk"
+		return "Local AI Universal.lnk" // reuse existing shortcut rather than duplicate it
 	}
 	return "Local AI.lnk"
 }
@@ -859,6 +825,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 func main() {
 	if handleUpdateHelper(){return}
 	loadLanguage()
+	if universal()&&(chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
 	runtime.LockOSThread()
 	modeChat = len(os.Args) > 1 && os.Args[1] == "--chat"
 	wizardMode = universal() && !modeChat
@@ -880,7 +847,7 @@ func main() {
 	title := "Local AI | Installazione guidata"
 	width, height := 690, 475
 	if wizardMode {
-		title = "Local AI Universal | Model advisor"
+		title = "Local AI Analyzer | Model advisor"
 		width, height = 960, 760
 	} else if modeChat {
 		title = "Local AI | Chat privata"

@@ -1,0 +1,4 @@
+package main
+import("testing";"os";"strings")
+func TestConversationStore(t *testing.T){t.Setenv("LOCALAPPDATA",t.TempDir());c,e:=saveConversation(conversation{Title:"test",Model:"demo",Messages:[]Message{{Role:"user",Content:"hello"}}});if e!=nil{t.Fatal(e)};v,e:=readConversation(c.ID);if e!=nil||v.Messages[0].Content!="hello"{t.Fatal(v,e)};if _,e=historyPath("../bad");e==nil{t.Fatal("traversal")};p,_:=historyPath(c.ID);if e=os.Remove(p);e!=nil{t.Fatal(e)}}
+func TestProfileStore(t *testing.T){t.Setenv("LOCALAPPDATA",t.TempDir());c:=defaults();c.Model="custom:latest";if e:=storeProfile(c);e!=nil{t.Fatal(e)};v,ok:=savedProfile(c.Model);if !ok||v.Model!=c.Model{t.Fatal(v)};if strings.Contains(profilePath("../bad"),".."){t.Fatal("unsafe profile")};c.Options.NumCtx=1;if validOptions(c.Options){t.Fatal("invalid context")}}

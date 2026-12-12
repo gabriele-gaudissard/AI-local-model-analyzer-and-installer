@@ -1,0 +1,155 @@
+package main
+
+import(
+ "context"
+ "crypto/sha256"
+ "encoding/hex"
+ "encoding/json"
+ "fmt"
+ "io"
+ "net/http"
+ "os"
+ "path/filepath"
+ "regexp"
+ "strings"
+ "time"
+)
+var importName=regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}(?::[a-zA-Z0-9][a-zA-Z0-9_.-]{0,40})?$`)
+type cancelReader struct{ctx context.Context;r io.Reader}
+func(c cancelReader)Read(b []byte)(int,error){if e:=c.ctx.Err();e!=nil{return 0,e};return c.r.Read(b)}
+func importGGUF(ctx context.Context,path,name string,report func(string))error{
+ if !filepath.IsAbs(path)||!strings.EqualFold(filepath.Ext(path),".gguf")||!importName.MatchString(name){return fmt.Errorf("Invalid GGUF path or model name.")}
+ if !strings.Contains(name,":"){name+=":latest"}
+ if engineHas(ctx,name){return fmt.Errorf("Model already installed")}
+ f,e:=os.Open(path);if e!=nil{return e};defer f.Close()
+ st,e:=f.Stat();if e!=nil||!st.Mode().IsRegular()||st.Size()<32{return fmt.Errorf("Invalid GGUF file.")}
+ var magic [4]byte;if _,e=io.ReadFull(f,magic[:]);e!=nil||string(magic[:])!="GGUF"{return fmt.Errorf("Invalid GGUF file.")}
+ if _,e=f.Seek(0,0);e!=nil{return e}
+ report("Verifying model")
+ h:=sha256.New();if _,e=io.Copy(h,cancelReader{ctx,f});e!=nil{return e}
+ digest:="sha256:"+hex.EncodeToString(h.Sum(nil))
+ if _,e=f.Seek(0,0);e!=nil{return e}
+ report("Importing GGUF...")
+ req,e:=http.NewRequestWithContext(ctx,"POST",baseURL+"/api/blobs/"+digest,f);if e!=nil{return e};req.ContentLength=st.Size();req.Header.Set("Content-Type","application/octet-stream")
+ r,e:=localClient.Do(req);if e!=nil{return e}
+ r.Body.Close();if r.StatusCode>=300{return fmt.Errorf("Ollama HTTP %d: blob upload",r.StatusCode)}
+ if engineHas(ctx,name){return fmt.Errorf("Model already installed")}
+ r,e=api(ctx,"POST","/api/create",map[string]any{"model":name,"files":map[string]string{"model.gguf":digest},"stream":true});if e!=nil{return e};defer r.Body.Close()
+ dec:=json.NewDecoder(r.Body)
+ for{var v PullEvent;if e=dec.Decode(&v);e!=nil{return e};if v.Error!=""{return fmt.Errorf("%s",v.Error)};report(v.Status);if v.Status=="success"{return nil}}
+}
+func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
+ // All routes are protected by the loopback token in webMain.
+ mux.HandleFunc("/api/models",func(w http.ResponseWriter,r *http.Request){
+  ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second);defer cancel()
+  if e:=portableOllama(ctx);e!=nil{problem(w,e);return}
+  rows,e:=listEngine(ctx,"/api/tags");if e!=nil{problem(w,e);return}
+  s.Lock();selected:=s.cfg.Model;s.Unlock()
+  jsonOut(w,map[string]any{"models":rows,"selected":selected})
+ })
+ mux.HandleFunc("/api/system",func(w http.ResponseWriter,r *http.Request){
+  ctx,cancel:=context.WithTimeout(r.Context(),12*time.Second);defer cancel()
+  version,_:=engineVersion(ctx);rows,_:=listEngine(ctx,"/api/ps")
+  jsonOut(w,map[string]any{"hardware":portableHardware(),"loaded":rows,"engine":version,"api":baseURL+"/v1"})
+ })
+ mux.HandleFunc("/api/model/select",func(w http.ResponseWriter,r *http.Request){
+  if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
+  var a struct{Name string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+  if !engineHas(ctx,a.Name){problem(w,fmt.Errorf("Model unavailable"));return}
+  c:=chooseProfile(ctx,a.Name)
+  s.Lock();s.cfg=c;s.hasConfig=true;s.Unlock()
+  if e:=atomicWrite(filepath.Join(appDir(),"chat-model.txt"),[]byte(c.Model));e!=nil{problem(w,e);return}
+  jsonOut(w,c)
+ })
+ mux.HandleFunc("/api/model/settings",func(w http.ResponseWriter,r *http.Request){
+  if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
+  var a struct{Options Options;Use string;Think bool;Reset bool}
+  if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+  s.Lock();c,configured:=s.cfg,s.hasConfig;s.Unlock()
+  if !configured||!engineHas(ctx,c.Model){problem(w,fmt.Errorf("Install a model first."));return}
+  if a.Reset{v:=defaults();c.Options=v.Options;c.Think=false}else{
+   if !validOptions(a.Options)||!contains([]string{"Daily use","Coding","Research / reasoning","Creative writing"},a.Use){problem(w,fmt.Errorf("Invalid saved generation settings"));return}
+   c.Options=a.Options;c.Use=a.Use;c.Think=a.Think
+  }
+  c=inspectInstalled(ctx,c);if e:=storeProfile(c);e!=nil{problem(w,e);return}
+  s.Lock();s.cfg=c;s.Unlock();jsonOut(w,c)
+ })
+ mux.HandleFunc("/api/model/delete",func(w http.ResponseWriter,r *http.Request){
+  if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
+  var a struct{Name,Confirm string};if e:=decode(w,r,&a);e!=nil||a.Name==""||a.Confirm!=a.Name{problem(w,fmt.Errorf("Confirmation required."));return}
+  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+  if !engineHas(ctx,a.Name){problem(w,fmt.Errorf("Model unavailable"));return}
+  if e:=modelOperation(ctx,"DELETE","/api/delete",map[string]string{"model":a.Name});e!=nil{problem(w,e);return}
+  s.Lock();if s.cfg.Model==a.Name{s.hasConfig=false;s.cfg=Config{}};s.Unlock()
+  jsonOut(w,map[string]bool{"ok":true})
+ })
+ mux.HandleFunc("/api/model/pull",func(w http.ResponseWriter,r *http.Request){
+  if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
+  var a struct{Name string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+  if !engineHas(ctx,a.Name){problem(w,fmt.Errorf("Model unavailable"));return}
+  modelName=a.Name
+  send:=stream(w);e:=pullResilient(ctx,func(p PullEvent){send(map[string]any{"status":p.Status,"percent":pct(p.Completed,p.Total),"detail":bytesText(p.Completed)+" / "+bytesText(p.Total)})})
+  if e!=nil{send(map[string]any{"error":e.Error()});return}
+  send(map[string]any{"done":true,"status":"Download complete."})
+ })
+ mux.HandleFunc("/api/model/import",func(w http.ResponseWriter,r *http.Request){
+  if chatOnly{problem(w,fmt.Errorf("Model advisor"));return}
+  var a struct{Path,Name string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+  if e:=portableOllama(ctx);e!=nil{problem(w,e);return}
+  send:=stream(w)
+  if e:=importGGUF(ctx,a.Path,a.Name,func(x string){send(map[string]any{"status":x})});e!=nil{send(map[string]any{"error":e.Error()});return}
+  name:=a.Name;if !strings.Contains(name,":"){name+=":latest"}
+  c:=chooseProfile(ctx,name);if e:=saveConfig(c);e!=nil{send(map[string]any{"error":e.Error()});return}
+  s.Lock();s.cfg=c;s.hasConfig=true;s.Unlock()
+  link,e:=installChatShortcut();if e!=nil{send(map[string]any{"error":e.Error()});return}
+  send(map[string]any{"done":true,"status":"Installation complete. Chat shortcut: "+link,"model":name,"think":c.Think,"supportsThink":supportsThinking(c),"profile":profileText(c)})
+ })
+ mux.HandleFunc("/api/benchmark",func(w http.ResponseWriter,r *http.Request){
+  if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
+  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+  s.Lock();c,configured:=s.cfg,s.hasConfig;s.Unlock()
+  if !configured{problem(w,fmt.Errorf("Install a model first."));return}
+  q,cancel:=context.WithTimeout(ctx,2*time.Minute);defer cancel()
+  c.Options.NumPredict=min(128,c.Options.NumPredict);c.Think=false
+  start:=time.Now();var first time.Duration;var final ChatEvent
+  e:=chat(q,c,[]Message{{Role:"user",Content:"Write a numbered list of twenty everyday household objects, each with a short description."}},func(v ChatEvent){if first==0&&v.Message.Content!=""{first=time.Since(start)};if v.Done{final=v}})
+  if e!=nil{problem(w,e);return}
+  speed:=0.0;if final.EvalDuration>0{speed=float64(final.EvalCount)*1e9/float64(final.EvalDuration)}
+  rows,_:=listEngine(q,"/api/ps")
+  jsonOut(w,map[string]any{"tokensPerSecond":speed,"tokens":final.EvalCount,"firstTokenMs":first.Milliseconds(),"elapsedMs":time.Since(start).Milliseconds(),"loaded":rows})
+ })
+ mux.HandleFunc("/api/history",func(w http.ResponseWriter,r *http.Request){
+  if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
+  var a struct{Action,ID string;Conversation conversation}
+  if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+  switch a.Action{
+  case "list":jsonOut(w,listConversations())
+  case "load":c,e:=readConversation(a.ID);if e!=nil{problem(w,e);return};jsonOut(w,c)
+  case "save":c,e:=saveConversation(a.Conversation);if e!=nil{problem(w,e);return};jsonOut(w,c)
+  case "delete":p,e:=historyPath(a.ID);if e==nil{e=os.Remove(p)};if e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
+  default:problem(w,fmt.Errorf("Invalid conversation."))
+  }
+ })
+ mux.HandleFunc("/api/backup",func(w http.ResponseWriter,r *http.Request){
+  if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
+  var a struct{Restore bool;Profiles []Config}
+  if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+  if a.Restore{
+   ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+   rows,e:=listEngine(ctx,"/api/tags");if e!=nil{problem(w,e);return};allowed:=map[string]bool{};for _,m:=range rows{allowed[m.Name]=true}
+   if len(a.Profiles)>200{problem(w,fmt.Errorf("Invalid saved generation settings"));return}
+   for _,c:=range a.Profiles{if !allowed[c.Model]||!validOptions(c.Options){problem(w,fmt.Errorf("Invalid saved generation settings"));return}}
+   for _,c:=range a.Profiles{if e:=storeProfile(c);e!=nil{problem(w,e);return}}
+   jsonOut(w,map[string]bool{"ok":true});return
+  }
+  out:=[]Config{};files,_:=os.ReadDir(filepath.Join(appDir(),"profiles"));for _,f:=range files{if f.IsDir(){continue};b,e:=os.ReadFile(filepath.Join(appDir(),"profiles",f.Name()));if e!=nil||len(b)>65536{continue};var c Config;if json.Unmarshal(b,&c)==nil&&validOptions(c.Options)&&filepath.Base(profilePath(c.Model))==f.Name(){out=append(out,c)};if len(out)>=200{break}}
+  jsonOut(w,map[string]any{"Profiles":out})
+ })
+ mux.HandleFunc("/api/quit",func(w http.ResponseWriter,r *http.Request){
+  s.Lock();busy:=s.busy;s.Unlock();if busy{problem(w,fmt.Errorf("Another operation is running."));return};jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()};go func(){time.Sleep(500*time.Millisecond);os.Exit(0)}()
+ })
+}

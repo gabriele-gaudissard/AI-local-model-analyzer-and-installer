@@ -4,7 +4,6 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,20 +13,7 @@ import (
 // Copy the executable to a stable per-user location. Use an atomic rename
 // so an interrupted update cannot leave a partial executable.
 func installChatShortcut() (string, error) {
-	src,err:=os.Executable();if err!=nil{return "",err}
-	dir:=appDir()
-	if err=os.MkdirAll(dir,0700);err!=nil{return "",err}
-	target:=filepath.Join(dir,"LocalAI-Chat")
-	if filepath.Clean(src)!=filepath.Clean(target){
-		in,e:=os.Open(src);if e!=nil{return "",e};defer in.Close()
-		f,e:=os.CreateTemp(dir,".localai-*");if e!=nil{return "",e}
-		defer os.Remove(f.Name())
-		_,e=io.Copy(f,in)
-		if e==nil{e=f.Chmod(0700)}
-		if e==nil{e=f.Sync()}
-		ce:=f.Close();if e==nil{e=ce};if e!=nil{return "",e}
-		if e=os.Rename(f.Name(),target);e!=nil{return "",e}
-	}
+	target,err:=ensureChatBinary();if err!=nil{return "",err}
 	home,e:=os.UserHomeDir();if e!=nil{return "",e}
 	desktop:=filepath.Join(home,"Desktop")
 	if runtime.GOOS=="darwin" {
