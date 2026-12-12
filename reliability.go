@@ -73,7 +73,7 @@ func readSavedConfig()(Config,error){
  b,e:=os.ReadFile(configPath());if e!=nil{return Config{},e}
  var v Config
  if e=json.Unmarshal(b,&v);e!=nil{return Config{},e}
- if v.Model!=modelName&&(!universal()||!validModelTag(v.Model)){return Config{},fmt.Errorf("Invalid saved model tag")}
+ if v.Model!=modelName&&(!universal()||(!validModelTag(v.Model)&&!importName.MatchString(v.Model))){return Config{},fmt.Errorf("Invalid saved model tag")}
  if !validOptions(v.Options){return Config{},fmt.Errorf("Invalid saved generation settings")}
  return v,nil
 }
@@ -91,8 +91,8 @@ func inspectInstalled(ctx context.Context,c Config)Config{
  var v struct{Capabilities []string `json:"capabilities"`;Info map[string]any `json:"model_info"`}
  if json.NewDecoder(io.LimitReader(r.Body,4<<20)).Decode(&v)!=nil{return c}
  if len(v.Capabilities)>0 {
-  c.ThinkKnown=true;c.ThinkSupported=false
-  for _,x:=range v.Capabilities{if strings.EqualFold(x,"thinking"){c.ThinkSupported=true}}
+  c.ThinkKnown=true;c.ThinkSupported=false;c.Vision=false
+  for _,x:=range v.Capabilities{if strings.EqualFold(x,"thinking"){c.ThinkSupported=true};if strings.EqualFold(x,"vision"){c.Vision=true}}
   c.Think=c.Think&&c.ThinkSupported
  }
  arch,_:=v.Info["general.architecture"].(string)

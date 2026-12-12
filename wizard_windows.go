@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -11,7 +12,7 @@ import (
 )
 
 var labels, fields []uintptr
-var wType,wOpenChat uintptr
+var wType,wOpenChat,wSearch uintptr
 var wLogo, wTitle, wIntro, wDetect, wAnalyze, wInstall, wResult, wStatus, wUse, wPriority, wIntegrated, wChoice, wInstallSelected uintptr
 var wizardControls []uintptr
 var candidates []Candidate
@@ -72,6 +73,7 @@ func initWizard(logo uintptr) {
 	wAnalyze = add("BUTTON", "Analyze only", wsTab, 0, 301)
 	wInstall = add("BUTTON", "Analyze & install", wsTab, 0, 302)
 	wOpenChat = add("BUTTON", "Open Local AI Chat", wsTab, 0, 305)
+	wSearch = add("BUTTON", "Search catalog", wsTab, 0, 306)
 	wInstallSelected = add("BUTTON", "Install selected", wsTab, 0, 304)
 	active(wInstallSelected, false)
 	wChoice = add("COMBOBOX", "", wsTab|wsVScroll|3, 0, 303)
@@ -112,7 +114,8 @@ func wizardLayout() {
 	pos(wChoice, 20, 426, w-220, 240)
 	pos(wInstallSelected, w-190, 425, 170, 30)
 	pos(wResult, 20, 466, w-40, h-520)
-	pos(wStatus, 20, h-44, w-40, 42)
+	pos(wStatus, 20, h-44, w-230, 42)
+	pos(wSearch,w-200,h-44,180,34)
 }
 func inputNum(i int) (float64, error) {
 	s := strings.TrimSpace(read(fields[i]))
@@ -378,6 +381,8 @@ func wizardCommand(w uintptr) {
 				active(wInstallSelected, false)
 			}
 		}
+	case 306:
+		if w>>16==0{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(e.Error(),0x30)}}
 	case 305:
 		if w>>16==0{mu.Lock();busy:=work.busy;mu.Unlock();if busy{return};if _,e:=readSavedConfig();e!=nil{dialog("Install a model first.",0x30);return};if _,e:=installChatShortcut();e!=nil{dialog(e.Error(),0x30);return};if e:=startInstalledChat();e!=nil{dialog(e.Error(),0x30)}}
 	case 300:

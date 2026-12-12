@@ -221,7 +221,7 @@ var dictionaries,translationTables=buildDictionaries()
 func buildDictionaries()([]map[string]string,[]*strings.Replacer){
  maps:=make([]map[string]string,len(languageCodes));tables:=make([]*strings.Replacer,len(languageCodes))
  for i:=range maps{maps[i]=map[string]string{}}
- for _,line:=range strings.Split(localeRowsA+"\n"+localeRowsB+"\n"+localeRowsC+"\n"+localeRowsD,"\n"){
+ for _,line:=range strings.Split(localeRowsA+"\n"+localeRowsB+"\n"+localeRowsC+"\n"+localeRowsD+"\n"+localeRowsE,"\n"){
   f:=strings.Split(line,"|");if len(f)!=len(maps){panic("invalid locale row")}
   for i:=range maps{maps[i][f[0]]=f[i]}
  }

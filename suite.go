@@ -8,6 +8,7 @@ import (
  "fmt"
  "io"
  "os"
+ "os/exec"
  "path/filepath"
  "regexp"
  "runtime"
@@ -20,6 +21,7 @@ func chatExecutable() string {
  return filepath.Join(appDir(),name)
 }
 func chatLaunchMode() bool {
+ for _,a:=range os.Args[1:]{if a=="--advisor"||a=="--web-advisor"{return false}}
  for _,a:=range os.Args[1:]{if a=="--chat"{return true}}
  if p,e:=os.Executable();e==nil{ return strings.EqualFold(filepath.Clean(p),filepath.Clean(chatExecutable())) }
  return false
@@ -55,7 +57,7 @@ func listEngine(ctx context.Context,path string)([]localModel,error){
  q,cancel:=context.WithTimeout(ctx,10*time.Second);defer cancel()
  r,e:=api(q,"GET",path,nil);if e!=nil{return nil,e};defer r.Body.Close()
  var v struct{Models []localModel}
- e=json.NewDecoder(io.LimitReader(r.Body,8<<20)).Decode(&v);return v.Models,e
+ e=json.NewDecoder(io.LimitReader(r.Body,8<<20)).Decode(&v);if path=="/api/tags"{out:=v.Models[:0];for _,m:=range v.Models{if !cloudTag(m.Name){out=append(out,m)}};v.Models=out};return v.Models,e
 }
 func engineHas(ctx context.Context,name string)bool{
  rows,e:=listEngine(ctx,"/api/tags");if e!=nil{return false}
@@ -116,3 +118,15 @@ func routeModel(prompt string, current Config, rows []localModel)string{
  return current.Model
 }
 func modelKind(tag string)string{for _,k:=range []string{"Standard","Uncensored"}{for _,m:=range modelCatalog(k){if strings.HasPrefix(tag,"hf.co/"+m.Repo+":"){return k}}};return ""}
+
+func cloudTag(name string)bool{n:=strings.ToLower(name);return strings.HasSuffix(n,"-cloud")||strings.HasSuffix(n,":cloud")||strings.Contains(n,":cloud-")}
+func checkLocalModel(ctx context.Context,name string)error{
+ if cloudTag(name){return fmt.Errorf("Cloud models are not supported.")}
+ q,cancel:=context.WithTimeout(ctx,10*time.Second);defer cancel()
+ r,e:=api(q,"POST","/api/show",map[string]string{"model":name});if e!=nil{return e};defer r.Body.Close()
+ var v struct{RemoteHost string `json:"remote_host"`;RemoteModel string `json:"remote_model"`}
+ if e=json.NewDecoder(io.LimitReader(r.Body,4<<20)).Decode(&v);e!=nil{return e}
+ if v.RemoteHost!=""||v.RemoteModel!=""{return fmt.Errorf("Cloud models are not supported.")}
+ return nil
+}
+func startAnalyzer()error{p,e:=os.Executable();if e!=nil{return e};c:=exec.Command(p,"--advisor");configureUpdateProcess(c);if e=c.Start();e!=nil{return e};return c.Process.Release()}

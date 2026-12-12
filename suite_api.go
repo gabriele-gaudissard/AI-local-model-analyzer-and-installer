@@ -11,6 +11,7 @@ import(
  "os"
  "path/filepath"
  "regexp"
+ "sort"
  "strings"
  "time"
 )
@@ -40,6 +41,33 @@ func importGGUF(ctx context.Context,path,name string,report func(string))error{
 }
 func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
  // All routes are protected by the loopback token in webMain.
+ mux.HandleFunc("/api/open-advisor",func(w http.ResponseWriter,r *http.Request){
+  if !chatOnly{problem(w,fmt.Errorf("Model advisor"));return}
+  if e:=startAnalyzer();e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
+ })
+ mux.HandleFunc("/api/search",func(w http.ResponseWriter,r *http.Request){
+  if chatOnly{problem(w,fmt.Errorf("Model advisor"));return}
+  var a struct{analysisInput;Query string}
+  if e:=decode(w,r,&a);e!=nil||!validInput(a.analysisInput)||len(a.Query)<1||len(a.Query)>120{problem(w,fmt.Errorf("Check hardware values and model preferences."));return}
+  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+  s.Lock();s.candidates=nil;s.Unlock()
+  q,cancel:=context.WithTimeout(ctx,90*time.Second);defer cancel()
+  send:=stream(w);send(map[string]any{"status":"Checking model catalog…"})
+  term:=strings.TrimSpace(a.Query);exact:=repoPattern.MatchString(term)&&!strings.Contains(term,"..")
+  search:=term;if exact{_,search,_=strings.Cut(term,"/")}
+  found:=[]Model{};seen:=map[string]bool{}
+  add:=func(m Model){k:=strings.ToLower(m.Repo);if !seen[k]&&len(found)<30{seen[k]=true;found=append(found,m)}}
+  for _,m:=range modelCatalog(a.Kind){if (exact&&strings.EqualFold(m.Repo,term))||(!exact&&strings.Contains(strings.ToLower(m.Repo+" "+m.Name),strings.ToLower(term))){add(m)}}
+  if rows,e:=queryHub(q,hubQuery{"search",search,"downloads"});e==nil{for _,row:=range rows{if m,yes:=hubCandidate(row,a.Kind);yes&&(!exact||strings.EqualFold(m.Repo,term)){add(m)}}}
+  type result struct{m Model;sizes map[string]float64}
+  ch:=make(chan result,len(found));sem:=make(chan struct{},8)
+  for _,m:=range found{go func(m Model){sem<-struct{}{};sizes,_:=cachedSizes(q,m.Repo);<-sem;ch<-result{m,sizes}}(m)}
+  cs:=[]Candidate{};n:=0
+  for i:=range found{v:=<-ch;if len(v.sizes)>0{n++;for _,quant:=range quants{if size,yes:=v.sizes[quant.Name];yes{if c,ok:=fit(a.Hardware,v.m,quant,size,a.Use,a.Priority);ok{c.Verified=true;cs=append(cs,c)}}}};send(map[string]any{"status":fmt.Sprintf("Checking model metadata: %d / %d",i+1,len(found))})}
+  sort.SliceStable(cs,func(i,j int)bool{return cs[i].Score>cs[j].Score})
+  s.Lock();s.candidates=cs;s.priority=a.Priority;s.use=a.Use;s.hardware=a.Hardware;s.Unlock()
+  send(map[string]any{"candidates":cs,"status":fmt.Sprintf("Verified %d/%d repositories; %d candidates shown.",n,len(found),len(cs))})
+ })
  mux.HandleFunc("/api/models",func(w http.ResponseWriter,r *http.Request){
   ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second);defer cancel()
   if e:=portableOllama(ctx);e!=nil{problem(w,e);return}
@@ -57,6 +85,7 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   var a struct{Name string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
   ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
   if !engineHas(ctx,a.Name){problem(w,fmt.Errorf("Model unavailable"));return}
+  if e:=checkLocalModel(ctx,a.Name);e!=nil{problem(w,e);return}
   c:=chooseProfile(ctx,a.Name)
   s.Lock();s.cfg=c;s.hasConfig=true;s.Unlock()
   if e:=atomicWrite(filepath.Join(appDir(),"chat-model.txt"),[]byte(c.Model));e!=nil{problem(w,e);return}
@@ -113,6 +142,7 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
   s.Lock();c,configured:=s.cfg,s.hasConfig;s.Unlock()
   if !configured{problem(w,fmt.Errorf("Install a model first."));return}
+  if e:=checkLocalModel(ctx,c.Model);e!=nil{problem(w,e);return}
   q,cancel:=context.WithTimeout(ctx,2*time.Minute);defer cancel()
   c.Options.NumPredict=min(128,c.Options.NumPredict);c.Think=false
   start:=time.Now();var first time.Duration;var final ChatEvent

@@ -6,12 +6,14 @@ import (
 	"crypto/subtle"
 	_ "embed"
 	"encoding/hex"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -60,7 +62,7 @@ func webMain(chatOnly bool){
 	ln,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{panic(e)}
 	host:=ln.Addr().String()
 	s:=&session{}
-	if cfg,e:=readSavedConfig();e==nil{s.cfg=cfg;s.hasConfig=true}
+	if cfg,e:=readSavedConfig();e==nil{s.cfg=cfg;s.hasConfig=true};if chatOnly{if raw,e:=os.ReadFile(filepath.Join(appDir(),"chat-model.txt"));e==nil&&len(raw)<512{if c,ok:=savedProfile(string(raw));ok{s.cfg=c;s.hasConfig=true}}}
 	mux:=http.NewServeMux()
 	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){
 		if r.URL.Path!="/"||r.Method!="GET"{http.NotFound(w,r);return}
@@ -150,10 +152,13 @@ func webMain(chatOnly bool){
 		s.Lock();cfg,configured:=s.cfg,s.hasConfig;s.Unlock()
 		if !configured{problem(w,fmt.Errorf("Install a model first."));return}
 		if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
+        imageCount:=0;for _,m:=range a.Messages{for _,img:=range m.Images{imageCount++;b,e:=base64.StdEncoding.DecodeString(img);if e!=nil||len(b)>500000||len(b)<8||(!strings.HasPrefix(string(b),"\x89PNG\r\n\x1a\n")&&!strings.HasPrefix(string(b),"\xff\xd8\xff")){problem(w,fmt.Errorf("Invalid image attachment."));return}}}
+        if imageCount>2||(imageCount>0&&!cfg.Vision){problem(w,fmt.Errorf("Images require a vision model."));return}
 		cfg.Think=a.Think&&supportsThinking(cfg);if a.CPU{z:=0;cfg.Options.NumGPU=&z}
 		send:=stream(w)
 		if e:=portableOllama(ctx);e!=nil{send(map[string]any{"error":e.Error()});return}
-		if a.Route{if rows,e:=listEngine(ctx,"/api/tags");e==nil{if name:=routeModel(a.Messages[len(a.Messages)-1].Content,cfg,rows);name!=cfg.Model{cfg=chooseProfile(ctx,name);cfg.Think=a.Think&&supportsThinking(cfg);if a.CPU{z:=0;cfg.Options.NumGPU=&z}}}}
+		if a.Route&&imageCount==0{if rows,e:=listEngine(ctx,"/api/tags");e==nil{if name:=routeModel(a.Messages[len(a.Messages)-1].Content,cfg,rows);name!=cfg.Model{cfg=chooseProfile(ctx,name);cfg.Think=a.Think&&supportsThinking(cfg);if a.CPU{z:=0;cfg.Options.NumGPU=&z}}}}
+        if e:=checkLocalModel(ctx,cfg.Model);e!=nil{send(map[string]any{"error":e.Error()});return}
         send(map[string]any{"model":cfg.Model})
         e:=chat(ctx,cfg,a.Messages,func(v ChatEvent){send(map[string]any{"content":v.Message.Content,"thinking":v.Message.Thinking,"done":v.Done,"evalCount":v.EvalCount,"evalDuration":v.EvalDuration})})
 		if e!=nil{send(map[string]any{"error":normalizeUI(e.Error())})}
@@ -173,7 +178,7 @@ func webMain(chatOnly bool){
 		w.Header().Set("Cache-Control","no-store");w.Header().Set("Referrer-Policy","no-referrer");w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 		if r.Host!=host{http.Error(w,"Forbidden",403);return}
 		if strings.HasPrefix(r.URL.Path,"/api/"){
-            if chatOnly&&(r.URL.Path=="/api/analyze"||r.URL.Path=="/api/install"||r.URL.Path=="/api/open-chat"){http.Error(w,"Forbidden",403);return}
+            if chatOnly&&(r.URL.Path=="/api/analyze"||r.URL.Path=="/api/search"||r.URL.Path=="/api/install"||r.URL.Path=="/api/open-chat"){http.Error(w,"Forbidden",403);return}
             if !chatOnly&&r.URL.Path=="/api/chat"{http.Error(w,"Forbidden",403);return}
 			if r.Method!="POST"||subtle.ConstantTimeCompare([]byte(r.Header.Get("X-LocalAI-Token")),[]byte(token))!=1{http.Error(w,"Forbidden",403);return}
 		}

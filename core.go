@@ -38,6 +38,7 @@ type Config struct {
 	Think   bool    `json:"think"`
 	ThinkKnown bool `json:"think_known,omitempty"`
 	ThinkSupported bool `json:"think_supported,omitempty"`
+	Vision bool `json:"vision,omitempty"`
 	Options Options `json:"options"`
 }
 
