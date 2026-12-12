@@ -8,7 +8,6 @@ import (
  "io"
  "math"
  "net"
- "net/http"
  "os"
  "path/filepath"
  "strings"
