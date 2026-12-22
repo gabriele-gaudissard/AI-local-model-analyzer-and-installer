@@ -175,6 +175,7 @@ type Message struct {
 	Images []string `json:"images,omitempty"`
 }
 type ChatEvent struct {
+ Warning string `json:"warning,omitempty"`
 	Message      Message `json:"message"`
 	Done         bool    `json:"done"`
 	Error        string  `json:"error"`

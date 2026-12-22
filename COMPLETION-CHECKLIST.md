@@ -21,3 +21,9 @@ No item is complete merely because it is documented. This checklist must be upda
 after each verification group; never label the task finished before stable publication.
 
 Update candidate cb545fd: native update/health-failure rollback passed on Windows and macOS (run 51182219093). Newer schema-2 association and resume changes still require a fresh CI run.
+
+Backend completion group now has bounded GGUF metadata parsing, compatible template/context
+inspection, shared-file deletion, verified model update provenance, projector attachment,
+OpenAI image content, streaming timings and optional pinned Vulkan/Metal runtime variants.
+These are implemented candidates, not claimed hardware validation. New source must pass
+native/runtime tests. Physical GPU offload and multimodal model-pair tests remain open.

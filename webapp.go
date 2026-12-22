@@ -116,7 +116,7 @@ func webMain(chatOnly bool){
         if _,e:=installChatShortcut();e!=nil{problem(w,e);return}
         if e:=startInstalledChat();e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
     })
-    registerSuite(mux,s,chatOnly);registerBackend(mux,s)
+    registerSuite(mux,s,chatOnly);registerBackend(mux,s);registerLlamaModels(mux,s)
  if !chatOnly{
  mux.HandleFunc("/api/portable/pick",func(w http.ResponseWriter,r *http.Request){path,e:=pickPortableDirectory();if e!=nil{problem(w,e);return};jsonOut(w,map[string]string{"path":path})})
  mux.HandleFunc("/api/portable/create",func(w http.ResponseWriter,r *http.Request){
@@ -192,7 +192,7 @@ func webMain(chatOnly bool){
         if e:=checkLocalModel(ctx,cfg.Model);e!=nil{send(map[string]any{"error":e.Error()});return}
         if isPortable()&&a.Adapt{var size int64;if rows,e:=listEngine(ctx,"/api/tags");e==nil{for _,m:=range rows{if m.Name==cfg.Model{size=m.Size;break}}};var warning string;cfg,warning=adaptPortableProfile(cfg,portableHardware(),size);if warning!=""{send(map[string]any{"warning":warning})}}
         send(map[string]any{"model":cfg.Model})
-        e:=chat(ctx,cfg,injectMemory(cfg,a.Messages,memories),func(v ChatEvent){send(map[string]any{"content":v.Message.Content,"thinking":v.Message.Thinking,"done":v.Done,"evalCount":v.EvalCount,"evalDuration":v.EvalDuration})})
+        e:=chat(ctx,cfg,injectMemory(cfg,a.Messages,memories),func(v ChatEvent){send(map[string]any{"warning":v.Warning,"content":v.Message.Content,"thinking":v.Message.Thinking,"done":v.Done,"evalCount":v.EvalCount,"evalDuration":v.EvalDuration})})
 		if e!=nil{send(map[string]any{"error":normalizeUI(e.Error())})}
 	})
 	mux.HandleFunc("/api/shortcut",func(w http.ResponseWriter,r *http.Request){

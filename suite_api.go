@@ -80,7 +80,7 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
  mux.HandleFunc("/api/system",func(w http.ResponseWriter,r *http.Request){
   ctx,cancel:=context.WithTimeout(r.Context(),12*time.Second);defer cancel()
   version,_:=engineVersion(ctx);rows,_:=listEngine(ctx,"/api/ps")
-  jsonOut(w,map[string]any{"hardware":portableHardware(),"loaded":rows,"engine":version,"api":engineURL()+"/v1"})
+  jsonOut(w,map[string]any{"hardware":portableHardware(),"loaded":rows,"engine":version,"api":map[bool]string{true:"Application-managed authenticated loopback API",false:engineURL()+"/v1"}[backendName()=="llama.cpp"],"backend":backendName(),"runtime":integratedStatus()})
  })
  mux.HandleFunc("/api/model/select",func(w http.ResponseWriter,r *http.Request){
   if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
@@ -118,9 +118,10 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
  })
  mux.HandleFunc("/api/model/pull",func(w http.ResponseWriter,r *http.Request){
   if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
-  var a struct{Name string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+  var a struct{Name,Hash string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
   ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
   if !engineHas(ctx,a.Name){problem(w,fmt.Errorf("Model unavailable"));return}
+  if backendName()=="llama.cpp"{send:=stream(w);if e:=updateLlamaModel(ctx,a.Name,a.Hash,send);e!=nil{send(map[string]any{"error":e.Error()});return};send(map[string]any{"done":true,"status":"Download complete."});return}
   modelName=a.Name
   send:=stream(w);e:=pullResilient(ctx,func(p PullEvent){send(map[string]any{"status":p.Status,"percent":pct(p.Completed,p.Total),"detail":bytesText(p.Completed)+" / "+bytesText(p.Total)})})
   if e!=nil{send(map[string]any{"error":e.Error()});return}
