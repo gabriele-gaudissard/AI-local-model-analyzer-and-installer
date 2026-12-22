@@ -20,6 +20,10 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: go test -v ./...
+      - name: Native portable update success and rollback
+        env:
+          LOCALAI_UPDATE_INTEGRATION: '1'
+        run: go test -v -run TestPortableUpdateNativeRoundTrip .
       - run: go vet ./...
       - run: go build .
       - name: Simulated lifecycle integration (Linux)

@@ -53,8 +53,11 @@ func contains(a []string,v string)bool{for _,x:=range a{if x==v{return true}};re
 func (s *session) acquire() (context.Context,context.CancelFunc,bool) {
 	s.Lock();defer s.Unlock()
 	if s.busy||s.closing{return nil,nil,false}
-	ctx,cancel:=context.WithCancel(context.Background());s.busy=true;s.cancel=cancel
-	return ctx,func(){cancel();s.Lock();s.busy=false;s.cancel=nil;s.Unlock()},true
+	ctx,cancel:=context.WithCancel(context.Background())
+ var mutation *os.File
+ if isPortable(){q,stop:=context.WithTimeout(ctx,150*time.Millisecond);f,e:=lockStorage(q,filepath.Join(portableRoot,"mutation.lock"));stop();if e!=nil{cancel();return nil,nil,false};mutation=f}
+ s.busy=true;s.cancel=cancel
+ return ctx,func(){cancel();if mutation!=nil{mutation.Close()};s.Lock();s.busy=false;s.cancel=nil;s.Unlock()},true
 }
 func stream(w http.ResponseWriter)func(any){
 	w.Header().Set("Content-Type","application/x-ndjson");w.Header().Set("X-Accel-Buffering","no")
@@ -217,7 +220,8 @@ func webMain(chatOnly bool){
 	url:="http://"+host+"/#"+token
 	if chatOnly{url="http://"+host+"/?chat=1#"+token}
 	binfo,_:=json.Marshal(instanceInfo{URL:"http://"+host+"/",Token:token});if e:=atomicWrite(instancePath,binfo);e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
-	fmt.Println(url)
+	if e:=acknowledgePortableTrial();e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
+ fmt.Println(url)
 	if !contains(os.Args,"--no-browser"){
 		_ = launchBrowser(url)
 	}

@@ -23,3 +23,5 @@ func registerBackend(mux *http.ServeMux,s *session){
  jsonOut(w,map[string]any{"Name":backendName(),"Version":llamaVersion,"CPU":true,"GPUVerified":false})
  })
 }
+
+func initializeBackendUnlessTrial()error{if portableTrialID()!=""{return nil};return initializeBackend()}

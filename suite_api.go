@@ -174,6 +174,7 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   s.Lock();defer s.Unlock()
   if a.Action=="preferences"{jsonOut(w,map[string]any{"Destination":s.historyDestination,"HostAllowed":s.historyHostAllowed,"Portable":isPortable()});return}
   if a.Action=="set-preferences"{
+ if isPortable(){problem(w,fmt.Errorf("Use the conversation menu to change persistence"));return}
    if !contains([]string{"local","usb","ask"},a.Destination)||a.Destination=="usb"&&!isPortable()||isPortable()&&a.Destination=="local"&&!a.HostAllowed{problem(w,fmt.Errorf("History storage unavailable or not authorized"));return}
    if e:=atomicWrite(filepath.Join(appDir(),"history-destination.txt"),[]byte(a.Destination));e!=nil{problem(w,e);return};s.historyDestination=a.Destination;s.historyHostAllowed=!isPortable()||a.HostAllowed;jsonOut(w,map[string]bool{"ok":true});return
   }
@@ -182,8 +183,8 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   switch a.Action{
   case "list":jsonOut(w,listConversationsIn(dir))
   case "load":c,e:=readConversationIn(dir,a.ID);if e!=nil{problem(w,e);return};jsonOut(w,c)
-  case "save":if a.Conversation.ID!=""{if _,e:=os.Stat(conversationPersistencePath(dir,a.Conversation.ID));e==nil{problem(w,fmt.Errorf("Use the conversation API for revision-protected chats"));return}};c,e:=saveConversationIn(dir,a.Conversation);if e!=nil{problem(w,e);return};jsonOut(w,c)
-  case "delete":if _,e:=os.Stat(conversationPersistencePath(dir,a.ID));e==nil{problem(w,fmt.Errorf("Use the conversation API for revision-protected chats"));return};p,e:=historyPathIn(dir,a.ID);if e==nil{e=os.Remove(p)};if e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
+  case "save":if isPortable(){problem(w,fmt.Errorf("Use the conversation API for portable chats"));return};if a.Conversation.ID!=""{if _,e:=os.Stat(conversationPersistencePath(dir,a.Conversation.ID));e==nil{problem(w,fmt.Errorf("Use the conversation API for revision-protected chats"));return}};c,e:=saveConversationIn(dir,a.Conversation);if e!=nil{problem(w,e);return};jsonOut(w,c)
+  case "delete":if isPortable(){problem(w,fmt.Errorf("Use the conversation API for portable chats"));return};if _,e:=os.Stat(conversationPersistencePath(dir,a.ID));e==nil{problem(w,fmt.Errorf("Use the conversation API for revision-protected chats"));return};p,e:=historyPathIn(dir,a.ID);if e==nil{e=os.Remove(p)};if e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
   default:problem(w,fmt.Errorf("Invalid conversation."))
   }
  })

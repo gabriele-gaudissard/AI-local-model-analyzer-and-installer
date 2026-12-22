@@ -8,7 +8,7 @@ Full completion specification: docs/specifications/v46-completion.md.
 | Requirement | Implementation | Verification / source | Next action |
 |---|---|---|---|
 | Concurrent chat modifications | CAS tokens for both physical copies; stable operation IDs and idempotent retry; tombstones | New test pending CI | Verify stale write, delete resurrection, retries, generation |
-| Portable app/data update rollback | In progress | Not verified | Snapshot, maintenance lease, health trial and restoration |
+| Portable app/data update rollback | Implemented candidate: schema manifest, drive-local snapshot, maintenance lease, trial startup and rollback | Native tests pending CI | Verify successful/failed restart and interrupted recovery |
 | Interrupted model migration | Existing verified copy; no resume yet | Baseline only | Persist file identities and partial checkpoints |
 | Associated memory | Separate independent store exists | Baseline only | Explicit chat reference metadata and transactional destinations |
 | llama.cpp/Ollama | Integrated CPU and owned Standard broker | Baseline runtime tests; new tests must run final source | Complete model/GPU/multimodal capabilities |

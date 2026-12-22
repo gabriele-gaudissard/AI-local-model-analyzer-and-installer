@@ -41,4 +41,4 @@ func portableOllama(ctx context.Context)error{
 }
 
 func launchBrowser(url string)error{name:="xdg-open";if runtime.GOOS=="darwin"{name="open"};c:=exec.Command(name,url);if e:=c.Start();e!=nil{return e};go func(){_ = c.Wait()}();return nil}
-func main(){edition="universal";if e:=initPortable();e!=nil{fmt.Fprintln(os.Stderr,e);return};if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return};if e:=initializeBackend();e!=nil{fmt.Fprintln(os.Stderr,e);return};loadLanguage();webMain(chatLaunchMode())}
+func main(){edition="universal";if e:=initPortable();e!=nil{fmt.Fprintln(os.Stderr,e);return};if handlePortableUpdate(){return};if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return};if e:=initializeBackendUnlessTrial();e!=nil{fmt.Fprintln(os.Stderr,e);return};loadLanguage();webMain(chatLaunchMode())}

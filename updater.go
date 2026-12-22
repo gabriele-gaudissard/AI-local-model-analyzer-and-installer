@@ -19,7 +19,7 @@ import (
  "time"
 )
 
-const appVersion="4.6.0"
+var appVersion="4.6.0"
 const updateRepo="gabriele-gaudissard/AI-local-model-analyzer-and-installer"
 const maxUpdateSize int64=100<<20
 var versionPattern=regexp.MustCompile(`^v?([0-9]{1,6})\.([0-9]{1,6})(?:\.([0-9]{1,6}))?$`)
@@ -59,7 +59,6 @@ func manifestHash(b []byte,asset string)(string,error){
  if found==""{return "",fmt.Errorf("Missing update checksum")};return found,nil
 }
 func checkUpdate(ctx context.Context)(*updateInfo,error){
- if isPortable(){return nil,nil}
  asset:=updateAsset();if asset==""{return nil,nil}
  b,e:=updateRead(ctx,"https://api.github.com/repos/"+updateRepo+"/releases/latest",1<<20);if e!=nil{return nil,e}
  var rel releaseInfo
@@ -77,7 +76,7 @@ func fileDigest(path string)(string,error){f,e:=os.Open(path);if e!=nil{return "
 func isAppBinary(path string)bool{b,e:=buildinfo.ReadFile(path);if e!=nil||b.Path!="localai"{return false};var goos,arch string;for _,s:=range b.Settings{if s.Key=="GOOS"{goos=s.Value};if s.Key=="GOARCH"{arch=s.Value}};return goos==runtime.GOOS&&arch==runtime.GOARCH}
 type applyRequest struct{ Target, OldHash, NewHash, Version string; Size int64; Chat bool }
 func stageUpdate(ctx context.Context,u *updateInfo,chat bool)error{
- if isPortable(){return fmt.Errorf("Portable updates require manual verification")}
+ if isPortable(){return stagePortableUpdate(ctx,u,chat)}
  if u==nil||!newer(u.Tag,appVersion)||u.Asset!=updateAsset()||u.Size<1||u.Size>maxUpdateSize||!hashPattern.MatchString(u.Hash){return fmt.Errorf("Invalid update metadata")}
  target,e:=os.Executable();if e!=nil{return e};target,e=filepath.EvalSymlinks(target);if e!=nil{return e}
  if !isAppBinary(target){return fmt.Errorf("Invalid update destination")}
