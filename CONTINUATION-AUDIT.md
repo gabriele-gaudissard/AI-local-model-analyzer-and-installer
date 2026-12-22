@@ -39,7 +39,7 @@ was applied. The prior full specification was available in the conversation.
 | Requirement group | Remaining work |
 |---|---|
 | llama.cpp | CPU inference must be validated on final commit. GPU selection/fallback, per-model architecture/template inspection, multimodal projectors, full model update/delete behavior remain incomplete. |
-| Backend ownership | llama.cpp process ownership implemented; Standard Ollama ownership/broker completion remains open. |
+| Backend ownership | llama.cpp process ownership implemented; Standard Ollama ownership/broker was subsequently implemented and tested on Linux; additional crash/native-window acceptance checks remain open. |
 | Portable | Integrated bootstrap implemented for official distributions above; macOS Intel has no pinned compatible archive in this release. Native/physical validation must be reported separately. |
 | Updates | Portable automatic update/rollback with data-schema compatibility remains disabled and incomplete. No stable release may be made yet. |
 | Schema/recovery | Existing schema 1 remains; no destructive migration introduced. Full interrupted-operation recovery UI and explicit semantic memory conflict transaction still incomplete. Conversation pending writes are retryable, but no unattended recovery deletes content. |
@@ -78,3 +78,42 @@ source and target revisions are checked; the target's previous version is backed
 No automatic local-to-portable transfer occurs. A unit test exercises stale target
 rejection. This replaces the earlier open item for a basic explicit conflict transaction;
 semantic contradiction detection and multi-record transactions remain limited.
+
+## Final observed verification for this continuation
+
+Tested source: `013e0d17bbe28a857c9c96bd165e16497c7e59dc`.
+Run: https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/actions/runs/51164815102
+
+| Check | Observed result |
+|---|---|
+| Go tests, Windows x64 | 43 passed; go vet and build passed |
+| Go tests, Linux x64 | 43 passed; go vet and build passed |
+| Existing browser suite plus new editor/popup cancellation/deletion cancellation assertions | Passed with synthetic Ollama responses |
+| Simulated lifecycle | Passed: duplicate launch, independent roles/tabs, simulated refresh, process shutdown and port release |
+| Real llama.cpp CPU, Windows x64 | Passed: official verified bootstrap, GGUF import, actual inference |
+| Real llama.cpp CPU, Linux x64 | Passed: official verified bootstrap, GGUF import, actual inference |
+| Integrated portable bootstrap API, Windows/Linux x64 | Passed using directories on CI runners, not physical removable media |
+| Real portable Ollama, Linux x64 | Passed: actual model pull/inference, shared engine, shutdown, directory relocation |
+| Real Standard owned Ollama, Linux x64 | Passed: shared dynamic endpoint, first role exit preserves engine, final role exit stops engine |
+| Real Windows portable Ollama bootstrap | Passed on this source commit |
+| Cross compilation | All five targets passed |
+| Native macOS tests and real llama.cpp macOS test | Queued at final observation; older commits' successes are not attributed to this source |
+| GPU inference, physical USB A→B→A, mobile UI, forced power loss | Not performed |
+| Portable app update/rollback and schema rollback | Not implemented, not tested |
+
+CI artifacts on this run:
+- `v46-development-cross-builds`, artifact 17593420787, includes five binaries and checksums. ZIP digest SHA-256 `df69e3b6a9470d522b20ead7f567faf81de7dafc78ed096a429a7fc351db1fe7`.
+- `v46-mocked-ui-screenshots`, artifact 17591986832, actual UI with synthetic model responses. These screenshots do not prove GPU/physical USB functionality.
+
+### Final release decision
+
+Not eligible for stable publication. Portable update/data-compatible rollback is
+absent; full notice/error translations, complete integrated model/GPU capabilities,
+per-model packaging/licensing review, concurrent conversation-revision protection,
+full migration-resume acceptance tests and remaining release checks are incomplete.
+This is incomplete implementation work, not merely unavailable hardware verification.
+No stable release/tag was created or merged. Existing stable v4.5 remains intact.
+
+The docs-only evidence commit following the tested source uses [skip ci] and does
+not change application source. No claim is made that the entire latest branch has
+passed every release criterion.
