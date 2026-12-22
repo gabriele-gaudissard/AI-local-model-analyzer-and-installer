@@ -40,7 +40,11 @@ func mergeMemory(stores []memoryStore)memoryView{
  // Identical content with unrelated identifiers remains separately editable,
  // but is deduplicated at retrieval. Same identity with divergent edits is a conflict.
  for id,copies:=range byID{entry:=memoryEntry{ID:id,Copies:copies,Origin:copies[0].Origin};if len(copies)>1{entry.Origin="both";for _,c:=range copies[1:]{if c.Record.Fingerprint!=copies[0].Record.Fingerprint{entry.Conflict=true}}};v.Entries=append(v.Entries,entry)}
- sort.Slice(v.Entries,func(i,j int)bool{return v.Entries[i].ID<v.Entries[j].ID});return v
+ sort.Slice(v.Entries,func(i,j int)bool{return v.Entries[i].ID<v.Entries[j].ID})
+ // Coalesce identical non-conflicting entries even if independently created.
+ grouped:=[]memoryEntry{};fingerprints:=map[string]int{}
+ for _,entry:=range v.Entries{key:=entry.Copies[0].Record.Fingerprint;if n,ok:=fingerprints[key];ok&&!entry.Conflict{g:=&grouped[n];g.Copies=append(g.Copies,entry.Copies...);origins:=map[string]bool{};for _,c:=range g.Copies{origins[c.Origin]=true};if len(origins)>1{g.Origin="both"};continue};if !entry.Conflict{fingerprints[key]=len(grouped)};grouped=append(grouped,entry)}
+ v.Entries=grouped;return v
 }
 func transferMemory(src,dst memoryStore,id,revision string,move bool)error{
  r,e:=src.read(id);if e!=nil{return e};if r.Deleted||r.Revision!=revision{return fmt.Errorf("Memory changed; refresh and try again")}

@@ -9,6 +9,7 @@ var brokerClientMu sync.Mutex
 var brokerLeaseID string
 var brokerClientInfo brokerInfo
 var brokerStop chan struct{}
+var brokerStopped chan struct{}
 func brokerPath()string{return filepath.Join(portableRoot,"runtime","broker.json")}
 func brokerRequest(ctx context.Context,b brokerInfo,a brokerLease)(string,error){
  if !instanceURLPattern.MatchString(b.URL)||len(b.Token)!=32{return "",fmt.Errorf("Invalid portable runtime broker")}
@@ -27,13 +28,13 @@ func startPortableRuntime(ctx context.Context)error{
   deadline:=time.Now().Add(75*time.Second);for time.Now().Before(deadline){if x=ctx.Err();x!=nil{return x};time.Sleep(250*time.Millisecond);endpoint,e=connect();if e==nil{break}}
  }
  if e!=nil{return e};setEngineURL(endpoint)
- if brokerStop==nil{brokerStop=make(chan struct{});stop:=brokerStop;b:=brokerClientInfo;id:=brokerLeaseID
-  go func(){tick:=time.NewTicker(5*time.Second);defer tick.Stop();for{select{case <-stop:return;case <-tick.C:q,cancel:=context.WithTimeout(context.Background(),3*time.Second);_,_=brokerRequest(q,b,brokerLease{ID:id});cancel()}}}()
+ if brokerStop==nil{brokerStop=make(chan struct{});brokerStopped=make(chan struct{});stop:=brokerStop;stopped:=brokerStopped;b:=brokerClientInfo;id:=brokerLeaseID
+  go func(){defer close(stopped);tick:=time.NewTicker(5*time.Second);defer tick.Stop();for{select{case <-stop:return;case <-tick.C:q,cancel:=context.WithTimeout(context.Background(),3*time.Second);_,_=brokerRequest(q,b,brokerLease{ID:id});cancel()}}}()
  }
  return nil
 }
 func stopPortableRuntime(){
- brokerClientMu.Lock();defer brokerClientMu.Unlock();if brokerStop!=nil{close(brokerStop);brokerStop=nil}
+ brokerClientMu.Lock();defer brokerClientMu.Unlock();if brokerStop!=nil{close(brokerStop);<-brokerStopped;brokerStop=nil;brokerStopped=nil}
  if brokerLeaseID!=""{q,cancel:=context.WithTimeout(context.Background(),3*time.Second);_,_=brokerRequest(q,brokerClientInfo,brokerLease{ID:brokerLeaseID,Release:true});cancel();brokerLeaseID=""}
  if isPortable(){setEngineURL("")}
 }

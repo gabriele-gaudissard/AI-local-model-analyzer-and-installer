@@ -70,6 +70,12 @@ func webMain(chatOnly bool){
 	mux:=http.NewServeMux()
  mux.HandleFunc("/api/instance",func(w http.ResponseWriter,r *http.Request){jsonOut(w,map[string]bool{"ok":true})})
  mux.HandleFunc("/api/heartbeat",func(w http.ResponseWriter,r *http.Request){var a struct{Tab string; Closed bool};if e:=decode(w,r,&a);e!=nil||!lifecycle.touch(a.Tab,a.Closed,time.Now()){http.Error(w,"Invalid session",400);return};jsonOut(w,map[string]bool{"ok":true})})
+ mux.HandleFunc("/api/prepare-removal",func(w http.ResponseWriter,r *http.Request){
+ if !isPortable(){problem(w,fmt.Errorf("Portable Edition required"));return}
+ s.Lock();busy:=s.busy;if !busy{s.closing=true};s.Unlock();if busy{problem(w,fmt.Errorf("Another operation is running."));return}
+ if e:=portablePeerRequest(chatOnly,"quit");e!=nil{s.Lock();s.closing=false;s.Unlock();problem(w,e);return}
+ jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()};requestExit()
+ })
  mux.HandleFunc("/api/quit",func(w http.ResponseWriter,r *http.Request){s.Lock();busy:=s.busy;s.Unlock();if busy{problem(w,fmt.Errorf("Another operation is running."));return};jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()};requestExit()})
 	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){
 		if r.URL.Path!="/"||r.Method!="GET"{http.NotFound(w,r);return}
@@ -109,8 +115,8 @@ func webMain(chatOnly bool){
  if !chatOnly{
  mux.HandleFunc("/api/portable/pick",func(w http.ResponseWriter,r *http.Request){path,e:=pickPortableDirectory();if e!=nil{problem(w,e);return};jsonOut(w,map[string]string{"path":path})})
  mux.HandleFunc("/api/portable/create",func(w http.ResponseWriter,r *http.Request){
- var a struct{Destination string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return};ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done();send:=stream(w)
- root,e:=installPortable(ctx,a.Destination,send);if e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};if e=launchPortable(root);e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};send(map[string]any{"done":true,"path":root,"status":"Portable Edition created"})
+ var a struct{Destination string;Migration migrationRequest};if e:=decode(w,r,&a);e!=nil{problem(w,e);return};ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done();send:=stream(w)
+ root,e:=installPortable(ctx,a.Destination,a.Migration,func(v map[string]any){send(v)});if e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};if e=launchPortable(root);e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};send(map[string]any{"done":true,"path":root,"status":"Portable Edition created"})
  })
  }
  var memories *memoryManager;if chatOnly{memories=newMemoryManager();memories.register(mux,s)}

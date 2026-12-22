@@ -34,11 +34,11 @@ actual Ollama model has been used in this development environment.
 | Specification | Status / verification gap |
 |---|---|
 | 1–3, 5–6 | Bootstrap code exists, no native/runtime validation; only Windows x64 bootstrap. No bundled release package; selected model workflow is two-step; licenses/signature validation and runtime repair incomplete. |
-| 4 | Selective migration of existing Ollama manifests/blobs, profiles, memory and history not implemented. |
+| 4 | Explicit category-selective migration, manifest selection at API level, shared-blob deduplication and digest validation implemented; full UI per-model selector and interrupted-transfer resumption not complete. |
 | 7 | Existing hardware detection reused; portable free-space check exists, but hardware-specific profile adaptation and driver diagnostics incomplete. |
 | 8 | Web lifecycle implementation and deterministic lease tests; browser process closure, long suspension, native Analyzer role coordination, update interactions and Standard-owned Ollama subprocess ownership still require integration validation. |
-| 9–16 | Core hybrid store and explicit retrieval implemented; UI import, category-aware semantic conflicts, explicit conflict-resolution transaction, multiple profiles, history destination selector, backup restore UI, schema migration and stronger deduplication not complete. Prompt framing is a mitigation, not a guarantee of immunity to injection. No at-rest encryption. |
-| 17–19 | Portable root paths and runtime environment overrides, loopback and token-protected app API. Host trace behavior, child-process containment, runtime broker shutdown/release, filesystem disconnection, safe-removal UI and OS-level ejection remain unverified/incomplete. |
+| 9–16 | Core hybrid store and explicit retrieval implemented; category-aware semantic conflicts, explicit conflict-resolution transaction, multiple profiles, history destination selector, backup restore UI, schema migration and stronger deduplication not complete. Prompt framing is a mitigation, not a guarantee of immunity to injection. No at-rest encryption. |
+| 17–19 | Portable root paths and runtime environment overrides, loopback and token-protected app API. Host trace behavior, child-process containment, runtime broker shutdown/release, filesystem disconnection, safe-removal UI exists but release of all removable-volume handles and OS-level ejection remain unverified/incomplete. |
 | 20 | Primary new memory/portable labels localized; all error messages and controls require complete translation audit. |
 | 21 | Cross-compilation only until validated; automatic official archive bootstrap Windows x64 only. Native Linux/macOS runtime compatibility not asserted. |
 | 22 | Portable automatic updates disabled deliberately until verified update/rollback implementation exists. Standard update mechanism retained. |
@@ -59,3 +59,5 @@ The initial Windows runtime archive pin is from the official Ollama release API:
 https://github.com/ollama/ollama/releases/tag/v0.40.25
 Runtime ZIP SHA-256: 200af8fb0c11526e1f35fff6302edd18908e571da77d30a228eeed49a73b0ec1.
 This verifies integrity against the published asset digest, not a publisher signature.
+
+First CI run failed to compile due to a function type mismatch between the streaming callback and portable installer. Fixed in the subsequent commit. A successful new CI run is still required.

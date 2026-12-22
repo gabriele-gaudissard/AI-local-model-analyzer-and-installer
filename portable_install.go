@@ -42,17 +42,17 @@ func installRuntime(ctx context.Context,root string,p runtimePackage,report func
  if st,e:=os.Stat(filepath.Join(dir,"ollama.exe"));e!=nil||!st.Mode().IsRegular(){return fmt.Errorf("Portable runtime executable missing")}
  if e=atomicWrite(filepath.Join(dir,"archive-sha256.txt"),[]byte(p.Hash+"  "+p.Asset+"\n"));e!=nil{return e};z.Close();return os.Remove(archive)
 }
-func installPortable(ctx context.Context,destination string,report func(map[string]any)) (string,error){
+func installPortable(ctx context.Context,destination string,migration migrationRequest,report func(map[string]any)) (string,error){
  if isPortable(){return "",fmt.Errorf("Create Portable Edition from Standard Edition")}
- p,e:=runtimeArchive();if e!=nil{return "",e};root,e:=validatePortableTarget(destination,p.Size*4);if e!=nil{return "",e}
+ p,e:=runtimeArchive();if e!=nil{return "",e};files,e:=collectMigration(migration);if e!=nil{return "",e};root,e:=validatePortableTarget(destination,p.Size*4+migrationSize(files));if e!=nil{return "",e}
  // No portable marker until the application and verified runtime are complete.
  report(map[string]any{"status":"Preparing portable storage"})
  for _,d:=range []string{"models","data","data/memory","data/history","cache","temp","logs","backups","licenses"}{if e=os.MkdirAll(filepath.Join(root,d),0700);e!=nil{return root,e}}
  exe,e:=os.Executable();if e!=nil{return root,e};if e=copyVerified(ctx,exe,portableExecutable(root),func(int64){});e!=nil{return root,e}
- if e=installRuntime(ctx,root,p,report);e!=nil{return root,e}
+ if e=installRuntime(ctx,root,p,report);e!=nil{return root,e};if e=migrateFiles(ctx,root,files,report);e!=nil{return root,e}
  // Portable language preference is explicitly selected here, not imported
  // automatically from host history or memories.
- if e=atomicWrite(filepath.Join(root,"data","language.txt"),[]byte(languageID()));e!=nil{return root,e}
+ if _,e=os.Stat(filepath.Join(root,"data","language.txt"));os.IsNotExist(e){if e=atomicWrite(filepath.Join(root,"data","language.txt"),[]byte(languageID()));e!=nil{return root,e}}
  id,e:=newConversationID();if e!=nil{return root,e};b,_:=json.Marshal(portableManifest{1,id});if e=atomicWrite(filepath.Join(root,portableMarker),b);e!=nil{return root,e}
  return root,nil
 }

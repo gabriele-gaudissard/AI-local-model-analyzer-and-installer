@@ -1,0 +1,51 @@
+package main
+
+import(
+ "context";"crypto/sha256";"encoding/hex";"encoding/json";"fmt";"io";"os";"path/filepath";"regexp";"sort";"strings";"time"
+)
+type migrationRequest struct{Models,Settings,History,Memories bool;ModelDirectory string;ManifestPaths []string}
+type migrationFile struct{Source,Relative,Hash string;Size int64}
+var blobDigest=regexp.MustCompile("^sha256:[a-f0-9]{64}$")
+func hostModelDir()string{if p:=os.Getenv("OLLAMA_MODELS");filepath.IsAbs(p){return p};home,e:=os.UserHomeDir();if e!=nil{return ""};return filepath.Join(home,".ollama","models")}
+func fullDigest(ctx context.Context,p string)(string,error){f,e:=os.Open(p);if e!=nil{return "",e};defer f.Close();h:=sha256.New();_,e=io.Copy(h,cancelReader{ctx,f});return hex.EncodeToString(h.Sum(nil)),e}
+func regularBelow(root,rel string)(string,os.FileInfo,error){
+ if filepath.IsAbs(rel)||rel=="."||rel==".."||strings.HasPrefix(rel,".."+string(os.PathSeparator)){return "",nil,fmt.Errorf("Invalid migration path")}
+ p:=filepath.Join(root,rel);resolved,e:=filepath.EvalSymlinks(p);if e!=nil{return "",nil,e};base,e:=filepath.EvalSymlinks(root);if e!=nil{return "",nil,e};inside,e:=filepath.Rel(base,resolved);if e!=nil||inside==".."||strings.HasPrefix(inside,".."+string(os.PathSeparator)){return "",nil,fmt.Errorf("Invalid migration path")};if resolved!=p&&filepath.Clean(resolved)!=filepath.Clean(p){return "",nil,fmt.Errorf("Symbolic link in migration source")}
+ st,e:=os.Lstat(p);if e!=nil||!st.Mode().IsRegular(){return "",nil,fmt.Errorf("Invalid migration file")};return p,st,nil
+}
+func collectMigration(req migrationRequest)([]migrationFile,error){
+ out:=[]migrationFile{};seen:=map[string]bool{}
+ add:=func(root,rel,dest,hash string)error{src,st,e:=regularBelow(root,rel);if e!=nil{return e};if !seen[dest]{seen[dest]=true;out=append(out,migrationFile{src,dest,hash,st.Size()})};return nil}
+ walk:=func(root,sub,dest string)error{p:=filepath.Join(root,sub);if _,e:=os.Stat(p);os.IsNotExist(e){return nil};return filepath.WalkDir(p,func(path string,d os.DirEntry,e error)error{if e!=nil{return e};if d.IsDir(){return nil};if !strings.HasSuffix(path,".json"){return nil};rel,e:=filepath.Rel(root,path);if e!=nil{return e};return add(root,rel,filepath.Join(dest,rel),"")})}
+ if req.Models{
+  root:=req.ModelDirectory;if root==""{root=hostModelDir()};if !filepath.IsAbs(root){return nil,fmt.Errorf("Invalid model storage directory")};root=filepath.Clean(root)
+  selected:=map[string]bool{};for _,p:=range req.ManifestPaths{selected[filepath.ToSlash(filepath.Clean(p))]=true};found:=map[string]bool{}
+  e:=filepath.WalkDir(filepath.Join(root,"manifests"),func(path string,d os.DirEntry,e error)error{
+   if e!=nil{return e};if d.IsDir(){return nil};rel,e:=filepath.Rel(root,path);if e!=nil{return e};if len(selected)>0&&!selected[filepath.ToSlash(rel)]{return nil};found[filepath.ToSlash(rel)]=true
+   src,st,e:=regularBelow(root,rel);if e!=nil||st.Size()>2<<20{return fmt.Errorf("Invalid model manifest")};raw,e:=os.ReadFile(src);if e!=nil{return e}
+   type layer struct{Digest string;Size int64};var m struct{Config layer;Layers []layer}
+   if json.Unmarshal(raw,&m)!=nil||len(m.Layers)==0||len(m.Layers)>10000{return fmt.Errorf("Invalid model manifest")}
+   for _,l:=range append(m.Layers,m.Config){if !blobDigest.MatchString(l.Digest)||l.Size<0{return fmt.Errorf("Invalid model blob digest")};blob:=filepath.Join("blobs",strings.Replace(l.Digest,":","-",1));p,st,e:=regularBelow(root,blob);if e!=nil||st.Size()!=l.Size{return fmt.Errorf("Missing or incomplete model blob: %s",p)};if e=add(root,blob,filepath.Join("models",blob),strings.TrimPrefix(l.Digest,"sha256:"));e!=nil{return e}}
+   return add(root,rel,filepath.Join("models",rel),digest(raw))
+  });if e!=nil{return nil,e};for p:=range selected{if !found[p]{return nil,fmt.Errorf("Selected model manifest missing: %s",p)}}
+ }
+ host:=hostAppDir()
+ if req.Settings{for _,p:=range []string{"config.json","language.txt","chat-model.txt"}{if _,e:=os.Stat(filepath.Join(host,p));e==nil{if e=add(host,p,filepath.Join("data",p),"");e!=nil{return nil,e}}};for _,p:=range []string{"profiles","recommended"}{if e:=walk(host,p,"data");e!=nil{return nil,e}}}
+ if req.History{if e:=walk(host,"history","data");e!=nil{return nil,e}}
+ if req.Memories{if e:=walk(host,"memory","data");e!=nil{return nil,e}}
+ // Complete blobs before publishing manifests.
+ sort.SliceStable(out,func(i,j int)bool{return strings.HasPrefix(filepath.ToSlash(out[i].Relative),"models/blobs/")&&!strings.HasPrefix(filepath.ToSlash(out[j].Relative),"models/blobs/")})
+ return out,nil
+}
+func migrationSize(files []migrationFile)int64{var n int64;for _,f:=range files{n+=f.Size};return n}
+func migrateFiles(ctx context.Context,root string,files []migrationFile,report func(map[string]any))error{
+ var done int64;total:=migrationSize(files);meter:=transferMeter{};meter.sample(time.Now(),0,total)
+ for _,f:=range files{if e:=ctx.Err();e!=nil{return e};if f.Hash!=""{h,e:=fullDigest(ctx,f.Source);if e!=nil||h!=f.Hash{return fmt.Errorf("Model integrity verification failed: %s",f.Relative)}}
+  // Symlink targets aren't followed and the new destination does not overwrite existing data.
+  dst:=filepath.Join(root,f.Relative);if _,e:=os.Stat(dst);!os.IsNotExist(e){return fmt.Errorf("Migration target exists: %s",f.Relative)}
+  if strings.HasSuffix(f.Relative,".json"){raw,e:=os.ReadFile(f.Source);if e!=nil||!json.Valid(raw){return fmt.Errorf("Invalid JSON migration source: %s",f.Relative)}}
+  if e:=copyVerified(ctx,f.Source,dst,func(n int64){done+=n});e!=nil{return e};if f.Hash!=""{h,e:=fullDigest(ctx,dst);if e!=nil||h!=f.Hash{return fmt.Errorf("Model integrity verification failed: %s",f.Relative)}}
+  now:=time.Now();meter.sample(now,done,total);report(map[string]any{"status":"Migrating selected files","percent":pct(done,total),"detail":bytesText(done)+" / "+bytesText(total)+" · "+meter.status(now)})
+ }
+ return nil
+}
