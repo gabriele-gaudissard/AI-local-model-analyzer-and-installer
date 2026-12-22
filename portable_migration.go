@@ -3,7 +3,7 @@ package main
 import(
  "context";"crypto/sha256";"encoding/hex";"encoding/json";"fmt";"io";"os";"path/filepath";"regexp";"runtime";"sort";"strings";"time"
 )
-type migrationRequest struct{Models,Settings,History,Memories bool;ModelDirectory string;ManifestPaths []string}
+type migrationRequest struct{Models,Settings,History,Memories,Resume bool;ModelDirectory string;ManifestPaths []string}
 type migrationFile struct{Source,Relative,Hash string;Size int64}
 var blobDigest=regexp.MustCompile("^sha256:[a-f0-9]{64}$")
 func hostModelDir()string{if p:=os.Getenv("OLLAMA_MODELS");filepath.IsAbs(p){return p};home,e:=os.UserHomeDir();if e!=nil{return ""};return filepath.Join(home,".ollama","models")}
@@ -43,13 +43,16 @@ func collectMigration(req migrationRequest)([]migrationFile,error){
 }
 func migrationSize(files []migrationFile)int64{var n int64;for _,f:=range files{n+=f.Size};return n}
 func migrateFiles(ctx context.Context,root string,files []migrationFile,report func(map[string]any))error{
+ q,cancel:=context.WithCancel(ctx);defer cancel();lock,e:=lockStorage(q,filepath.Join(root,"migration.lock"));if e!=nil{return e};defer lock.Close()
+ progress,e:=readMigrationProgress(root);if e!=nil{return e}
  var done int64;total:=migrationSize(files);meter:=transferMeter{};meter.sample(time.Now(),0,total)
- for _,f:=range files{if e:=ctx.Err();e!=nil{return e};if f.Hash!=""{h,e:=fullDigest(ctx,f.Source);if e!=nil||h!=f.Hash{return fmt.Errorf("Model integrity verification failed: %s",f.Relative)}}
-  // Symlink targets aren't followed and the new destination does not overwrite existing data.
-  dst:=filepath.Join(root,f.Relative);if _,e:=os.Stat(dst);!os.IsNotExist(e){return fmt.Errorf("Migration target exists: %s",f.Relative)}
-  if strings.HasSuffix(f.Relative,".json"){raw,e:=os.ReadFile(f.Source);if e!=nil||!json.Valid(raw){return fmt.Errorf("Invalid JSON migration source: %s",f.Relative)}}
-  if e:=copyVerified(ctx,f.Source,dst,func(n int64){done+=n});e!=nil{return e};if f.Hash!=""{h,e:=fullDigest(ctx,dst);if e!=nil||h!=f.Hash{return fmt.Errorf("Model integrity verification failed: %s",f.Relative)}}
-  now:=time.Now();meter.sample(now,done,total);report(map[string]any{"status":"Migrating selected files","percent":pct(done,total),"detail":bytesText(done)+" / "+bytesText(total)+" · "+meter.status(now)})
+ for _,f:=range files{
+  if e=ctx.Err();e!=nil{return e};hash:=f.Hash;if hash==""{hash,e=fullDigest(ctx,f.Source);if e!=nil{return e}}
+  rel:=filepath.Clean(f.Relative);if filepath.IsAbs(rel)||rel==".."||strings.HasPrefix(rel,".."+string(os.PathSeparator)){return fmt.Errorf("Invalid migration destination")}
+  if prior,ok:=progress.Files[filepath.ToSlash(rel)];ok&&prior!=hash{return fmt.Errorf("Migration source changed since checkpoint")}
+  progress.Files[filepath.ToSlash(rel)]=hash;raw,_:=json.Marshal(progress);if e=atomicWrite(filepath.Join(root,"migration-progress.json"),raw);e!=nil{return e}
+  if strings.HasSuffix(rel,".json"){raw,e:=os.ReadFile(f.Source);if e!=nil||!json.Valid(raw){return fmt.Errorf("Invalid JSON migration source: %s",rel)}}
+  dst:=filepath.Join(root,rel);if e=migrateResumableFile(ctx,f.Source,dst,hash,func(n int64){done+=n;now:=time.Now();meter.sample(now,done,total);report(map[string]any{"status":"Migrating selected files","percent":pct(done,total),"detail":bytesText(done)+" / "+bytesText(total)+" · "+meter.status(now)})});e!=nil{return e}
  }
  return nil
 }

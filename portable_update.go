@@ -4,7 +4,7 @@ import(
  "context";"encoding/json";"fmt";"os";"os/exec";"path/filepath";"strings";"time"
 )
 
-const memorySchema=1
+const memorySchema=2
 const conversationSchema=1
 type portableUpdateManifest struct{
  Version string
@@ -127,7 +127,7 @@ func acknowledgePortableTrial()error{
  raw,_:=json.Marshal(map[string]string{"Token":s.TrialToken,"Version":appVersion,"Hash":hash});return atomicWrite(filepath.Join(portableUpdateDir(id),"healthy.json"),raw)
 }
 func validatePortableData()error{
- for _,sub:=range []string{"memory","history","history-state"}{root:=filepath.Join(appDir(),sub);e:=filepath.WalkDir(root,func(p string,d os.DirEntry,e error)error{if os.IsNotExist(e){return nil};if e!=nil{return e};if d.IsDir(){if contains([]string{"backups","quarantine"},d.Name()){return filepath.SkipDir};return nil};if !strings.HasSuffix(p,".json"){return nil};raw,e:=os.ReadFile(p);if e!=nil{return e};if len(raw)>2<<20||!json.Valid(raw){return fmt.Errorf("Invalid portable data during update health check")};var v struct{Schema int};if e=json.Unmarshal(raw,&v);e!=nil{return e};if v.Schema>1{return fmt.Errorf("Unsupported portable data schema")};return nil});if e!=nil{return e}};return nil
+ for _,sub:=range []string{"memory","history","history-state"}{root:=filepath.Join(appDir(),sub);e:=filepath.WalkDir(root,func(p string,d os.DirEntry,e error)error{if os.IsNotExist(e){return nil};if e!=nil{return e};if d.IsDir(){if contains([]string{"backups","quarantine"},d.Name()){return filepath.SkipDir};return nil};if !strings.HasSuffix(p,".json"){return nil};raw,e:=os.ReadFile(p);if e!=nil{return e};if len(raw)>2<<20||!json.Valid(raw){return fmt.Errorf("Invalid portable data during update health check")};var v struct{Schema int};if e=json.Unmarshal(raw,&v);e!=nil{return e};limit:=conversationSchema;if sub=="memory"{limit=memorySchema};if v.Schema>limit{return fmt.Errorf("Unsupported portable data schema")};return nil});if e!=nil{return e}};return nil
 }
 func handlePortableUpdate()bool{
  if !isPortable(){return false}

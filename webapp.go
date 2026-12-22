@@ -215,6 +215,7 @@ func webMain(chatOnly bool){
 			if r.Method!="POST"||subtle.ConstantTimeCompare([]byte(r.Header.Get("X-LocalAI-Token")),[]byte(token))!=1{http.Error(w,"Forbidden",403);return}
 		}
 		if isPortable()&&r.URL.Path!="/api/quit"&&r.URL.Path!="/api/heartbeat"{if e:=verifyPortablePresence();e!=nil{problem(w,e);return}}
+        if portableTrialID()!=""&&strings.HasPrefix(r.URL.Path,"/api/")&&!contains([]string{"/api/instance","/api/heartbeat","/api/quit"},r.URL.Path){if _,e:=os.Stat(filepath.Join(portableRoot,"updates","active.json"));e==nil{http.Error(w,"Portable update trial is read-only until committed",503);return}}
         mux.ServeHTTP(w,r)
 	})}
 	url:="http://"+host+"/#"+token

@@ -9,8 +9,8 @@ Full completion specification: docs/specifications/v46-completion.md.
 |---|---|---|---|
 | Concurrent chat modifications | CAS tokens for both physical copies; stable operation IDs and idempotent retry; tombstones | New test pending CI | Verify stale write, delete resurrection, retries, generation |
 | Portable app/data update rollback | Implemented candidate: schema manifest, drive-local snapshot, maintenance lease, trial startup and rollback | Native tests pending CI | Verify successful/failed restart and interrupted recovery |
-| Interrupted model migration | Existing verified copy; no resume yet | Baseline only | Persist file identities and partial checkpoints |
-| Associated memory | Separate independent store exists | Baseline only | Explicit chat reference metadata and transactional destinations |
+| Interrupted model migration | Resumable verified copy, source fingerprints, explicit installation resume | New tests pending CI | Verify interruption, modified source and existing destination |
+| Associated memory | Schema 2 optional explicit chat references; associated copy-before-delete; shared/autonomous preservation | New tests pending CI | Verify chat moves, exclusive deletion, shared references and retry |
 | llama.cpp/Ollama | Integrated CPU and owned Standard broker | Baseline runtime tests; new tests must run final source | Complete model/GPU/multimodal capabilities |
 | Localization | Partial | Baseline only | Translate full notice/errors in ten languages |
 | Packaging/licenses | CI development artifacts only | Baseline only | Produce supported platform packages and manifests |
@@ -19,3 +19,5 @@ Full completion specification: docs/specifications/v46-completion.md.
 
 No item is complete merely because it is documented. This checklist must be updated
 after each verification group; never label the task finished before stable publication.
+
+Update candidate cb545fd: native update/health-failure rollback passed on Windows and macOS (run 51182219093). Newer schema-2 association and resume changes still require a fresh CI run.

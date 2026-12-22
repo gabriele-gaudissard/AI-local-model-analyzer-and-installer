@@ -76,12 +76,15 @@ func(c chatStorage)applyRevision(ctx context.Context,record conversation,want ch
  persist:=func()error{raw,_:=json.Marshal(state);for origin,root:=range c.roots(){if c.check(origin)==nil&&(state.Applied.has(origin)||want.has(origin)){if e:=atomicWrite(conversationPersistencePath(root,record.ID),raw);e!=nil{return e}}};return nil}
  if e=persist();e!=nil{return state,e}
  finishError:=func(err error)(conversationPersistence,error){state.Error=err.Error();_ = persist();return state,err}
+ associated,e:=c.planAssociated(ctx,record.ID);if e!=nil{return finishError(e)};defer associated.close()
+ if e=associated.copyTo(record.ID,want);e!=nil{return finishError(e)}
  for _,origin:=range []string{"local","usb"}{if !want.has(origin){continue};root:=c.roots()[origin]
   if old,e:=readConversationIn(root,record.ID);e==nil{raw,_:=json.Marshal(old);if e=atomicWrite(filepath.Join(root,"history-backups",record.ID,fmt.Sprint(time.Now().UnixNano())+".json"),raw);e!=nil{return finishError(e)}}else if !os.IsNotExist(e){return finishError(e)}
   if _,e=saveConversationIn(root,record);e!=nil{return finishError(e)}
   verified,e:=readConversationIn(root,record.ID);if e!=nil{return finishError(e)};if chatContentHash(verified)!=state.Hash{return finishError(fmt.Errorf("Conversation destination verification failed"))}
   state.Applied.set(origin,true);state.Tokens[origin]=record.Revision;if e=persist();e!=nil{return finishError(e)}
  }
+ if e=associated.removeFrom(record.ID,want);e!=nil{return finishError(e)}
  for _,origin:=range []string{"local","usb"}{if want.has(origin)||!state.Applied.has(origin){continue}
   if e=c.check(origin);e!=nil{return finishError(e)};root:=c.roots()[origin]
   // Durable tombstone before removing this physical copy. Other computers' copies are untouched.

@@ -9,7 +9,7 @@ func TestPortableUpdateNativeRoundTrip(t *testing.T){
   restore:=temporaryPortable(t);defer restore();ctx:=context.Background();id,_:=newConversationID();target:=portableExecutable(portableRoot);if e:=copyVerified(ctx,oldBin,target,func(int64){});e!=nil{t.Fatal(e)}
   dir:=portableUpdateDir(id);candidate:=filepath.Join(dir,"candidate");if e:=copyVerified(ctx,newBin,candidate,func(int64){});e!=nil{t.Fatal(e)};helper:=filepath.Join(dir,"updater"+suffix);if e:=copyVerified(ctx,oldBin,helper,func(int64){});e!=nil{t.Fatal(e)}
   oldHash,_:=fileDigest(oldBin);newHash,_:=fileDigest(newBin);token,_:=newConversationID();version:="4.6.1";if fail{version="4.6.2"}
-  s:=portableUpdateState{Schema:1,ID:id,InstallationID:portableIdentity,Target:filepath.ToSlash(relativePortableExecutable()),OldHash:oldHash,NewHash:newHash,Version:version,Phase:"prepared",TrialToken:token,MemorySchema:1,ConversationSchema:1}
+  s:=portableUpdateState{Schema:1,ID:id,InstallationID:portableIdentity,Target:filepath.ToSlash(relativePortableExecutable()),OldHash:oldHash,NewHash:newHash,Version:version,Phase:"prepared",TrialToken:token,MemorySchema:memorySchema,ConversationSchema:conversationSchema}
   if e:=atomicWrite(filepath.Join(appDir(),"preferences.json"),[]byte("{\"preference\":\"preserved\"}"));e!=nil{t.Fatal(e)};if e:=savePortableUpdate(s);e!=nil{t.Fatal(e)};if e:=atomicWrite(filepath.Join(portableRoot,"updates","active.json"),[]byte(id));e!=nil{t.Fatal(e)}
   cmd:=exec.Command(helper,"--portable-apply",id,"--no-browser");if out,e:=cmd.CombinedOutput();e!=nil{t.Fatalf("update helper %v\n%s",e,out)}
   finished,e:=readPortableUpdate(id);if e!=nil{t.Fatal(e)}

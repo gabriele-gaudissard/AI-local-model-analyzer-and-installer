@@ -13,12 +13,12 @@ func(m *memoryManager)store(origin string)(memoryStore,error){if origin=="local"
 func(m *memoryManager)context(query string,budget int)string{m.mu.Lock();defer m.mu.Unlock();if !m.prefs.Enabled{return ""};return retrieveMemory(mergeMemory(m.stores()),query,budget)}
 func(m *memoryManager)register(mux *http.ServeMux,s *session){
  mux.HandleFunc("/api/memory",func(w http.ResponseWriter,r *http.Request){
-  var a struct{Action,Origin,Destination,ID,Revision,TargetRevision,Content,Category string;Enabled,HostAllowed bool;Records []memoryRecord}
+  var a struct{Action,Origin,Destination,ID,Revision,TargetRevision,Content,Category,ConversationID,CreateID string;Enabled,HostAllowed bool;Records []memoryRecord}
   if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
   m.mu.Lock();defer m.mu.Unlock()
   view:=func(){jsonOut(w,map[string]any{"View":mergeMemory(m.stores()),"Preferences":m.prefs,"HostAllowed":m.hostAllowed,"Portable":m.usb.Dir!=""})}
   if a.Action=="list"{view();return}
-  _,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
+  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
   fail:=func(e error)bool{if e!=nil{problem(w,e);return true};return false}
   if a.Action=="preferences"{
    if !contains([]string{"local","usb","ask"},a.Destination)||a.Destination=="usb"&&m.usb.Dir==""||a.Destination=="local"&&isPortable()&&!a.HostAllowed{problem(w,fmt.Errorf("Memory storage unavailable or not authorized"));return}
@@ -27,10 +27,15 @@ func(m *memoryManager)register(mux *http.ServeMux,s *session){
   if a.Action=="export"{view();return}
   origin:=a.Origin;if origin==""{origin=m.prefs.Destination};store,e:=m.store(origin);if fail(e){return}
   switch a.Action{
-  case "create":n,e:=newMemory(a.Content,a.Category);if fail(e)||fail(store.write(n,"")){return}
+  case "create":
+   n,e:=newMemory(a.Content,a.Category);if fail(e){return};if a.CreateID!=""{if !conversationID.MatchString(a.CreateID){problem(w,fmt.Errorf("Invalid memory ID"));return};n.ID=a.CreateID}
+   if a.ConversationID!=""{if fail(m.saveAssociated(ctx,s,n,a.ConversationID,"","")){return}}else{n.Autonomous=true;if fail(store.write(n,"")){return}}
+  case "link":
+   n,e:=store.read(a.ID);if fail(e){return};if n.Revision!=a.Revision||n.Deleted{problem(w,fmt.Errorf("Memory changed; refresh and try again"));return}
+   if len(n.ConversationIDs)==0{n.Autonomous=true};next,e:=reviseMemory(n,n.Content,n.Category,false);if fail(e)||fail(m.saveAssociated(ctx,s,next,a.ConversationID,origin,n.Revision)){return}
   case "edit","delete":
    n,e:=store.read(a.ID);if fail(e){return};if n.Deleted||n.Revision!=a.Revision{problem(w,fmt.Errorf("Memory changed; refresh and try again"));return}
-   n,e=reviseMemory(n,a.Content,a.Category,a.Action=="delete");if fail(e)||fail(store.write(n,a.Revision)){return}
+   if a.Action=="edit"{n.Autonomous=true;n.ConversationIDs=nil};n,e=reviseMemory(n,a.Content,a.Category,a.Action=="delete");if fail(e)||fail(store.write(n,a.Revision)){return}
   case "resolve":
    source,e:=store.read(a.ID);if fail(e){return};if source.Revision!=a.Revision||source.Deleted{problem(w,fmt.Errorf("Memory changed; refresh and try again"));return}
    if a.Destination==origin{problem(w,fmt.Errorf("Choose a different storage location"));return};dest,e:=m.store(a.Destination);if fail(e){return};target,e:=dest.read(a.ID);if fail(e){return};if target.Revision!=a.TargetRevision{problem(w,fmt.Errorf("Memory changed; refresh and try again"));return}
