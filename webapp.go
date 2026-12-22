@@ -140,7 +140,9 @@ func webMain(chatOnly bool){
 		var a struct{Index int;Tag string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
 		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
 		s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();problem(w,fmt.Errorf("Select a live-verified candidate."));return};candidate:=s.candidates[a.Index];cfg:=personalizedConfig(candidate,s.use,s.priority,s.hardware);s.Unlock()
-		send:=stream(w);send(map[string]any{"status":"Checking Ollama..."})
+		send:=stream(w)
+ if backendName()=="llama.cpp"{if e:=installLlamaCandidate(ctx,candidate,cfg,send);e!=nil{send(map[string]any{"error":e.Error()});return};s.Lock();s.cfg=cfg;s.hasConfig=true;s.Unlock();send(map[string]any{"done":true,"model":cfg.Model,"profile":profileText(cfg),"status":"Installation complete.","percent":100});return}
+ send(map[string]any{"status":"Checking Ollama..."})
 
 		if e:=portableOllama(ctx);e!=nil{send(map[string]any{"error":e.Error()});return}
 		modelName=cfg.Model

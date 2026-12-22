@@ -53,6 +53,7 @@ func installPortable(ctx context.Context,destination string,migration migrationR
  // Portable language preference is explicitly selected here, not imported
  // automatically from host history or memories.
  if _,e=os.Stat(filepath.Join(root,"data","language.txt"));os.IsNotExist(e){if e=atomicWrite(filepath.Join(root,"data","language.txt"),[]byte(languageID()));e!=nil{return root,e}}
+ if e=atomicWrite(filepath.Join(root,"data","backend.txt"),[]byte(backendName()));e!=nil{return root,e}
  id,e:=newConversationID();if e!=nil{return root,e};b,_:=json.Marshal(portableManifest{1,id});if e=atomicWrite(filepath.Join(root,portableMarker),b);e!=nil{return root,e}
  return root,nil
 }

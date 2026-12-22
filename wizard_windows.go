@@ -195,6 +195,7 @@ var detectedRAM float64
 var autoInstall bool
 
 func startWizardWork(detect, install bool) {
+ if install&&backendName()=="llama.cpp"{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(e.Error(),0x30)};return}
 	mu.Lock()
 	if work.busy {
 		mu.Unlock()
@@ -351,6 +352,7 @@ func wizardTick() {
 }
 var selectedCandidate Candidate
 func installCandidate(i int) {
+ if backendName()=="llama.cpp"{startWizardWork(false,true);return}
 	if i < 0 || i >= len(candidates) || !candidates[i].Verified {
 		return
 	}

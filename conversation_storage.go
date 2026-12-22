@@ -11,7 +11,7 @@ import (
 )
 
 type chatLocations struct{ Local, USB bool }
-type chatState struct{
+type conversationPersistence struct{
  Schema int
  ID string
  Applied,Requested chatLocations
@@ -31,31 +31,31 @@ func(c chatStorage)check(origin string)error{
 }
 func(l chatLocations)has(origin string)bool{if origin=="local"{return l.Local};return l.USB}
 func(l *chatLocations)set(origin string,v bool){if origin=="local"{l.Local=v}else{l.USB=v}}
-func chatStatePath(root,id string)string{return filepath.Join(root,"history-state",id+".json")}
+func conversationPersistencePath(root,id string)string{return filepath.Join(root,"history-state",id+".json")}
 func chatContentHash(c conversation)string{c.Updated=time.Time{};raw,_:=json.Marshal(c);return digest(raw)}
-func(c chatStorage)inspect(id string)(chatState,error){
- st:=chatState{Schema:1,ID:id};if !conversationID.MatchString(id){return st,fmt.Errorf("Invalid conversation.")}
+func(c chatStorage)inspect(id string)(conversationPersistence,error){
+ st:=conversationPersistence{Schema:1,ID:id};if !conversationID.MatchString(id){return st,fmt.Errorf("Invalid conversation.")}
  hashes:=map[string]bool{}
  for origin,root:=range c.roots(){if c.check(origin)!=nil{continue}
   record,e:=readConversationIn(root,id);if e==nil{st.Applied.set(origin,true);hashes[chatContentHash(record)]=true}else if !os.IsNotExist(e){return st,e}
-  raw,e:=os.ReadFile(chatStatePath(root,id));if e==nil{var prior chatState;if len(raw)>8192||json.Unmarshal(raw,&prior)!=nil||prior.Schema!=1||prior.ID!=id{return st,fmt.Errorf("Invalid conversation state")};if prior.Pending{st.Pending=true;st.Requested=prior.Requested;st.Error=prior.Error}}
+  raw,e:=os.ReadFile(conversationPersistencePath(root,id));if e==nil{var prior conversationPersistence;if len(raw)>8192||json.Unmarshal(raw,&prior)!=nil||prior.Schema!=1||prior.ID!=id{return st,fmt.Errorf("Invalid conversation state")};if prior.Pending{st.Pending=true;st.Requested=prior.Requested;st.Error=prior.Error}}
  }
  if len(hashes)>1{st.Error="Conversation copies differ; choose a version before saving"};return st,nil
 }
 // Writes the whole requested conversation before deleting any old copy.
 // Journal records contain no conversation text. Failed operations remain pending.
-func(c chatStorage)apply(ctx context.Context,record conversation,want chatLocations,confirmNone bool)(chatState,error){
- if record.ID==""{id,e:=newConversationID();if e!=nil{return chatState{},e};record.ID=id}
- if !conversationID.MatchString(record.ID){return chatState{},fmt.Errorf("Invalid conversation.")}
- if !want.Local&&!want.USB&&!confirmNone{return chatState{},fmt.Errorf("Confirm session-only storage")}
+func(c chatStorage)apply(ctx context.Context,record conversation,want chatLocations,confirmNone bool)(conversationPersistence,error){
+ if record.ID==""{id,e:=newConversationID();if e!=nil{return conversationPersistence{},e};record.ID=id}
+ if !conversationID.MatchString(record.ID){return conversationPersistence{},fmt.Errorf("Invalid conversation.")}
+ if !want.Local&&!want.USB&&!confirmNone{return conversationPersistence{},fmt.Errorf("Confirm session-only storage")}
  // Validate all selected destinations before the first data write.
- for origin:=range c.roots(){if want.has(origin){if e:=c.check(origin);e!=nil{return chatState{},e}}}
- lockRoot:=c.Local;if c.USB!=""{if e:=c.check("usb");e!=nil{return chatState{},e};lockRoot=c.USB}
- lock,e:=lockStorage(ctx,filepath.Join(lockRoot,"history-state","operation.lock"));if e!=nil{return chatState{},e};defer lock.Close()
+ for origin:=range c.roots(){if want.has(origin){if e:=c.check(origin);e!=nil{return conversationPersistence{},e}}}
+ lockRoot:=c.Local;if c.USB!=""{if e:=c.check("usb");e!=nil{return conversationPersistence{},e};lockRoot=c.USB}
+ lock,e:=lockStorage(ctx,filepath.Join(lockRoot,"history-state","operation.lock"));if e!=nil{return conversationPersistence{},e};defer lock.Close()
  state,e:=c.inspect(record.ID);if e!=nil{return state,e};state.Requested=want;state.Pending=true;state.Hash=chatContentHash(record);state.Error=""
- persist:=func()error{raw,_:=json.Marshal(state);for origin,root:=range c.roots(){if c.check(origin)==nil&&(state.Applied.has(origin)||want.has(origin)){if e:=atomicWrite(chatStatePath(root,record.ID),raw);e!=nil{return e}}};return nil}
+ persist:=func()error{raw,_:=json.Marshal(state);for origin,root:=range c.roots(){if c.check(origin)==nil&&(state.Applied.has(origin)||want.has(origin)){if e:=atomicWrite(conversationPersistencePath(root,record.ID),raw);e!=nil{return e}}};return nil}
  if e=persist();e!=nil{return state,e}
- finishError:=func(err error)(chatState,error){state.Error=err.Error();_ = persist();return state,err}
+ finishError:=func(err error)(conversationPersistence,error){state.Error=err.Error();_ = persist();return state,err}
  for _,origin:=range []string{"local","usb"}{if !want.has(origin){continue};root:=c.roots()[origin]
   if old,e:=readConversationIn(root,record.ID);e==nil{raw,_:=json.Marshal(old);if e=atomicWrite(filepath.Join(root,"history-backups",record.ID,fmt.Sprint(time.Now().UnixNano())+".json"),raw);e!=nil{return finishError(e)}}else if !os.IsNotExist(e){return finishError(e)}
   if _,e=saveConversationIn(root,record);e!=nil{return finishError(e)}
@@ -71,10 +71,10 @@ func(c chatStorage)apply(ctx context.Context,record conversation,want chatLocati
  }
  state.Pending=false;state.Requested=want;if e=persist();e!=nil{return finishError(e)}
  // Complete deletion/session-only transition records remain on former roots.
- raw,_:=json.Marshal(state);for origin,root:=range c.roots(){if c.check(origin)==nil{if _,e:=os.Stat(chatStatePath(root,record.ID));e==nil{if e=atomicWrite(chatStatePath(root,record.ID),raw);e!=nil{return finishError(e)}}}}
+ raw,_:=json.Marshal(state);for origin,root:=range c.roots(){if c.check(origin)==nil{if _,e:=os.Stat(conversationPersistencePath(root,record.ID));e==nil{if e=atomicWrite(conversationPersistencePath(root,record.ID),raw);e!=nil{return finishError(e)}}}}
  return state,nil
 }
-type chatListing struct{Conversation conversation;State chatState}
+type chatListing struct{Conversation conversation;State conversationPersistence}
 func(c chatStorage)list()([]chatListing,[]string){
  byID:=map[string]conversation{};errors:=[]string{}
  for origin,root:=range c.roots(){if e:=c.check(origin);e!=nil{if root!=""{errors=append(errors,e.Error())};continue};for _,r:=range listConversationsIn(root){if _,ok:=byID[r.ID];!ok{byID[r.ID]=r}}}
