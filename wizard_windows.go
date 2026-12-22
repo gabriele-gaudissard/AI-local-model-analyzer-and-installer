@@ -12,7 +12,7 @@ import (
 )
 
 var labels, fields []uintptr
-var wType,wOpenChat,wSearch uintptr
+var wType,wOpenChat,wSearch,wPortable uintptr
 var wLogo, wTitle, wIntro, wDetect, wAnalyze, wInstall, wResult, wStatus, wUse, wPriority, wIntegrated, wChoice, wInstallSelected uintptr
 var wizardControls []uintptr
 var candidates []Candidate
@@ -62,6 +62,7 @@ func initWizard(logo uintptr) {
 		}
 		fields = append(fields, add("EDIT", initial, wsTab|0x80, 0x200, uintptr(310+i)))
 	}
+	wPortable = add("BUTTON", "Portable Mode (USB flash drive / External SSD)", wsTab|3, 0, 307)
 	wIntegrated = add("BUTTON", "Integrated GPU / CPU only (no dedicated VRAM)", wsTab|3, 0, 321)
 	send.Call(wIntegrated, 0xf1, 1, 0)
 	labels = append(labels, add("STATIC", "Primary use", 0, 0, 0), add("STATIC", "Priority", 0, 0, 0))
@@ -100,7 +101,8 @@ func wizardLayout() {
 		pos(labels[i], x, y, half, 23)
 		pos(fields[i], x, y+24, half, 28)
 	}
-	pos(wIntegrated, 20, 279, w-40, 24)
+	pos(wIntegrated, 20, 279, (w-60)/2, 24)
+ pos(wPortable, (w+20)/2, 279, (w-60)/2, 24)
 	third := (w-80)/3
 	for i, ctl := range []uintptr{wUse, wPriority, wType} {
 		x := 20+i*(third+20)
@@ -381,7 +383,9 @@ func wizardCommand(w uintptr) {
 				active(wInstallSelected, false)
 			}
 		}
-	case 306:
+	case 307:
+  if w>>16==0&&checked(wPortable){mu.Lock();busy:=work.busy;mu.Unlock();if busy{send.Call(wPortable,0xf1,0,0);return};exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor","--portable-setup");e=c.Start();if e==nil{_ = c.Process.Release()}};send.Call(wPortable,0xf1,0,0);if e!=nil{dialog(e.Error(),0x30)}}
+ case 306:
 		if w>>16==0{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(e.Error(),0x30)}}
 	case 305:
 		if w>>16==0{mu.Lock();busy:=work.busy;mu.Unlock();if busy{return};if _,e:=readSavedConfig();e!=nil{dialog("Install a model first.",0x30);return};if _,e:=installChatShortcut();e!=nil{dialog(e.Error(),0x30);return};if e:=startInstalledChat();e!=nil{dialog(e.Error(),0x30)}}

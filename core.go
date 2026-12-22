@@ -13,12 +13,17 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+ "sync/atomic"
 	"time"
 )
 
 var modelName = "hf.co/mradermacher/Qwen3.5-9B-ultra-uncensored-heretic-v2-GGUF:Q5_K_M"
 
 const baseURL = "http://127.0.0.1:11434"
+var portableEndpoint atomic.Value
+func setEngineURL(s string){portableEndpoint.Store(s)}
+func engineURL()string{if !isPortable(){return baseURL};if v:=portableEndpoint.Load();v!=nil{return v.(string)};return ""}
+
 const installerURL = "https://ollama.com/download/OllamaSetup.exe"
 
 type Options struct {
@@ -50,6 +55,10 @@ var edition = "laptop"
 
 func universal() bool { return edition == "universal" }
 func appDir() string {
+ if isPortable(){return filepath.Join(portableRoot,"data")}
+ return hostAppDir()
+}
+func hostAppDir() string {
 	name := "LocalAI-Laptop"
 	if universal() {
 		name = "LocalAI-Universal"
@@ -75,6 +84,7 @@ func saveConfig(c Config) error {
 var localClient = &http.Client{CheckRedirect:func(req *http.Request, via []*http.Request)error{return http.ErrUseLastResponse},Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext, ResponseHeaderTimeout: 2 * time.Minute, IdleConnTimeout: 90 * time.Second}}
 
 func api(ctx context.Context, method, path string, payload any) (*http.Response, error) {
+	if isPortable(){if e:=verifyPortablePresence();e!=nil{return nil,e};if engineURL()==""{return nil,fmt.Errorf("Portable runtime is not responding")}}
 	var body io.Reader
 	if payload != nil {
 		b, e := json.Marshal(payload)
@@ -83,7 +93,7 @@ func api(ctx context.Context, method, path string, payload any) (*http.Response,
 		}
 		body = bytes.NewReader(b)
 	}
-	req, e := http.NewRequestWithContext(ctx, method, baseURL+path, body)
+	req, e := http.NewRequestWithContext(ctx, method, engineURL()+path, body)
 	if e != nil {
 		return nil, e
 	}

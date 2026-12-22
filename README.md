@@ -146,3 +146,23 @@ Change GOARCH for Intel Mac or Linux ARM64. The v4 workflow tests shared Go code
 ## Privacy and limitations
 
 Hardware data is processed locally. The app requests public metadata from Hugging Face and uses the local Ollama endpoint at `127.0.0.1:11434` for model downloads and chat. The portable UI binds only to loopback and uses a random session token for its API. Initial installation and metadata checks need internet access; installed models can chat offline. No model weights are bundled. This project is not affiliated with Ollama or Hugging Face.
+
+## v4.6 Portable & Hybrid Memory (development branch)
+
+The experimental v4.6 branch is **not a stable release**. See [the release gate and
+implementation audit](V46-AUDIT.md) before trying the new functionality. The v4.5
+release remains the recommended stable version.
+
+The experimental Windows x64 bootstrap is exposed from the native Analyzer's Portable
+Mode checkbox, which opens the web Analyzer's destination selector. Choose an existing
+writable directory on an NTFS or exFAT drive with sufficient free capacity. The installer
+creates a new `LocalAI-Portable` folder, downloads and verifies the pinned official
+Ollama runtime, and opens the new portable Analyzer. Select a model in that Analyzer.
+Do not disconnect the drive while an installation, download, or session is still active.
+Do not use the development build with valuable data without an independent backup.
+
+Persistent memory is opt-in. The Memory Manager provides explicit creation, editing,
+deletion and verified copy/move; portable mode defaults to USB memory. Access to PC
+memory requires session-specific authorization. Memory is independent of chat history
+and does not require another model or an external service. Memory and history are
+plaintext; do not assume encryption or protection from a compromised computer.

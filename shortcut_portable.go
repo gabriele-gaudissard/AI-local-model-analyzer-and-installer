@@ -13,7 +13,7 @@ import (
 // Copy the executable to a stable per-user location. Use an atomic rename
 // so an interrupted update cannot leave a partial executable.
 func installChatShortcut() (string, error) {
-	target,err:=ensureChatBinary();if err!=nil{return "",err}
+	if isPortable(){return portableExecutable(portableRoot),nil};target,err:=ensureChatBinary();if err!=nil{return "",err}
 	home,e:=os.UserHomeDir();if e!=nil{return "",e}
 	desktop:=filepath.Join(home,"Desktop")
 	if runtime.GOOS=="darwin" {

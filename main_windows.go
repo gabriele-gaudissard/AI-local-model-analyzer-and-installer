@@ -823,9 +823,10 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	return r
 }
 func main() {
-	if handleUpdateHelper(){return}
+ if e:=initPortable();e!=nil{dialog(e.Error(),0x10);return}
+	if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return}
 	loadLanguage()
-	if universal()&&(chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
+	if universal()&&(isPortable()||chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
 	runtime.LockOSThread()
 	modeChat = len(os.Args) > 1 && os.Args[1] == "--chat"
 	wizardMode = universal() && !modeChat

@@ -11,7 +11,7 @@ func num(s string) float64 { v,_:=strconv.ParseFloat(strings.TrimSpace(s),64);re
 func portableHardware() Hardware {
 	h:=Hardware{CPU:runtime.GOARCH,GPU:"Unknown / shared",Cores:runtime.NumCPU(),Integrated:true}
 	dir,_:=os.UserHomeDir()
-	if x:=os.Getenv("OLLAMA_MODELS");x!="" {dir=x}
+	if x:=os.Getenv("OLLAMA_MODELS");x!="" {dir=x};if isPortable(){dir=portableRoot}
 	for dir!="" {
 		var s syscall.Statfs_t
 		if syscall.Statfs(dir,&s)==nil {h.Disk=float64(s.Bavail)*float64(s.Bsize)/(1<<30);break}
@@ -35,6 +35,7 @@ func portableHardware() Hardware {
 	return h
 }
 func portableOllama(ctx context.Context) error {
+	if isPortable(){return startPortableRuntime(ctx)}
 	if ready(){return nil}
 	p,e:=exec.LookPath("ollama")
 	if e!=nil {for _,path:=range []string{"/usr/local/bin/ollama","/usr/bin/ollama","/opt/homebrew/bin/ollama","/Applications/Ollama.app/Contents/Resources/ollama"}{if i,err:=os.Stat(path);err==nil&&!i.IsDir(){p=path;break}}}
@@ -49,4 +50,4 @@ func portableOllama(ctx context.Context) error {
 }
 
 func launchBrowser(url string)error{name:="xdg-open";if runtime.GOOS=="darwin"{name="open"};c:=exec.Command(name,url);if e:=c.Start();e!=nil{return e};go func(){_ = c.Wait()}();return nil}
-func main(){edition="universal";if handleUpdateHelper(){return};loadLanguage();webMain(chatLaunchMode())}
+func main(){edition="universal";if e:=initPortable();e!=nil{fmt.Fprintln(os.Stderr,e);return};if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return};loadLanguage();webMain(chatLaunchMode())}

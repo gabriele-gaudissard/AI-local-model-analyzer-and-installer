@@ -38,6 +38,7 @@ type session struct {
 	hasConfig bool
 	cancel context.CancelFunc
 	pendingUpdate *updateInfo
+	closing bool
 }
 
 func jsonOut(w http.ResponseWriter,v any){w.Header().Set("Content-Type","application/json");_ = json.NewEncoder(w).Encode(v)}
@@ -49,7 +50,7 @@ func validInput(a analysisInput)bool{
 func contains(a []string,v string)bool{for _,x:=range a{if x==v{return true}};return false}
 func (s *session) acquire() (context.Context,context.CancelFunc,bool) {
 	s.Lock();defer s.Unlock()
-	if s.busy{return nil,nil,false}
+	if s.busy||s.closing{return nil,nil,false}
 	ctx,cancel:=context.WithCancel(context.Background());s.busy=true;s.cancel=cancel
 	return ctx,func(){cancel();s.Lock();s.busy=false;s.cancel=nil;s.Unlock()},true
 }
@@ -58,18 +59,24 @@ func stream(w http.ResponseWriter)func(any){
 	enc:=json.NewEncoder(w);return func(v any){_ = enc.Encode(v);if f,ok:=w.(http.Flusher);ok{f.Flush()}}
 }
 func webMain(chatOnly bool){
+ lock,instancePath,err:=claimInstance(chatOnly);if err!=nil{fmt.Fprintln(os.Stderr,err);return};if lock==nil{return};defer lock.Close();defer os.Remove(instancePath)
+ lifecycle:=newLifecycle(time.Now());exit:=make(chan struct{});var once sync.Once
+ requestExit:=func(){once.Do(func(){lifecycle.close();close(exit)})}
 	var b [32]byte;if _,e:=rand.Read(b[:]);e!=nil{panic(e)};token:=hex.EncodeToString(b[:])
 	ln,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{panic(e)}
 	host:=ln.Addr().String()
 	s:=&session{}
 	if cfg,e:=readSavedConfig();e==nil{s.cfg=cfg;s.hasConfig=true};if chatOnly{if raw,e:=os.ReadFile(filepath.Join(appDir(),"chat-model.txt"));e==nil&&len(raw)<512{if c,ok:=savedProfile(string(raw));ok{s.cfg=c;s.hasConfig=true}}}
 	mux:=http.NewServeMux()
+ mux.HandleFunc("/api/instance",func(w http.ResponseWriter,r *http.Request){jsonOut(w,map[string]bool{"ok":true})})
+ mux.HandleFunc("/api/heartbeat",func(w http.ResponseWriter,r *http.Request){var a struct{Tab string; Closed bool};if e:=decode(w,r,&a);e!=nil||!lifecycle.touch(a.Tab,a.Closed,time.Now()){http.Error(w,"Invalid session",400);return};jsonOut(w,map[string]bool{"ok":true})})
+ mux.HandleFunc("/api/quit",func(w http.ResponseWriter,r *http.Request){s.Lock();busy:=s.busy;s.Unlock();if busy{problem(w,fmt.Errorf("Another operation is running."));return};jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()};requestExit()})
 	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){
 		if r.URL.Path!="/"||r.Method!="GET"{http.NotFound(w,r);return}
 		w.Header().Set("Content-Type","text/html; charset=utf-8");if chatOnly{_,_=io.WriteString(w,chatPage)}else{_,_=io.WriteString(w,page)}
 	})
 	mux.HandleFunc("/api/preferences",func(w http.ResponseWriter,r *http.Request){
-		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"autoUpdate":!skipAutoUpdate(),"chatOnly":chatOnly})
+		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"autoUpdate":!skipAutoUpdate(),"chatOnly":chatOnly,"portable":isPortable(),"portableSetup":contains(os.Args,"--portable-setup")})
 	})
 	mux.HandleFunc("/api/language",func(w http.ResponseWriter,r *http.Request){
 		var a struct{Language string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
@@ -90,7 +97,7 @@ func webMain(chatOnly bool){
 		if e:=stageUpdate(q,u,chatOnly);e!=nil{done();problem(w,e);return}
 		jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()}
 		// Hold operation lock until this process exits.
-		go func(){time.Sleep(500*time.Millisecond);os.Exit(0)}()
+		done();requestExit()
 	})
 	mux.HandleFunc("/api/open-chat",func(w http.ResponseWriter,r *http.Request){
         _,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
@@ -99,6 +106,14 @@ func webMain(chatOnly bool){
         if e:=startInstalledChat();e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
     })
     registerSuite(mux,s,chatOnly)
+ if !chatOnly{
+ mux.HandleFunc("/api/portable/pick",func(w http.ResponseWriter,r *http.Request){path,e:=pickPortableDirectory();if e!=nil{problem(w,e);return};jsonOut(w,map[string]string{"path":path})})
+ mux.HandleFunc("/api/portable/create",func(w http.ResponseWriter,r *http.Request){
+ var a struct{Destination string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return};ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done();send:=stream(w)
+ root,e:=installPortable(ctx,a.Destination,send);if e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};if e=launchPortable(root);e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};send(map[string]any{"done":true,"path":root,"status":"Portable Edition created"})
+ })
+ }
+ var memories *memoryManager;if chatOnly{memories=newMemoryManager();memories.register(mux,s)}
 	mux.HandleFunc("/api/hardware",func(w http.ResponseWriter,r *http.Request){jsonOut(w,portableHardware())})
 	mux.HandleFunc("/api/config",func(w http.ResponseWriter,r *http.Request){s.Lock();defer s.Unlock();jsonOut(w,map[string]any{"configured":s.hasConfig,"model":s.cfg.Model,"think":s.cfg.Think,"supportsThink":supportsThinking(s.cfg),"profile":profileText(s.cfg)})})
 	mux.HandleFunc("/api/analyze",func(w http.ResponseWriter,r *http.Request){
@@ -160,7 +175,7 @@ func webMain(chatOnly bool){
 		if a.Route&&imageCount==0{if rows,e:=listEngine(ctx,"/api/tags");e==nil{if name:=routeModel(a.Messages[len(a.Messages)-1].Content,cfg,rows);name!=cfg.Model{cfg=chooseProfile(ctx,name);cfg.Think=a.Think&&supportsThinking(cfg);if a.CPU{z:=0;cfg.Options.NumGPU=&z}}}}
         if e:=checkLocalModel(ctx,cfg.Model);e!=nil{send(map[string]any{"error":e.Error()});return}
         send(map[string]any{"model":cfg.Model})
-        e:=chat(ctx,cfg,a.Messages,func(v ChatEvent){send(map[string]any{"content":v.Message.Content,"thinking":v.Message.Thinking,"done":v.Done,"evalCount":v.EvalCount,"evalDuration":v.EvalDuration})})
+        e:=chat(ctx,cfg,injectMemory(cfg,a.Messages,memories),func(v ChatEvent){send(map[string]any{"content":v.Message.Content,"thinking":v.Message.Thinking,"done":v.Done,"evalCount":v.EvalCount,"evalDuration":v.EvalDuration})})
 		if e!=nil{send(map[string]any{"error":normalizeUI(e.Error())})}
 	})
 	mux.HandleFunc("/api/shortcut",func(w http.ResponseWriter,r *http.Request){
@@ -182,13 +197,20 @@ func webMain(chatOnly bool){
             if !chatOnly&&r.URL.Path=="/api/chat"{http.Error(w,"Forbidden",403);return}
 			if r.Method!="POST"||subtle.ConstantTimeCompare([]byte(r.Header.Get("X-LocalAI-Token")),[]byte(token))!=1{http.Error(w,"Forbidden",403);return}
 		}
-		mux.ServeHTTP(w,r)
+		if isPortable()&&r.URL.Path!="/api/quit"&&r.URL.Path!="/api/heartbeat"{if e:=verifyPortablePresence();e!=nil{problem(w,e);return}}
+        mux.ServeHTTP(w,r)
 	})}
 	url:="http://"+host+"/#"+token
 	if chatOnly{url="http://"+host+"/?chat=1#"+token}
+	binfo,_:=json.Marshal(instanceInfo{URL:"http://"+host+"/",Token:token});if e:=atomicWrite(instancePath,binfo);e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
 	fmt.Println(url)
 	if !contains(os.Args,"--no-browser"){
 		_ = launchBrowser(url)
 	}
-	if e:=server.Serve(ln);e!=nil{fmt.Fprintln(os.Stderr,e)}
+	go func(){ticker:=time.NewTicker(time.Second);defer ticker.Stop();for {select{case <-exit:return;case now:=<-ticker.C:if lifecycle.scheduleClose(now){requestExit();return}}}}()
+ shutdownDone:=make(chan struct{})
+ go func(){defer close(shutdownDone);<-exit;s.Lock();s.closing=true;if s.cancel!=nil{s.cancel()};s.Unlock();ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second);defer cancel();_ = server.Shutdown(ctx);_ = server.Close()}()
+ if e:=server.Serve(ln);e!=nil&&e!=http.ErrServerClosed{fmt.Fprintln(os.Stderr,e);requestExit()}
+ <-shutdownDone
+ localClient.CloseIdleConnections();stopPortableRuntime()
 }

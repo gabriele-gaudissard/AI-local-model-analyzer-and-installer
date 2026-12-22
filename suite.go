@@ -17,13 +17,14 @@ import (
 )
 
 func chatExecutable() string {
+ if isPortable(){return portableExecutable(portableRoot)}
  name:="LocalAI-Chat";if runtime.GOOS=="windows"{name="LocalAI.exe"}
  return filepath.Join(appDir(),name)
 }
 func chatLaunchMode() bool {
  for _,a:=range os.Args[1:]{if a=="--advisor"||a=="--web-advisor"{return false}}
  for _,a:=range os.Args[1:]{if a=="--chat"{return true}}
- if p,e:=os.Executable();e==nil{ return strings.EqualFold(filepath.Clean(p),filepath.Clean(chatExecutable())) }
+ if isPortable(){return false};if p,e:=os.Executable();e==nil{ return strings.EqualFold(filepath.Clean(p),filepath.Clean(chatExecutable())) }
  return false
 }
 func ensureChatBinary() (string,error){
@@ -130,7 +131,7 @@ func checkLocalModel(ctx context.Context,name string)error{
  if v.RemoteHost!=""||v.RemoteModel!=""{return fmt.Errorf("Cloud models are not supported.")}
  return nil
 }
-func startAnalyzer()error{p,e:=os.Executable();if e!=nil{return e};if raw,x:=os.ReadFile(filepath.Join(appDir(),"analyzer-path.txt"));x==nil&&len(raw)<4096&&filepath.IsAbs(string(raw))&&isAppBinary(string(raw)){p=string(raw)};c:=exec.Command(p,"--advisor");configureUpdateProcess(c);if e=c.Start();e!=nil{return e};return c.Process.Release()}
+func startAnalyzer()error{p,e:=os.Executable();if e!=nil{return e};if raw,x:=os.ReadFile(filepath.Join(appDir(),"analyzer-path.txt"));!isPortable()&&x==nil&&len(raw)<4096&&filepath.IsAbs(string(raw))&&isAppBinary(string(raw)){p=string(raw)};c:=exec.Command(p,"--advisor");configureUpdateProcess(c);if e=c.Start();e!=nil{return e};return c.Process.Release()}
 
 func recommendedPath(name string)string{return filepath.Join(appDir(),"recommended",digest([]byte(name))+".json")}
 func storeRecommended(c Config)error{b,e:=json.Marshal(c);if e!=nil{return e};return atomicWrite(recommendedPath(c.Model),b)}

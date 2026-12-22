@@ -32,7 +32,7 @@ func importGGUF(ctx context.Context,path,name string,report func(string))error{
  digest:="sha256:"+hex.EncodeToString(h.Sum(nil))
  if _,e=f.Seek(0,0);e!=nil{return e}
  report("Importing GGUF...")
- req,e:=http.NewRequestWithContext(ctx,"POST",baseURL+"/api/blobs/"+digest,f);if e!=nil{return e};req.ContentLength=st.Size();req.Header.Set("Content-Type","application/octet-stream")
+ req,e:=http.NewRequestWithContext(ctx,"POST",engineURL()+"/api/blobs/"+digest,f);if e!=nil{return e};req.ContentLength=st.Size();req.Header.Set("Content-Type","application/octet-stream")
  r,e:=localClient.Do(req);if e!=nil{return e}
  r.Body.Close();if r.StatusCode>=300{return fmt.Errorf("Ollama HTTP %d: blob upload",r.StatusCode)}
  if engineHas(ctx,name){return fmt.Errorf("Model already installed")}
@@ -79,7 +79,7 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
  mux.HandleFunc("/api/system",func(w http.ResponseWriter,r *http.Request){
   ctx,cancel:=context.WithTimeout(r.Context(),12*time.Second);defer cancel()
   version,_:=engineVersion(ctx);rows,_:=listEngine(ctx,"/api/ps")
-  jsonOut(w,map[string]any{"hardware":portableHardware(),"loaded":rows,"engine":version,"api":baseURL+"/v1"})
+  jsonOut(w,map[string]any{"hardware":portableHardware(),"loaded":rows,"engine":version,"api":engineURL()+"/v1"})
  })
  mux.HandleFunc("/api/model/select",func(w http.ResponseWriter,r *http.Request){
   if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
@@ -192,8 +192,5 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   }
   out:=[]Config{};files,_:=os.ReadDir(filepath.Join(appDir(),"profiles"));for _,f:=range files{if f.IsDir(){continue};b,e:=os.ReadFile(filepath.Join(appDir(),"profiles",f.Name()));if e!=nil||len(b)>65536{continue};var c Config;if json.Unmarshal(b,&c)==nil&&validOptions(c.Options)&&filepath.Base(profilePath(c.Model))==f.Name(){out=append(out,c)};if len(out)>=200{break}}
   jsonOut(w,map[string]any{"Profiles":out})
- })
- mux.HandleFunc("/api/quit",func(w http.ResponseWriter,r *http.Request){
-  s.Lock();busy:=s.busy;s.Unlock();if busy{problem(w,fmt.Errorf("Another operation is running."));return};jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()};go func(){time.Sleep(500*time.Millisecond);os.Exit(0)}()
  })
 }
