@@ -1,0 +1,82 @@
+package main
+
+import (
+ "context"
+ "encoding/json"
+ "fmt"
+ "os"
+ "path/filepath"
+ "sort"
+ "time"
+)
+
+type chatLocations struct{ Local, USB bool }
+type chatState struct{
+ Schema int
+ ID string
+ Applied,Requested chatLocations
+ Pending bool
+ Hash string
+ Error string
+}
+type chatStorage struct{Local,USB string;CheckUSB func()error}
+func currentChatStorage()chatStorage{
+ c:=chatStorage{Local:hostAppDir()}
+ if isPortable(){c.USB=appDir();c.CheckUSB=verifyPortablePresence};return c
+}
+func(c chatStorage)roots()map[string]string{return map[string]string{"local":c.Local,"usb":c.USB}}
+func(c chatStorage)check(origin string)error{
+ if c.roots()[origin]==""{return fmt.Errorf("Storage location unavailable")}
+ if origin=="usb"&&c.CheckUSB!=nil{return c.CheckUSB()};return nil
+}
+func(l chatLocations)has(origin string)bool{if origin=="local"{return l.Local};return l.USB}
+func(l *chatLocations)set(origin string,v bool){if origin=="local"{l.Local=v}else{l.USB=v}}
+func chatStatePath(root,id string)string{return filepath.Join(root,"history-state",id+".json")}
+func chatContentHash(c conversation)string{c.Updated=time.Time{};raw,_:=json.Marshal(c);return digest(raw)}
+func(c chatStorage)inspect(id string)(chatState,error){
+ st:=chatState{Schema:1,ID:id};if !conversationID.MatchString(id){return st,fmt.Errorf("Invalid conversation.")}
+ hashes:=map[string]bool{}
+ for origin,root:=range c.roots(){if c.check(origin)!=nil{continue}
+  record,e:=readConversationIn(root,id);if e==nil{st.Applied.set(origin,true);hashes[chatContentHash(record)]=true}else if !os.IsNotExist(e){return st,e}
+  raw,e:=os.ReadFile(chatStatePath(root,id));if e==nil{var prior chatState;if len(raw)>8192||json.Unmarshal(raw,&prior)!=nil||prior.Schema!=1||prior.ID!=id{return st,fmt.Errorf("Invalid conversation state")};if prior.Pending{st.Pending=true;st.Requested=prior.Requested;st.Error=prior.Error}}
+ }
+ if len(hashes)>1{st.Error="Conversation copies differ; choose a version before saving"};return st,nil
+}
+// Writes the whole requested conversation before deleting any old copy.
+// Journal records contain no conversation text. Failed operations remain pending.
+func(c chatStorage)apply(ctx context.Context,record conversation,want chatLocations,confirmNone bool)(chatState,error){
+ if record.ID==""{id,e:=newConversationID();if e!=nil{return chatState{},e};record.ID=id}
+ if !conversationID.MatchString(record.ID){return chatState{},fmt.Errorf("Invalid conversation.")}
+ if !want.Local&&!want.USB&&!confirmNone{return chatState{},fmt.Errorf("Confirm session-only storage")}
+ // Validate all selected destinations before the first data write.
+ for origin:=range c.roots(){if want.has(origin){if e:=c.check(origin);e!=nil{return chatState{},e}}}
+ lockRoot:=c.Local;if c.USB!=""{if e:=c.check("usb");e!=nil{return chatState{},e};lockRoot=c.USB}
+ lock,e:=lockStorage(ctx,filepath.Join(lockRoot,"history-state","operation.lock"));if e!=nil{return chatState{},e};defer lock.Close()
+ state,e:=c.inspect(record.ID);if e!=nil{return state,e};state.Requested=want;state.Pending=true;state.Hash=chatContentHash(record);state.Error=""
+ persist:=func()error{raw,_:=json.Marshal(state);for origin,root:=range c.roots(){if c.check(origin)==nil&&(state.Applied.has(origin)||want.has(origin)){if e:=atomicWrite(chatStatePath(root,record.ID),raw);e!=nil{return e}}};return nil}
+ if e=persist();e!=nil{return state,e}
+ finishError:=func(err error)(chatState,error){state.Error=err.Error();_ = persist();return state,err}
+ for _,origin:=range []string{"local","usb"}{if !want.has(origin){continue};root:=c.roots()[origin]
+  if old,e:=readConversationIn(root,record.ID);e==nil{raw,_:=json.Marshal(old);if e=atomicWrite(filepath.Join(root,"history-backups",record.ID,fmt.Sprint(time.Now().UnixNano())+".json"),raw);e!=nil{return finishError(e)}}else if !os.IsNotExist(e){return finishError(e)}
+  if _,e=saveConversationIn(root,record);e!=nil{return finishError(e)}
+  verified,e:=readConversationIn(root,record.ID);if e!=nil{return finishError(e)};if chatContentHash(verified)!=state.Hash{return finishError(fmt.Errorf("Conversation destination verification failed"))}
+  state.Applied.set(origin,true);if e=persist();e!=nil{return finishError(e)}
+ }
+ for _,origin:=range []string{"local","usb"}{if want.has(origin)||!state.Applied.has(origin){continue}
+  if e=c.check(origin);e!=nil{return finishError(e)};root:=c.roots()[origin]
+  // Durable tombstone before removing this physical copy. Other computers' copies are untouched.
+  raw,_:=json.Marshal(map[string]any{"Schema":1,"ID":record.ID,"Deleted":true,"At":time.Now().UTC()})
+  if e=atomicWrite(filepath.Join(root,"history-deleted",record.ID+".json"),raw);e!=nil{return finishError(e)}
+  p,_:=historyPathIn(root,record.ID);if e=os.Remove(p);e!=nil&&!os.IsNotExist(e){return finishError(e)};state.Applied.set(origin,false)
+ }
+ state.Pending=false;state.Requested=want;if e=persist();e!=nil{return finishError(e)}
+ // Complete deletion/session-only transition records remain on former roots.
+ raw,_:=json.Marshal(state);for origin,root:=range c.roots(){if c.check(origin)==nil{if _,e:=os.Stat(chatStatePath(root,record.ID));e==nil{if e=atomicWrite(chatStatePath(root,record.ID),raw);e!=nil{return finishError(e)}}}}
+ return state,nil
+}
+type chatListing struct{Conversation conversation;State chatState}
+func(c chatStorage)list()([]chatListing,[]string){
+ byID:=map[string]conversation{};errors:=[]string{}
+ for origin,root:=range c.roots(){if e:=c.check(origin);e!=nil{if root!=""{errors=append(errors,e.Error())};continue};for _,r:=range listConversationsIn(root){if _,ok:=byID[r.ID];!ok{byID[r.ID]=r}}}
+ out:=[]chatListing{};for id,r:=range byID{st,e:=c.inspect(id);if e!=nil{errors=append(errors,e.Error());continue};out=append(out,chatListing{r,st})};sort.Slice(out,func(i,j int)bool{return out[i].Conversation.Updated.After(out[j].Conversation.Updated)});return out,errors
+}

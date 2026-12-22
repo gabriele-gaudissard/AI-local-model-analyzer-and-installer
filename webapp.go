@@ -113,15 +113,15 @@ func webMain(chatOnly bool){
         if _,e:=installChatShortcut();e!=nil{problem(w,e);return}
         if e:=startInstalledChat();e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
     })
-    registerSuite(mux,s,chatOnly)
+    registerSuite(mux,s,chatOnly);registerBackend(mux,s)
  if !chatOnly{
  mux.HandleFunc("/api/portable/pick",func(w http.ResponseWriter,r *http.Request){path,e:=pickPortableDirectory();if e!=nil{problem(w,e);return};jsonOut(w,map[string]string{"path":path})})
  mux.HandleFunc("/api/portable/create",func(w http.ResponseWriter,r *http.Request){
- var a struct{Destination string;Migration migrationRequest};if e:=decode(w,r,&a);e!=nil{problem(w,e);return};ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done();send:=stream(w)
- root,e:=installPortable(ctx,a.Destination,a.Migration,func(v map[string]any){send(v)});if e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};if e=launchPortable(root);e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};send(map[string]any{"done":true,"path":root,"status":"Portable Edition created"})
+ var a struct{Destination string;Migration migrationRequest;AcceptedExperimental bool};if e:=decode(w,r,&a);e!=nil{problem(w,e);return};ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done();send:=stream(w)
+ if !a.AcceptedExperimental{send(map[string]any{"error":"Portable experimental notice must be accepted"});return};root,e:=installPortable(ctx,a.Destination,a.Migration,func(v map[string]any){send(v)});if e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};if e=launchPortable(root);e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};send(map[string]any{"done":true,"path":root,"status":"Portable Edition created"})
  })
  }
- var memories *memoryManager;if chatOnly{memories=newMemoryManager();memories.register(mux,s)}
+ var memories *memoryManager;if chatOnly{memories=newMemoryManager();memories.register(mux,s);registerConversations(mux,s)}
 	mux.HandleFunc("/api/hardware",func(w http.ResponseWriter,r *http.Request){jsonOut(w,portableHardware())})
 	mux.HandleFunc("/api/config",func(w http.ResponseWriter,r *http.Request){s.Lock();defer s.Unlock();jsonOut(w,map[string]any{"configured":s.hasConfig,"model":s.cfg.Model,"think":s.cfg.Think,"supportsThink":supportsThinking(s.cfg),"profile":profileText(s.cfg)})})
 	mux.HandleFunc("/api/analyze",func(w http.ResponseWriter,r *http.Request){
@@ -223,5 +223,5 @@ func webMain(chatOnly bool){
  go func(){defer close(shutdownDone);<-exit;s.Lock();s.closing=true;if s.cancel!=nil{s.cancel()};s.Unlock();ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second);defer cancel();_ = server.Shutdown(ctx);_ = server.Close()}()
  if e:=server.Serve(ln);e!=nil&&e!=http.ErrServerClosed{fmt.Fprintln(os.Stderr,e);requestExit()}
  <-shutdownDone
- localClient.CloseIdleConnections();stopPortableRuntime()
+ localClient.CloseIdleConnections();stopPortableRuntime();stopLlama()
 }

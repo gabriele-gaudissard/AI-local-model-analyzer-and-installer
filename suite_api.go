@@ -20,6 +20,7 @@ var importName=regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}(?::[a-zA-Z0-
 type cancelReader struct{ctx context.Context;r io.Reader}
 func(c cancelReader)Read(b []byte)(int,error){if e:=c.ctx.Err();e!=nil{return 0,e};return c.r.Read(b)}
 func importGGUF(ctx context.Context,path,name string,report func(string))error{
+ if backendName()=="llama.cpp"{return importLlama(ctx,path,name,report)}
  if !filepath.IsAbs(path)||!strings.EqualFold(filepath.Ext(path),".gguf")||!importName.MatchString(name){return fmt.Errorf("Invalid GGUF path or model name.")}
  if !strings.Contains(name,":"){name+=":latest"}
  if engineHas(ctx,name){return fmt.Errorf("Model already installed")}

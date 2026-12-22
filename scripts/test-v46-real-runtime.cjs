@@ -1,7 +1,7 @@
 const {spawn}=require('node:child_process');
 const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
 const root=path.resolve(process.argv[2]);const binary=path.join(root,'launchers','linux-amd64','LocalAI-Portable');
-const children=[];let lastEndpoint='';
+fs.mkdirSync(path.join(root,'data'),{recursive:true});fs.writeFileSync(path.join(root,'data','backend.txt'),'ollama');const children=[];let lastEndpoint='';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function launch(bin,mode){const c=spawn(bin,['--no-browser',mode],{stdio:['ignore','pipe','inherit']});children.push(c);const url=await new Promise((ok,fail)=>{let b='';let timer=setTimeout(()=>fail(Error('No application URL')),20000);c.stdout.on('data',x=>{b+=x;let m=b.match(/http:\/\/127\.0\.0\.1:\d+\/(?:\?chat=1)?#\w{64}/);if(m){clearTimeout(timer);ok(m[0])}});c.once('error',fail)});return {c,url}}
 async function api(url,route,body={}){const u=new URL(url);let r=await fetch(u.origin+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-LocalAI-Token':u.hash.slice(1)},body:JSON.stringify(body)});if(!r.ok)throw Error(route+' '+await r.text());return r.json()}

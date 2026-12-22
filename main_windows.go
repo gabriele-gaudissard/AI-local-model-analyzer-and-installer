@@ -828,6 +828,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 func main() {
  if e:=initPortable();e!=nil{dialog(e.Error(),0x10);return}
 	if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return}
+ if e:=initializeBackend();e!=nil{dialog(e.Error(),0x10);return}
 	loadLanguage()
 	if universal()&&(isPortable()||chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
 	runtime.LockOSThread()
