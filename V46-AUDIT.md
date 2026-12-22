@@ -39,10 +39,10 @@ and installed data are not changed by this branch. No physical removable media h
 | 9–16 | Core hybrid store and explicit retrieval implemented; category-aware semantic conflicts, explicit conflict-resolution transaction, multiple profiles, backup restore UI, schema migration and stronger deduplication not complete. Prompt framing is a mitigation, not a guarantee of immunity to injection. No at-rest encryption. |
 | 17–19 | Portable root paths and runtime environment overrides, loopback and token-protected app API. Host trace behavior, child-process containment, runtime broker shutdown/release, filesystem disconnection, safe-removal UI exists but release of all removable-volume handles and OS-level ejection remain unverified/incomplete. |
 | 20 | Primary new memory/portable labels localized; all error messages and controls require complete translation audit. |
-| 21 | Cross-compilation only until validated; automatic official archive bootstrap Windows x64 only. Native Linux/macOS runtime compatibility not asserted. |
+| 21 | Cross-compilation only until validated; automatic official archive bootstrap Windows x64 only. Native Linux runtime smoke passed with manual staging; automatic Linux/macOS bootstrap and native macOS runtime compatibility not asserted. |
 | 22 | Portable automatic updates disabled deliberately until verified update/rollback implementation exists. Standard update mechanism retained. |
 | 23–24 | Existing tests retained and new unit tests authored; full native test and regression results must come from CI. |
-| 25–27 | Real Linux Ollama CI smoke succeeded on the third commit, using verified manually staged official runtime. Synthetic UI screenshot artifact available. Physical USB, native GPU, Windows bootstrap, full screenshot list and stable release assets remain unverified. |
+| 25–27 | Real Linux Ollama CI smoke succeeded on the third commit, using verified manually staged official runtime. Synthetic UI screenshot artifact available. Physical USB, native GPU, full screenshot list and stable release assets remain unverified; Windows bootstrap passed on a later CI run. |
 | 28–30 | This is an initial implementation audit, not a completed full acceptance audit. Full end-to-end A→B→A, safe removal, process ownership and all previous behavior must pass before publishing. |
 
 ## Storage and privacy notes
@@ -67,4 +67,22 @@ Second CI attempt: Linux native tests and five-target cross-build completed succ
 
 - Commit 38554a2bd195cad6e20f035e22520d0e768a70ab, push run 51158140656: Linux native tests (including simulated A→B→A hybrid-memory tests), simulated lifecycle and previously existing mocked browser regression suite passed. Five-target cross-build passed. Real Linux Ollama job passed: correct isolated endpoint, shared runtime, model pull, generation, controlled shutdown and relocation. Windows Go unit tests including migration passed, but the job failed on the existing Win32 unsafe.Pointer vet diagnostic. macOS native job remained queued at inspection.
 - A subsequent change removes the pointer conversion with a native memory-copy call. That change must be tested, and the final commit must pass the fresh CI matrix.
-- Linux runtime tested with manually staged official archive; it is not proof of Linux bootstrap or physical-device support. The Windows bootstrap smoke test has now been added, but must actually pass before claiming success.
+- Linux runtime tested with manually staged official archive; it is not proof of Linux bootstrap or physical-device support. The Windows bootstrap smoke test was subsequently executed successfully, as recorded below.
+
+## Final observed CI status, 22 December 2026
+
+Tested source commit: `d0df6231ed33661726a5f93863d76aebc0697088`.
+[GitHub Actions push run 51158911968](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/actions/runs/51158911968).
+
+| Job | Observed outcome |
+|---|---|
+| Linux native | 39 Go tests passed, go vet and build passed; lifecycle simulation and existing mocked browser regression suite passed. |
+| Windows native | 39 Go tests passed, go vet and build passed. |
+| Real Linux Ollama | Passed: official Linux archive SHA-256 verified, isolated/shared runtime, model pull, generation, controlled shutdown and relocation. Manually staged runtime, not Linux installer verification. |
+| Real Windows portable bootstrap | Passed: official pinned archive installation through the application's portable bootstrap API, actual model pull, CPU generation, controlled shutdown. Directory-based CI test; not a physical USB test. |
+| Cross-build | All five OS/architecture targets compiled. |
+| macOS native | Queued at final inspection; not verified. |
+
+Development artifact: `v46-development-cross-builds`, artifact ID `17590865340`, contains cross-built binaries and SHA-256 manifest. Screenshot artifact `v46-mocked-ui-screenshots`, ID `17590650222`, contains actual application UI with synthetic Ollama responses, not evidence of physical portability. Both are CI artifacts, not published stable assets.
+
+The repository's main branch remains at `19d2534025123d318e3d5695fec4750603a502bd`; latest stable release remains v4.5. No v4.6 stable tag or release was published. No physical removable media or GPU backend was verified. The release gate remains open for all incomplete or unverified requirements above.
