@@ -16,6 +16,7 @@ const [binary,out]=process.argv.slice(2);
   if(req.url==='/api/tags')return respond(res,{models:names.map(name=>({name,size:1234567890}))});
   if(req.url==='/api/show')return respond(res,{capabilities:['completion','vision'],model_info:{'general.architecture':'demo','demo.context_length':8192}});
   if(req.url==='/api/ps')return respond(res,{models:[{name:'coding:latest',size:1234567890,size_vram:1000000000}]});
+  if(req.url==='/api/chat'&&b.messages?.at(-1)?.content==='fail-draft'){res.statusCode=500;return respond(res,{error:'deliberate test failure'})}
   if(req.url==='/api/chat'){res.setHeader('Content-Type','application/x-ndjson');res.end(JSON.stringify({message:{role:'assistant',content:'**Test reply**'},done:false})+'\n'+JSON.stringify({message:{role:'assistant',content:''},done:true,eval_count:24,eval_duration:1000000000})+'\n');return}
   res.statusCode=404;respond(res,{error:'unknown endpoint'});
  });
@@ -37,6 +38,12 @@ const [binary,out]=process.argv.slice(2);
   const chat=await launch(installed);if(!chat.includes('?chat=1'))throw Error('Installed app did not open directly in chat mode');
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
   let page=await browser.newPage({viewport:{width:1200,height:950},deviceScaleFactor:1});
+  await page.goto(advisor);
+  await page.locator('#portableMode').check();
+  await page.locator('#portableNotice').waitFor({state:'visible'});
+  await page.keyboard.press('Escape');
+  if(await page.locator('#portableMode').isChecked())throw Error('Portable cancellation did not reset checkbox');
+  if(fs.existsSync(path.join(root,'LocalAI-Portable')))throw Error('Portable cancellation wrote destination');
   await page.goto(chat);
   await page.waitForFunction(()=>document.getElementById('model').options.length===2&&!document.getElementById('send').disabled);
   await page.locator('#model').selectOption('coding:latest');
@@ -50,6 +57,17 @@ const [binary,out]=process.argv.slice(2);
   await page.locator('details').filter({has:page.locator('#temperature')}).locator('summary').click();await page.locator('#temperature').fill('0.2');await page.locator('#saveSettings').click();
   await page.waitForFunction(()=>document.getElementById('status').innerText==='Settings saved.'&&!document.getElementById('send').disabled);
   const backup=await api(chat,'backup');if(!backup.Profiles.some(c=>c.model==='coding:latest'&&c.options.temperature===.2))throw Error('Profile not persisted');
+  await page.locator('#prompt').fill('line one');await page.locator('#prompt').press('Shift+Enter');await page.locator('#prompt').type('line two');
+  if((await page.locator('#prompt').inputValue())!=='line one\nline two')throw Error('Shift+Enter failed');
+  const before=await page.locator('#transcript .turn').count();
+  await page.locator('#prompt').evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true})));
+  if(await page.locator('#transcript .turn').count()!==before)throw Error('IME sent a message');
+  await page.locator('#prompt').fill('fail-draft');await page.locator('#prompt').press('Enter');
+  await page.waitForFunction(()=>!document.getElementById('send').disabled&&document.getElementById('status').textContent.includes('deliberate test failure'));
+  if(await page.locator('#prompt').inputValue()!=='fail-draft')throw Error('Failed request lost draft');
+  if(await page.locator('#transcript .turn').count()!==before)throw Error('Failed request left duplicate transcript turns');
+  await page.locator('#chatMenu').evaluate(e=>e.open=true);await page.locator('#deleteChat').click();await page.locator('dialog').waitFor({state:'visible'});await page.keyboard.press('Escape');
+  if((await api(chat,'history',{Action:'list'})).length!==1)throw Error('Cancelled deletion changed history');
   fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'chat-application.png'),fullPage:true});
   console.log('Passed: separate app launch, no duplicate executable, model switch, history, benchmark and profile persistence. Screenshot uses synthetic Ollama responses.');
  }finally{if(browser)await browser.close();for(const child of children)child.kill();await new Promise(ok=>server.close(ok));fs.rmSync(root,{recursive:true,force:true})}

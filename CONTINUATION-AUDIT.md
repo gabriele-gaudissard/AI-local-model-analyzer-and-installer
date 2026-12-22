@@ -71,3 +71,10 @@ Further source changes extend the Ollama broker to app-started Standard runtimes
 a responding external localhost:11434 service is never adopted or killed; otherwise
 an application-owned dynamic endpoint is shared using authenticated leases. This
 change requires fresh ownership/lifecycle testing on its source commit.
+
+Explicit memory conflict resolution was subsequently added: the user chooses the
+source version and authorizes replacing the other available store's version. Both
+source and target revisions are checked; the target's previous version is backed up.
+No automatic local-to-portable transfer occurs. A unit test exercises stale target
+rejection. This replaces the earlier open item for a basic explicit conflict transaction;
+semantic contradiction detection and multi-record transactions remain limited.

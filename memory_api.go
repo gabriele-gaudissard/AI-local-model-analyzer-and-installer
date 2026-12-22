@@ -13,7 +13,7 @@ func(m *memoryManager)store(origin string)(memoryStore,error){if origin=="local"
 func(m *memoryManager)context(query string,budget int)string{m.mu.Lock();defer m.mu.Unlock();if !m.prefs.Enabled{return ""};return retrieveMemory(mergeMemory(m.stores()),query,budget)}
 func(m *memoryManager)register(mux *http.ServeMux,s *session){
  mux.HandleFunc("/api/memory",func(w http.ResponseWriter,r *http.Request){
-  var a struct{Action,Origin,Destination,ID,Revision,Content,Category string;Enabled,HostAllowed bool;Records []memoryRecord}
+  var a struct{Action,Origin,Destination,ID,Revision,TargetRevision,Content,Category string;Enabled,HostAllowed bool;Records []memoryRecord}
   if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
   m.mu.Lock();defer m.mu.Unlock()
   view:=func(){jsonOut(w,map[string]any{"View":mergeMemory(m.stores()),"Preferences":m.prefs,"HostAllowed":m.hostAllowed,"Portable":m.usb.Dir!=""})}
@@ -31,6 +31,10 @@ func(m *memoryManager)register(mux *http.ServeMux,s *session){
   case "edit","delete":
    n,e:=store.read(a.ID);if fail(e){return};if n.Deleted||n.Revision!=a.Revision{problem(w,fmt.Errorf("Memory changed; refresh and try again"));return}
    n,e=reviseMemory(n,a.Content,a.Category,a.Action=="delete");if fail(e)||fail(store.write(n,a.Revision)){return}
+  case "resolve":
+   source,e:=store.read(a.ID);if fail(e){return};if source.Revision!=a.Revision||source.Deleted{problem(w,fmt.Errorf("Memory changed; refresh and try again"));return}
+   if a.Destination==origin{problem(w,fmt.Errorf("Choose a different storage location"));return};dest,e:=m.store(a.Destination);if fail(e){return};target,e:=dest.read(a.ID);if fail(e){return};if target.Revision!=a.TargetRevision{problem(w,fmt.Errorf("Memory changed; refresh and try again"));return}
+   resolved,e:=reviseMemory(target,source.Content,source.Category,false);if fail(e)||fail(dest.write(resolved,target.Revision)){return}
   case "copy","move":
    if a.Destination==origin{problem(w,fmt.Errorf("Choose a different storage location"));return};dest,e:=m.store(a.Destination);if fail(e)||fail(transferMemory(store,dest,a.ID,a.Revision,a.Action=="move")){return}
   case "backups":
