@@ -198,7 +198,6 @@ var detectedRAM float64
 var autoInstall bool
 
 func startWizardWork(detect, install bool) {
- if install&&backendName()=="llama.cpp"{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)};return}
 	mu.Lock()
 	if work.busy {
 		mu.Unlock()
@@ -348,14 +347,15 @@ func wizardTick() {
 	active(wChoice, true)
 	displayCandidate(0)
 	if autoInstall && candidates[0].Verified {
-		if dialog("Recommended model:\r\n"+resultText(candidates[0])+"\r\n\r\nInstall Ollama if missing and download this model?", 0x24) == 6 {
+		prompt := "Install Ollama if missing and download this model?"
+        if backendName()=="llama.cpp"{prompt="Download the integrated runtime and this GGUF model?"}
+        if dialog(translateUI("Recommended model:")+"\r\n"+resultText(candidates[0])+"\r\n\r\n"+translateUI(prompt), 0x24) == 6 {
 			installCandidate(0)
 		}
 	}
 }
 var selectedCandidate Candidate
 func installCandidate(i int) {
- if backendName()=="llama.cpp"{startWizardWork(false,true);return}
 	if i < 0 || i >= len(candidates) || !candidates[i].Verified {
 		return
 	}

@@ -12,8 +12,8 @@ func installLlamaCandidate(ctx context.Context,c Candidate,cfg Config,send func(
  f:=matches[0];if isPortable(){free,fs,e:=portableDisk(portableRoot);if e!=nil||free<uint64(f.Size)*2||f.Size>=4<<30&&strings.EqualFold(fs,"FAT32"){return fmt.Errorf("Insufficient portable storage or unsupported filesystem")}}
  path:=filepath.Join(appDir(),"downloads",f.Hash+".gguf")
  send(map[string]any{"status":"Downloading GGUF for integrated backend","detail":bytesText(f.Size)})
- if e=downloadVerified(ctx,"https://huggingface.co/"+c.Model.Repo+"/resolve/"+url.PathEscape(meta.SHA)+"/"+url.PathEscape(f.Name),path,f.Hash,f.Size,func(n,total int64){send(map[string]any{"status":"Downloading GGUF for integrated backend","percent":pct(n,total),"detail":bytesText(n)+" / "+bytesText(total)})});e!=nil{return e}
+ if e=downloadVerified(ctx,"https://huggingface.co/"+c.Model.Repo+"/resolve/"+url.PathEscape(meta.SHA)+"/"+url.PathEscape(f.Name),path,f.Hash,f.Size,func(n,total int64){send(map[string]any{"status":"Downloading GGUF for integrated backend","percent":pct(n,total),"completed":n,"total":total,"detail":bytesText(n)+" / "+bytesText(total)})});e!=nil{return e}
  if e=importLlama(ctx,path,cfg.Model,func(status string){send(map[string]any{"status":status})});e!=nil{return e}
- m,e:=findLlamaModel(cfg.Model);if e!=nil{return e};m.SourceRepo=c.Model.Repo;m.SourceRevision=meta.SHA;m.SourceFile=f.Name;if e=saveLlamaModel(m);e!=nil{return e};_=os.Remove(path);if _,e=provisionLlama(ctx,func(n,total int64){send(map[string]any{"status":"Downloading integrated runtime","percent":pct(n,total)})});e!=nil{return e}
+ m,e:=findLlamaModel(cfg.Model);if e!=nil{return e};m.SourceRepo=c.Model.Repo;m.SourceRevision=meta.SHA;m.SourceFile=f.Name;if e=saveLlamaModel(m);e!=nil{return e};_=os.Remove(path);if _,e=provisionLlama(ctx,func(n,total int64){send(map[string]any{"status":"Downloading integrated runtime","percent":pct(n,total),"completed":n,"total":total})});e!=nil{return e}
  if e=saveConfig(cfg);e!=nil{return e};_,e=installChatShortcut();return e
 }

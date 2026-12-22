@@ -1,9 +1,11 @@
 package main
 import("bufio";"bytes";"context";"encoding/json";"fmt";"io";"net";"net/http";"os";"os/exec";"path/filepath";"runtime";"strings";"sync";"time")
 const llamaVersion="b13636"
+func llamaRuntimeVersion()string{if platformKey()=="darwin-amd64"{return "b13170"};return llamaVersion}
 type llamaAsset struct{Name,Hash string;Size int64}
 func llamaDistribution()(llamaAsset,error){
  switch platformKey(){
+ case "darwin-amd64":return llamaAsset{"llama-b13170-bin-macos-x64.tar.gz","4cf88a6ee9c217901d6e7c574f6299acb85839a81bb8ea35678387f8bae35ddb",12864531},nil
  case "windows-amd64":return llamaAsset{"llama-b13636-bin-win-cpu-x64.zip","f122215cc06a086f33354a53eac7333744278b7aa9c1c77191c4447d29483af4",27765259},nil
  case "linux-amd64":return llamaAsset{"llama-b13636-bin-ubuntu-x64.tar.gz","7937daae920a2a00ad0d313b2e4c1d8f9679453b7a89c507f7c93990293ac9a0",24813288},nil
  case "linux-arm64":return llamaAsset{"llama-b13636-bin-ubuntu-arm64.tar.gz","7c914ecdb6b2a30f4dc9659911f83327db3711319d96892af699e6b804c47f1c",20244738},nil
@@ -11,17 +13,17 @@ func llamaDistribution()(llamaAsset,error){
  };return llamaAsset{},fmt.Errorf("Integrated llama.cpp runtime unavailable for %s",platformKey())
 }
 func backendName()string{if b,e:=os.ReadFile(filepath.Join(appDir(),"backend.txt"));e==nil&&string(b)=="llama.cpp"{return "llama.cpp"};return "ollama"}
-func llamaDir()string{return filepath.Join(appDir(),"runtime","llama.cpp",platformKey(),llamaVersion)}
+func llamaDir()string{return filepath.Join(appDir(),"runtime","llama.cpp",platformKey(),llamaRuntimeVersion())}
 func provisionLlama(ctx context.Context,report func(int64,int64))(string,error){return provisionLlamaAt(ctx,appDir(),report)}
 func provisionLlamaAt(ctx context.Context,dataRoot string,report func(int64,int64))(string,error){return provisionLlamaMode(ctx,dataRoot,desiredAcceleration(),report)}
 func provisionLlamaMode(ctx context.Context,dataRoot,mode string,report func(int64,int64))(string,error){
  if e:=writeLlamaNotices(dataRoot);e!=nil{return "",e};exe:="llama-server";if runtime.GOOS=="windows"{exe+=".exe"}
- marker:=filepath.Join(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion+"-"+mode),"verified.json");if raw,e:=os.ReadFile(marker);e==nil{var path string;if json.Unmarshal(raw,&path)==nil{p:=filepath.Join(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion+"-"+mode),path);if st,e:=os.Stat(p);e==nil&&st.Mode().IsRegular(){return p,nil}}}
+ marker:=filepath.Join(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaRuntimeVersion()+"-"+mode),"verified.json");if raw,e:=os.ReadFile(marker);e==nil{var path string;if json.Unmarshal(raw,&path)==nil{p:=filepath.Join(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaRuntimeVersion()+"-"+mode),path);if st,e:=os.Stat(p);e==nil&&st.Mode().IsRegular(){return p,nil}}}
  asset,e:=llamaDistributionMode(mode);if e!=nil{return "",e};archive:=filepath.Join(dataRoot,"cache",asset.Name)
  if e=downloadVerified(ctx,"https://github.com/ggml-org/llama.cpp/releases/download/"+llamaVersion+"/"+asset.Name,archive,asset.Hash,asset.Size,report);e!=nil{return "",e}
- stage:=filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion+"-"+mode)+".stage";_ = os.RemoveAll(stage);if e=extractRuntime(archive,stage);e!=nil{return "",e};var found string
+ stage:=filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaRuntimeVersion()+"-"+mode)+".stage";_ = os.RemoveAll(stage);if e=extractRuntime(archive,stage);e!=nil{return "",e};var found string
  e=filepath.WalkDir(stage,func(p string,d os.DirEntry,e error)error{if e!=nil{return e};if d.Name()==exe{found,_=filepath.Rel(stage,p)};return nil});if e!=nil||found==""{return "",fmt.Errorf("llama-server executable missing")}
- _ = os.RemoveAll(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion+"-"+mode));if e=os.MkdirAll(filepath.Dir(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion+"-"+mode)),0700);e!=nil{return "",e};if e=os.Rename(stage,filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion+"-"+mode));e!=nil{return "",e};raw,_:=json.Marshal(found);if e=atomicWrite(marker,raw);e!=nil{return "",e};return filepath.Join(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion+"-"+mode),found),nil
+ _ = os.RemoveAll(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaRuntimeVersion()+"-"+mode));if e=os.MkdirAll(filepath.Dir(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaRuntimeVersion()+"-"+mode)),0700);e!=nil{return "",e};if e=os.Rename(stage,filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaRuntimeVersion()+"-"+mode));e!=nil{return "",e};raw,_:=json.Marshal(found);if e=atomicWrite(marker,raw);e!=nil{return "",e};return filepath.Join(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaRuntimeVersion()+"-"+mode),found),nil
 }
 type ggufModel struct{Name,File,Hash string;Size int64;Architecture,Template,ProjectorFile,ProjectorHash,SourceRepo,SourceRevision,SourceFile string;Context,Embedding uint64;Quant uint32}
 func llamaModels()[]ggufModel{out:=[]ggufModel{};entries,_:=os.ReadDir(filepath.Join(appDir(),"gguf"));for _,f:=range entries{if !strings.HasSuffix(f.Name(),".json"){continue};b,e:=os.ReadFile(filepath.Join(appDir(),"gguf",f.Name()));if e!=nil{continue};var m ggufModel;if json.Unmarshal(b,&m)==nil&&(importName.MatchString(m.Name)||validModelTag(m.Name))&&hashPattern.MatchString(m.Hash)&&m.File==m.Hash+".gguf"&&(m.ProjectorFile==""||hashPattern.MatchString(m.ProjectorHash)&&m.ProjectorFile==m.ProjectorHash+".gguf"){if m.Architecture==""{if meta,e:=inspectGGUF(filepath.Join(appDir(),"gguf",m.File));e==nil{m.Architecture=meta.Architecture;m.Template=meta.Template;m.Context=meta.Context;m.Embedding=meta.Embedding;m.Quant=meta.Quant}};out=append(out,m)}};return out}
@@ -72,7 +74,7 @@ func llamaChat(ctx context.Context,c Config,m []Message,onEvent func(ChatEvent))
 }
 func llamaAPI(ctx context.Context,method,path string,payload any)(*http.Response,error){
  var result any
- switch path{case "/api/version":result=map[string]string{"version":"llama.cpp "+llamaVersion}
+ switch path{case "/api/version":result=map[string]string{"version":"llama.cpp "+llamaRuntimeVersion()}
  case "/api/tags","/api/ps":rows:=[]localModel{};for _,m:=range llamaModels(){if path=="/api/ps"&&m.Name!=integratedStatus().Model{continue};rows=append(rows,localModel{Name:m.Name,Size:m.Size})};result=map[string]any{"models":rows}
  case "/api/delete":raw,_:=json.Marshal(payload);var q struct{Model string};json.Unmarshal(raw,&q);if e:=deleteLlamaModel(ctx,q.Model);e!=nil{return nil,e};result=map[string]bool{"ok":true}
  case "/api/show":raw,_:=json.Marshal(payload);var q struct{Model string};json.Unmarshal(raw,&q);found:=false;for _,m:=range llamaModels(){if m.Name==q.Model{found=true}};if !found{return nil,fmt.Errorf("Model unavailable")};m,_:=findLlamaModel(q.Model);caps:=[]string{"completion"};if m.ProjectorFile!=""{caps=append(caps,"vision")};if modelSupportsThink(q.Model)||strings.Contains(m.Template,"enable_thinking"){caps=append(caps,"thinking")};result=map[string]any{"capabilities":caps,"model_info":map[string]any{"general.architecture":m.Architecture,m.Architecture+".context_length":m.Context}}

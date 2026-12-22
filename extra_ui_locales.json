@@ -286,5 +286,41 @@
     "zh": "已保存在两个位置",
     "ja": "両方に保存済み",
     "hi": "दोनों स्थानों पर सहेजी गई"
+  },
+  "Recommended model:": {
+    "en": "Recommended model:",
+    "it": "Modello consigliato:",
+    "es": "Modelo recomendado:",
+    "fr": "Modèle recommandé :",
+    "de": "Empfohlenes Modell:",
+    "pt": "Modelo recomendado:",
+    "ru": "Рекомендуемая модель:",
+    "zh": "推荐模型：",
+    "ja": "推奨モデル：",
+    "hi": "सुझाया गया मॉडल:"
+  },
+  "Download the integrated runtime and this GGUF model?": {
+    "en": "Download the integrated runtime and this GGUF model?",
+    "it": "Scaricare il runtime integrato e questo modello GGUF?",
+    "es": "¿Descargar el entorno integrado y este modelo GGUF?",
+    "fr": "Télécharger le moteur intégré et ce modèle GGUF ?",
+    "de": "Integrierte Laufzeit und dieses GGUF-Modell herunterladen?",
+    "pt": "Descarregar o motor integrado e este modelo GGUF?",
+    "ru": "Скачать встроенный движок и эту модель GGUF?",
+    "zh": "下载内置运行时和此 GGUF 模型？",
+    "ja": "内蔵ランタイムとこの GGUF モデルをダウンロードしますか？",
+    "hi": "एकीकृत रनटाइम और यह GGUF मॉडल डाउनलोड करें?"
+  },
+  "Install Ollama if missing and download this model?": {
+    "en": "Install Ollama if missing and download this model?",
+    "it": "Installare Ollama se assente e scaricare questo modello?",
+    "es": "¿Instalar Ollama si falta y descargar este modelo?",
+    "fr": "Installer Ollama si nécessaire et télécharger ce modèle ?",
+    "de": "Ollama bei Bedarf installieren und dieses Modell herunterladen?",
+    "pt": "Instalar o Ollama se necessário e descarregar este modelo?",
+    "ru": "Установить Ollama при необходимости и скачать эту модель?",
+    "zh": "如未安装则安装 Ollama，并下载此模型？",
+    "ja": "必要に応じて Ollama をインストールし、このモデルをダウンロードしますか？",
+    "hi": "ज़रूरत होने पर Ollama इंस्टॉल करके यह मॉडल डाउनलोड करें?"
   }
 }

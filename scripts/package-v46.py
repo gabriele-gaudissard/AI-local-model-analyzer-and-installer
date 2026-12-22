@@ -10,6 +10,7 @@ variants={
 'windows-amd64':('Windows-x64','llama-b13636-bin-win-cpu-x64.zip','f122215cc06a086f33354a53eac7333744278b7aa9c1c77191c4447d29483af4',27765259),
 'linux-amd64':('Linux-x64','llama-b13636-bin-ubuntu-x64.tar.gz','7937daae920a2a00ad0d313b2e4c1d8f9679453b7a89c507f7c93990293ac9a0',24813288),
 'linux-arm64':('Linux-arm64','llama-b13636-bin-ubuntu-arm64.tar.gz','7c914ecdb6b2a30f4dc9659911f83327db3711319d96892af699e6b804c47f1c',20244738),
+'darwin-amd64':('macOS-Intel','llama-b13170-bin-macos-x64.tar.gz','4cf88a6ee9c217901d6e7c574f6299acb85839a81bb8ea35678387f8bae35ddb',12864531),
 'darwin-arm64':('macOS-Apple-Silicon','llama-b13636-bin-macos-arm64.tar.gz','a594ef242938f86ce41a4bab8c958d1a3256e3db94d207e63050c40370c064b4',17904741)
 }
 def digest(path):
@@ -30,15 +31,16 @@ for platform,(label,asset,hash_,size) in variants.items():
  suffix='.exe' if platform.startswith('windows') else ''
  standard='LocalAI-'+label+suffix;shutil.copy2(binary,out/standard);os.chmod(out/standard,0o755)
  manifest['Assets'][platform]={'Asset':standard,'Hash':digest(out/standard),'Size':(out/standard).stat().st_size}
+ version=asset.split('-')[1]
  archive=cache/asset
  if not archive.is_file() or digest(archive)!=hash_:
-  urllib.request.urlretrieve('https://github.com/ggml-org/llama.cpp/releases/download/b13636/'+asset,archive)
+  urllib.request.urlretrieve('https://github.com/ggml-org/llama.cpp/releases/download/'+version+'/'+asset,archive)
  if archive.stat().st_size!=size or digest(archive)!=hash_:raise RuntimeError('Runtime integrity failed: '+asset)
  root=staging/('LocalAI-Portable-'+label)
  if root.exists():shutil.rmtree(root)
  exe=root/'launchers'/platform/('LocalAI-Portable'+suffix);exe.parent.mkdir(parents=True)
  shutil.copy2(binary,exe);os.chmod(exe,0o755)
- runtime=root/'data'/'runtime'/'llama.cpp'/platform/'b13636-cpu';runtime.mkdir(parents=True)
+ runtime=root/'data'/'runtime'/'llama.cpp'/platform/(version+'-cpu');runtime.mkdir(parents=True)
  if asset.endswith('.zip'):
   with zipfile.ZipFile(archive) as z:
    for info in z.infolist():
@@ -56,10 +58,10 @@ for platform,(label,asset,hash_,size) in variants.items():
  'linux-amd64':('vulkan','llama-b13636-bin-ubuntu-vulkan-x64.tar.gz','3bf050c0099229be0faef2627cf56e345a7c101e05122d2d0cc6abb7c1c19b7c',29495405),
  'linux-arm64':('vulkan','llama-b13636-bin-ubuntu-vulkan-arm64.tar.gz','600d60ae26529885c207fda6146c8db98d0602ef1191fbedf8343d926e3bcd52',24923981),
  'darwin-arm64':('metal',asset,hash_,size)}
- mode,gpu_asset,gpu_hash,gpu_size=extras[platform];gpu_archive=cache/gpu_asset
- if not gpu_archive.is_file() or digest(gpu_archive)!=gpu_hash:urllib.request.urlretrieve('https://github.com/ggml-org/llama.cpp/releases/download/b13636/'+gpu_asset,gpu_archive)
+ mode,gpu_asset,gpu_hash,gpu_size=extras.get(platform,('cpu',asset,hash_,size));gpu_archive=cache/gpu_asset
+ if not gpu_archive.is_file() or digest(gpu_archive)!=gpu_hash:urllib.request.urlretrieve('https://github.com/ggml-org/llama.cpp/releases/download/'+version+'/'+gpu_asset,gpu_archive)
  if gpu_archive.stat().st_size!=gpu_size or digest(gpu_archive)!=gpu_hash:raise RuntimeError('GPU runtime integrity failed')
- gpu=root/'data'/'runtime'/'llama.cpp'/platform/('b13636-'+mode);gpu.mkdir(parents=True)
+ gpu=root/'data'/'runtime'/'llama.cpp'/platform/(version+'-'+mode);gpu.mkdir(parents=True,exist_ok=True)
  if gpu_asset.endswith('.zip'):
   with zipfile.ZipFile(gpu_archive) as z:
    for info in z.infolist():
@@ -82,7 +84,7 @@ for platform,(label,asset,hash_,size) in variants.items():
  for f in (source/'licenses').rglob('*'):
   if f.is_file():
    dest=root/'licenses'/f.relative_to(source/'licenses');dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(f,dest)
- (root/'licenses'/'RUNTIME-SOURCE.txt').write_text('Official llama.cpp b13636: '+asset+'\nSHA-256: '+hash_+'\nPublisher signature not asserted.\n')
+ (root/'licenses'/'RUNTIME-SOURCE.txt').write_text('Official llama.cpp '+version+': '+asset+'\nSHA-256: '+hash_+'\nPublisher signature not asserted.\n')
  if suffix:
   for role,name in [('advisor','Analyzer'),('chat','Chat')]:
    (root/(name+'.cmd')).write_text('@echo off\n"%~dp0launchers\\'+platform+'\\LocalAI-Portable.exe" --'+role+'\n')

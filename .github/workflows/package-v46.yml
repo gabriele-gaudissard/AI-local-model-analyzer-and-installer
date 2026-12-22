@@ -19,7 +19,7 @@ jobs:
       - name: Build explicit application targets
         run: |
           mkdir -p binaries
-          for target in windows/amd64 linux/amd64 linux/arm64 darwin/arm64; do
+          for target in windows/amd64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -trimpath -ldflags '-X main.edition=universal' -o "binaries/LocalAI-${target/\//-}" .
           done
       - name: Assemble verified runtime packages
@@ -40,3 +40,37 @@ jobs:
             dist/SHA256SUMS.txt
             dist/UPDATE-MANIFEST.json
           if-no-files-found: error
+
+  package-acceptance:
+    needs: packages
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Linux-x64
+          - os: windows-latest
+            label: Windows-x64
+          - os: ubuntu-24.04-arm
+            label: Linux-arm64
+          - os: macos-latest
+            label: macOS-Apple-Silicon
+          - os: macos-15-intel
+            label: macOS-Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: v46-release-candidate-packages
+          path: candidate
+      - name: Extract the exact platform package
+        shell: bash
+        env:
+          PACKAGE_LABEL: ${{ matrix.label }}
+        run: |
+          python3 -c 'import os,zipfile; z=zipfile.ZipFile("candidate/LocalAI-Portable-"+os.environ["PACKAGE_LABEL"]+".zip"); z.extractall("extracted"); [(os.chmod("extracted/"+i.filename,(i.external_attr>>16)&0o777)) for i in z.infolist()]'
+      - name: Actual packaged runtime and offline inference
+        shell: bash
+        run: node scripts/test-packaged-portable.cjs "extracted/LocalAI-Portable-${{ matrix.label }}"

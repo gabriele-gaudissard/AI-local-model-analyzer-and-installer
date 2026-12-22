@@ -320,6 +320,12 @@ func shortcut(target string) error {
 	return nil
 }
 func setup(ctx context.Context) error {
+ if universal()&&backendName()=="llama.cpp"{
+  var meter transferMeter
+  e:=installLlamaCandidate(ctx,selectedCandidate,selectedConfig,func(v any){
+   if m,ok:=v.(map[string]any);ok{phase,_:=m["status"].(string);detail,_:=m["detail"].(string);progress,_:=m["percent"].(int);done,_:=m["completed"].(int64);total,_:=m["total"].(int64);if total>0{meter.sample(time.Now(),done,total);setTransfer(progress,progress,true,phase,detail,meter)}else{setSetup(progress,progress,m["percent"]!=nil,phase,detail)}}
+  });if e==nil{setupExe,_=ensureChatBinary()};return e
+ }
 	if e := os.MkdirAll(appDir(), 0755); e != nil {
 		return e
 	}
