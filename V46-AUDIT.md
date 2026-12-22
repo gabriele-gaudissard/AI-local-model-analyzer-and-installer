@@ -24,7 +24,7 @@ actual Ollama model has been used in this development environment.
   tombstones, verified copy/move, backup before mutation, OS file locks, corruption
   reporting, opt-in retrieval with bounded keyword relevance. The host memory store is
   disabled by default on a portable session; its consent is session-specific.
-- Existing history remains independent from memory. Default portable history location is
+- Existing history remains independent from memory. A separate destination selector and local-history consent exist. Default portable history location is
   beneath portable data; Standard history paths are unchanged.
 - New draft workflow tests Go on Linux, Windows and macOS and cross-compiles five targets.
   Artifacts are development binaries, not a release.
@@ -37,7 +37,7 @@ actual Ollama model has been used in this development environment.
 | 4 | Explicit category-selective migration, manifest selection at API level, shared-blob deduplication and digest validation implemented; full UI per-model selector and interrupted-transfer resumption not complete. |
 | 7 | Existing hardware detection reused; portable free-space check exists, but hardware-specific profile adaptation and driver diagnostics incomplete. |
 | 8 | Web lifecycle implementation and deterministic lease tests; browser process closure, long suspension, native Analyzer role coordination, update interactions and Standard-owned Ollama subprocess ownership still require integration validation. |
-| 9–16 | Core hybrid store and explicit retrieval implemented; category-aware semantic conflicts, explicit conflict-resolution transaction, multiple profiles, history destination selector, backup restore UI, schema migration and stronger deduplication not complete. Prompt framing is a mitigation, not a guarantee of immunity to injection. No at-rest encryption. |
+| 9–16 | Core hybrid store and explicit retrieval implemented; category-aware semantic conflicts, explicit conflict-resolution transaction, multiple profiles, backup restore UI, schema migration and stronger deduplication not complete. Prompt framing is a mitigation, not a guarantee of immunity to injection. No at-rest encryption. |
 | 17–19 | Portable root paths and runtime environment overrides, loopback and token-protected app API. Host trace behavior, child-process containment, runtime broker shutdown/release, filesystem disconnection, safe-removal UI exists but release of all removable-volume handles and OS-level ejection remain unverified/incomplete. |
 | 20 | Primary new memory/portable labels localized; all error messages and controls require complete translation audit. |
 | 21 | Cross-compilation only until validated; automatic official archive bootstrap Windows x64 only. Native Linux/macOS runtime compatibility not asserted. |
@@ -61,3 +61,5 @@ Runtime ZIP SHA-256: 200af8fb0c11526e1f35fff6302edd18908e571da77d30a228eeed49a73
 This verifies integrity against the published asset digest, not a publisher signature.
 
 First CI run failed to compile due to a function type mismatch between the streaming callback and portable installer. Fixed in the subsequent commit. A successful new CI run is still required.
+
+Second CI attempt: Linux native tests and five-target cross-build completed successfully. Windows test TestModelMigration failed due to path normalization; corrected by comparing resolved root-relative paths, with Windows case-insensitivity. Native macOS job was still queued. Re-run required for current commit.

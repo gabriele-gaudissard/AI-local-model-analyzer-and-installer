@@ -157,7 +157,7 @@ The experimental Windows x64 bootstrap is exposed from the native Analyzer's Por
 Mode checkbox, which opens the web Analyzer's destination selector. Choose an existing
 writable directory on an NTFS or exFAT drive with sufficient free capacity. The installer
 creates a new `LocalAI-Portable` folder, downloads and verifies the pinned official
-Ollama runtime, and opens the new portable Analyzer. Select a model in that Analyzer.
+Ollama runtime, optionally copies installed models/settings/history/memories selected in the form, and opens the new portable Analyzer. Select a model in that Analyzer. The original host installation is not deleted. Interrupted bootstrap attempts retain the incomplete folder; inspect or remove it manually before retrying.
 Do not disconnect the drive while an installation, download, or session is still active.
 Do not use the development build with valuable data without an independent backup.
 

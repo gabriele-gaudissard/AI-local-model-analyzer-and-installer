@@ -39,6 +39,8 @@ type session struct {
 	cancel context.CancelFunc
 	pendingUpdate *updateInfo
 	closing bool
+ historyHostAllowed bool
+ historyDestination string
 }
 
 func jsonOut(w http.ResponseWriter,v any){w.Header().Set("Content-Type","application/json");_ = json.NewEncoder(w).Encode(v)}
@@ -65,7 +67,7 @@ func webMain(chatOnly bool){
 	var b [32]byte;if _,e:=rand.Read(b[:]);e!=nil{panic(e)};token:=hex.EncodeToString(b[:])
 	ln,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{panic(e)}
 	host:=ln.Addr().String()
-	s:=&session{}
+	s:=&session{historyHostAllowed:!isPortable(),historyDestination:"local"};if isPortable(){s.historyDestination="usb"};if b,e:=os.ReadFile(filepath.Join(appDir(),"history-destination.txt"));e==nil{p:=strings.TrimSpace(string(b));if contains([]string{"local","usb","ask"},p){s.historyDestination=p}}
 	if cfg,e:=readSavedConfig();e==nil{s.cfg=cfg;s.hasConfig=true};if chatOnly{if raw,e:=os.ReadFile(filepath.Join(appDir(),"chat-model.txt"));e==nil&&len(raw)<512{if c,ok:=savedProfile(string(raw));ok{s.cfg=c;s.hasConfig=true}}}
 	mux:=http.NewServeMux()
  mux.HandleFunc("/api/instance",func(w http.ResponseWriter,r *http.Request){jsonOut(w,map[string]bool{"ok":true})})
@@ -139,6 +141,7 @@ func webMain(chatOnly bool){
 		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
 		s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();problem(w,fmt.Errorf("Select a live-verified candidate."));return};candidate:=s.candidates[a.Index];cfg:=personalizedConfig(candidate,s.use,s.priority,s.hardware);s.Unlock()
 		send:=stream(w);send(map[string]any{"status":"Checking Ollama..."})
+  if isPortable(){free,fs,e:=portableDisk(portableRoot);if e!=nil||free<uint64(candidate.Size*(1<<30)*1.15)||strings.EqualFold(fs,"FAT32"){send(map[string]any{"error":"Insufficient portable storage or unsupported filesystem"});return}}
 		if e:=portableOllama(ctx);e!=nil{send(map[string]any{"error":e.Error()});return}
 		modelName=cfg.Model
 		var m transferMeter;var largest int64;var digest string

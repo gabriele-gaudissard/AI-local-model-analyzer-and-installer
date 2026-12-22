@@ -168,13 +168,21 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
  })
  mux.HandleFunc("/api/history",func(w http.ResponseWriter,r *http.Request){
   if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
-  var a struct{Action,ID string;Conversation conversation}
+  var a struct{Action,ID,Origin,Destination string;Conversation conversation;HostAllowed bool}
   if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+  s.Lock();defer s.Unlock()
+  if a.Action=="preferences"{jsonOut(w,map[string]any{"Destination":s.historyDestination,"HostAllowed":s.historyHostAllowed,"Portable":isPortable()});return}
+  if a.Action=="set-preferences"{
+   if !contains([]string{"local","usb","ask"},a.Destination)||a.Destination=="usb"&&!isPortable()||isPortable()&&a.Destination=="local"&&!a.HostAllowed{problem(w,fmt.Errorf("History storage unavailable or not authorized"));return}
+   if e:=atomicWrite(filepath.Join(appDir(),"history-destination.txt"),[]byte(a.Destination));e!=nil{problem(w,e);return};s.historyDestination=a.Destination;s.historyHostAllowed=!isPortable()||a.HostAllowed;jsonOut(w,map[string]bool{"ok":true});return
+  }
+  origin:=a.Origin;if origin==""{if isPortable(){origin="usb"}else{origin="local"}}
+  dir:=appDir();if origin=="local"&&s.historyHostAllowed{dir=hostAppDir()}else if origin=="usb"&&isPortable(){if e:=verifyPortablePresence();e!=nil{problem(w,e);return}}else{problem(w,fmt.Errorf("History storage unavailable or not authorized"));return}
   switch a.Action{
-  case "list":jsonOut(w,listConversations())
-  case "load":c,e:=readConversation(a.ID);if e!=nil{problem(w,e);return};jsonOut(w,c)
-  case "save":c,e:=saveConversation(a.Conversation);if e!=nil{problem(w,e);return};jsonOut(w,c)
-  case "delete":p,e:=historyPath(a.ID);if e==nil{e=os.Remove(p)};if e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
+  case "list":jsonOut(w,listConversationsIn(dir))
+  case "load":c,e:=readConversationIn(dir,a.ID);if e!=nil{problem(w,e);return};jsonOut(w,c)
+  case "save":c,e:=saveConversationIn(dir,a.Conversation);if e!=nil{problem(w,e);return};jsonOut(w,c)
+  case "delete":p,e:=historyPathIn(dir,a.ID);if e==nil{e=os.Remove(p)};if e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
   default:problem(w,fmt.Errorf("Invalid conversation."))
   }
  })

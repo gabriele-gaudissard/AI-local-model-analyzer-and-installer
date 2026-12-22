@@ -82,22 +82,26 @@ func chooseProfile(ctx context.Context,name string)Config{
 type conversation struct { ID string; Title string; Model string; Messages []Message; Updated time.Time }
 var conversationID=regexp.MustCompile(`^[a-f0-9]{32}$`)
 func newConversationID()(string,error){var b [16]byte;_,e:=rand.Read(b[:]);return hex.EncodeToString(b[:]),e}
-func historyPath(id string)(string,error){if !conversationID.MatchString(id){return "",fmt.Errorf("Invalid conversation.")};return filepath.Join(appDir(),"history",id+".json"),nil}
-func saveConversation(c conversation)(conversation,error){
+func historyPath(id string)(string,error){return historyPathIn(appDir(),id)}
+func historyPathIn(dir,id string)(string,error){if !conversationID.MatchString(id){return "",fmt.Errorf("Invalid conversation.")};return filepath.Join(dir,"history",id+".json"),nil}
+func saveConversation(c conversation)(conversation,error){return saveConversationIn(appDir(),c)}
+func saveConversationIn(dir string,c conversation)(conversation,error){
  if c.ID==""{id,e:=newConversationID();if e!=nil{return c,e};c.ID=id}
- p,e:=historyPath(c.ID);if e!=nil{return c,e}
+ p,e:=historyPathIn(dir,c.ID);if e!=nil{return c,e}
  if len(c.Messages)>1000||len(c.Title)>512||len(c.Model)>512{return c,fmt.Errorf("Invalid conversation.")}
  for _,m:=range c.Messages{if m.Role!="user"&&m.Role!="assistant"{return c,fmt.Errorf("Invalid role.")}}
  c.Updated=time.Now().UTC();b,e:=json.Marshal(c);if e!=nil{return c,e};if len(b)>2<<20{return c,fmt.Errorf("Conversation exceeds size limit.")};return c,atomicWrite(p,b)
 }
-func readConversation(id string)(conversation,error){
- p,e:=historyPath(id);if e!=nil{return conversation{},e}
+func readConversation(id string)(conversation,error){return readConversationIn(appDir(),id)}
+func readConversationIn(dir,id string)(conversation,error){
+ p,e:=historyPathIn(dir,id);if e!=nil{return conversation{},e}
  b,e:=os.ReadFile(p);if e!=nil{return conversation{},e}
  var c conversation;if len(b)>2<<20||json.Unmarshal(b,&c)!=nil||c.ID!=id{return c,fmt.Errorf("Invalid conversation.")};return c,nil
 }
-func listConversations()[]conversation{
- out:=[]conversation{};entries,_:=os.ReadDir(filepath.Join(appDir(),"history"))
- for _,f:=range entries{if f.IsDir(){continue};id:=strings.TrimSuffix(f.Name(),".json");if c,e:=readConversation(id);e==nil{c.Messages=nil;out=append(out,c)};if len(out)>=1000{break}}
+func listConversations()[]conversation{return listConversationsIn(appDir())}
+func listConversationsIn(dir string)[]conversation{
+ out:=[]conversation{};entries,_:=os.ReadDir(filepath.Join(dir,"history"))
+ for _,f:=range entries{if f.IsDir(){continue};id:=strings.TrimSuffix(f.Name(),".json");if c,e:=readConversationIn(dir,id);e==nil{c.Messages=nil;out=append(out,c)};if len(out)>=1000{break}}
  return out
 }
 func modelOperation(ctx context.Context,method,path string,payload any)error{

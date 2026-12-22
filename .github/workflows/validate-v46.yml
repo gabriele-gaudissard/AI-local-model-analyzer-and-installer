@@ -22,6 +22,24 @@ jobs:
       - run: go test -v ./...
       - run: go vet ./...
       - run: go build .
+      - name: Simulated lifecycle integration (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          go build -ldflags '-X main.edition=universal' -o /tmp/localai-v46 .
+          node scripts/test-v46-lifecycle.cjs /tmp/localai-v46
+      - name: Existing browser regression suite (synthetic Ollama)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          npm install --no-save playwright
+          npx playwright install chrome
+          node scripts/test-suite.cjs /tmp/localai-v46 "$RUNNER_TEMP/screenshots"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: v46-mocked-ui-screenshots
+          path: ${{ runner.temp }}/screenshots/
+          if-no-files-found: ignore
   cross-build:
     runs-on: ubuntu-latest
     steps:
@@ -42,3 +60,25 @@ jobs:
         with:
           name: v46-development-cross-builds
           path: dist/
+
+  real-ollama-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Stage verified official Linux runtime (manual staging, not installer validation)
+        shell: bash
+        run: |
+          root="$RUNNER_TEMP/LocalAI-Portable"
+          mkdir -p "$root/runtime/ollama/linux-amd64" "$root/launchers/linux-amd64"
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/ollama.tar.zst" https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-linux-amd64.tar.zst
+          echo "48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99  $RUNNER_TEMP/ollama.tar.zst" | sha256sum -c
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$root/runtime/ollama/linux-amd64"
+          rm "$RUNNER_TEMP/ollama.tar.zst"
+          go build -ldflags '-X main.edition=universal' -o "$root/launchers/linux-amd64/LocalAI-Portable" .
+          echo '{"Schema":1,"ID":"1234567890abcdef1234567890abcdef"}' > "$root/localai-portable.json"
+          node scripts/test-v46-real-runtime.cjs "$root"

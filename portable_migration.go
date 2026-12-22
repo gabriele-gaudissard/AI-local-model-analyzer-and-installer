@@ -1,7 +1,7 @@
 package main
 
 import(
- "context";"crypto/sha256";"encoding/hex";"encoding/json";"fmt";"io";"os";"path/filepath";"regexp";"sort";"strings";"time"
+ "context";"crypto/sha256";"encoding/hex";"encoding/json";"fmt";"io";"os";"path/filepath";"regexp";"runtime";"sort";"strings";"time"
 )
 type migrationRequest struct{Models,Settings,History,Memories bool;ModelDirectory string;ManifestPaths []string}
 type migrationFile struct{Source,Relative,Hash string;Size int64}
@@ -10,15 +10,15 @@ func hostModelDir()string{if p:=os.Getenv("OLLAMA_MODELS");filepath.IsAbs(p){ret
 func fullDigest(ctx context.Context,p string)(string,error){f,e:=os.Open(p);if e!=nil{return "",e};defer f.Close();h:=sha256.New();_,e=io.Copy(h,cancelReader{ctx,f});return hex.EncodeToString(h.Sum(nil)),e}
 func regularBelow(root,rel string)(string,os.FileInfo,error){
  if filepath.IsAbs(rel)||rel=="."||rel==".."||strings.HasPrefix(rel,".."+string(os.PathSeparator)){return "",nil,fmt.Errorf("Invalid migration path")}
- p:=filepath.Join(root,rel);resolved,e:=filepath.EvalSymlinks(p);if e!=nil{return "",nil,e};base,e:=filepath.EvalSymlinks(root);if e!=nil{return "",nil,e};inside,e:=filepath.Rel(base,resolved);if e!=nil||inside==".."||strings.HasPrefix(inside,".."+string(os.PathSeparator)){return "",nil,fmt.Errorf("Invalid migration path")};if resolved!=p&&filepath.Clean(resolved)!=filepath.Clean(p){return "",nil,fmt.Errorf("Symbolic link in migration source")}
+ p:=filepath.Join(root,rel);resolved,e:=filepath.EvalSymlinks(p);if e!=nil{return "",nil,e};base,e:=filepath.EvalSymlinks(root);if e!=nil{return "",nil,e};inside,e:=filepath.Rel(base,resolved);if e!=nil||inside==".."||strings.HasPrefix(inside,".."+string(os.PathSeparator)){return "",nil,fmt.Errorf("Invalid migration path")};expected:=filepath.Clean(filepath.Join(base,rel));actual:=filepath.Clean(resolved);same:=actual==expected;if runtime.GOOS=="windows"{same=strings.EqualFold(actual,expected)};if !same{return "",nil,fmt.Errorf("Symbolic link in migration source")}
  st,e:=os.Lstat(p);if e!=nil||!st.Mode().IsRegular(){return "",nil,fmt.Errorf("Invalid migration file")};return p,st,nil
 }
 func collectMigration(req migrationRequest)([]migrationFile,error){
  out:=[]migrationFile{};seen:=map[string]bool{}
  add:=func(root,rel,dest,hash string)error{src,st,e:=regularBelow(root,rel);if e!=nil{return e};if !seen[dest]{seen[dest]=true;out=append(out,migrationFile{src,dest,hash,st.Size()})};return nil}
- walk:=func(root,sub,dest string)error{p:=filepath.Join(root,sub);if _,e:=os.Stat(p);os.IsNotExist(e){return nil};return filepath.WalkDir(p,func(path string,d os.DirEntry,e error)error{if e!=nil{return e};if d.IsDir(){return nil};if !strings.HasSuffix(path,".json"){return nil};rel,e:=filepath.Rel(root,path);if e!=nil{return e};return add(root,rel,filepath.Join(dest,rel),"")})}
+ walk:=func(root,sub,dest string)error{p:=filepath.Join(root,sub);if _,e:=os.Stat(p);os.IsNotExist(e){return nil};return filepath.WalkDir(p,func(path string,d os.DirEntry,e error)error{if e!=nil{return e};if d.IsDir(){if sub=="memory"&&d.Name()=="backups"{return filepath.SkipDir};return nil};if !strings.HasSuffix(path,".json"){return nil};if sub=="memory"{raw,e:=os.ReadFile(path);if e!=nil{return e};var m memoryRecord;if json.Unmarshal(raw,&m)!=nil||!validMemory(m){return fmt.Errorf("Invalid memory migration record")};if m.Deleted{return nil}};rel,e:=filepath.Rel(root,path);if e!=nil{return e};return add(root,rel,filepath.Join(dest,rel),"")})}
  if req.Models{
-  root:=req.ModelDirectory;if root==""{root=hostModelDir()};if !filepath.IsAbs(root){return nil,fmt.Errorf("Invalid model storage directory")};root=filepath.Clean(root)
+  root:=req.ModelDirectory;if root==""{root=hostModelDir()};if !filepath.IsAbs(root){return nil,fmt.Errorf("Invalid model storage directory")};root=filepath.Clean(root);if resolved,e:=filepath.EvalSymlinks(root);e==nil{root=resolved}else{return nil,e}
   selected:=map[string]bool{};for _,p:=range req.ManifestPaths{selected[filepath.ToSlash(filepath.Clean(p))]=true};found:=map[string]bool{}
   e:=filepath.WalkDir(filepath.Join(root,"manifests"),func(path string,d os.DirEntry,e error)error{
    if e!=nil{return e};if d.IsDir(){return nil};rel,e:=filepath.Rel(root,path);if e!=nil{return e};if len(selected)>0&&!selected[filepath.ToSlash(rel)]{return nil};found[filepath.ToSlash(rel)]=true
