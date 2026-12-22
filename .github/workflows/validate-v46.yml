@@ -83,6 +83,8 @@ jobs:
           go build -ldflags '-X main.edition=universal' -o "$root/launchers/linux-amd64/LocalAI-Portable" .
           echo '{"Schema":1,"ID":"1234567890abcdef1234567890abcdef"}' > "$root/localai-portable.json"
           node scripts/test-v46-real-runtime.cjs "$root"
+          cp "$root moved-é/launchers/linux-amd64/LocalAI-Portable" "$RUNNER_TEMP/standard-localai"
+          node scripts/test-standard-owned.cjs "$RUNNER_TEMP/standard-localai" "$root moved-é/runtime/ollama/linux-amd64/bin"
 
   real-windows-bootstrap:
     if: github.event_name == 'push'

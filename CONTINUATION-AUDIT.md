@@ -66,3 +66,8 @@ Prepared llama.cpp runtime and imported/downloaded GGUF support local offline
 inference. Initial runtime/model preparation, catalog discovery, metadata verification,
 updates and repair downloads require Internet. Application startup does not
 automatically download a replacement for an existing Ollama model.
+
+Further source changes extend the Ollama broker to app-started Standard runtimes:
+a responding external localhost:11434 service is never adopted or killed; otherwise
+an application-owned dynamic endpoint is shared using authenticated leases. This
+change requires fresh ownership/lifecycle testing on its source commit.

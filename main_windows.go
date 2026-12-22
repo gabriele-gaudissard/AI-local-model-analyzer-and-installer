@@ -215,33 +215,7 @@ func findOllama() string {
 	}
 	return ""
 }
-func ensureOllama(ctx context.Context) error {
-	if ready() {
-		return nil
-	}
-	exe := findOllama()
-	if exe == "" {
-		return fmt.Errorf("Ollama non è stato trovato. Riapri il programma di installazione.")
-	}
-	c := hidden(exe, "serve")
-	c.Env = append(os.Environ(), "OLLAMA_HOST=127.0.0.1:11434")
-	if e := c.Start(); e != nil {
-		return e
-	}
-	go func() { _ = c.Wait() }()
-	deadline := time.Now().Add(60 * time.Second)
-	for time.Now().Before(deadline) {
-		if ready() {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second):
-		}
-	}
-	return fmt.Errorf("Ollama non risponde sulla porta locale 11434. Riavvia Windows e riprova.")
-}
+func ensureOllama(ctx context.Context)error{return startStandardRuntime(ctx)}
 func diskFree(path string) uint64 {
 	var avail uint64
 	p, _ := syscall.UTF16PtrFromString(path)
@@ -828,6 +802,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 func main() {
  if e:=initPortable();e!=nil{dialog(e.Error(),0x10);return}
 	if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return}
+ defer stopPortableRuntime();defer stopLlama()
  if e:=initializeBackend();e!=nil{dialog(e.Error(),0x10);return}
 	loadLanguage()
 	if universal()&&(isPortable()||chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}

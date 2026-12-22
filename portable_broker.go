@@ -11,7 +11,7 @@ var brokerLeaseID string
 var brokerClientInfo brokerInfo
 var brokerStop chan struct{}
 var brokerStopped chan struct{}
-func brokerPath()string{return filepath.Join(portableRoot,"runtime","broker.json")}
+func brokerPath()string{return filepath.Join(managedRuntimeRoot(),"runtime","broker.json")}
 func brokerRequest(ctx context.Context,b brokerInfo,a brokerLease)(string,error){
  if !instanceURLPattern.MatchString(b.URL)||len(b.Token)!=32{return "",fmt.Errorf("Invalid portable runtime broker")}
  raw,_:=json.Marshal(a);req,e:=http.NewRequestWithContext(ctx,"POST",b.URL+"lease",bytes.NewReader(raw));if e!=nil{return "",e};req.Header.Set("X-LocalAI-Token",b.Token);req.Header.Set("Content-Type","application/json")
@@ -37,10 +37,10 @@ func startPortableRuntime(ctx context.Context)error{
 func stopPortableRuntime(){
  brokerClientMu.Lock();defer brokerClientMu.Unlock();if brokerStop!=nil{close(brokerStop);<-brokerStopped;brokerStop=nil;brokerStopped=nil}
  if brokerLeaseID!=""{q,cancel:=context.WithTimeout(context.Background(),3*time.Second);_,_=brokerRequest(q,brokerClientInfo,brokerLease{ID:brokerLeaseID,Release:true});cancel();brokerLeaseID=""}
- if isPortable(){setEngineURL("")}
+ setEngineURL("")
 }
 func runPortableBroker(){
- if !isPortable(){return};brokerOwner=true;q,cancel:=context.WithTimeout(context.Background(),300*time.Millisecond);lock,e:=lockStorage(q,filepath.Join(portableRoot,"runtime","broker.lock"));cancel();if e!=nil{return};defer lock.Close();defer os.Remove(brokerPath())
+ brokerOwner=true;q,cancel:=context.WithTimeout(context.Background(),300*time.Millisecond);lock,e:=lockStorage(q,filepath.Join(managedRuntimeRoot(),"runtime","broker.lock"));cancel();if e!=nil{return};defer lock.Close();defer os.Remove(brokerPath())
  // Start the engine before publishing the lease endpoint.
  q,cancel=context.WithTimeout(context.Background(),70*time.Second);e=startOwnedRuntime(q);cancel();if e!=nil{fmt.Fprintln(os.Stderr,e);return};defer stopOwnedRuntime()
  ln,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{return};defer ln.Close();token,e:=newConversationID();if e!=nil{return}
@@ -59,7 +59,7 @@ func runPortableBroker(){
 }
 
 func checkPortableLease(ctx context.Context)error{
- if !isPortable()||brokerOwner{return nil}
+ if brokerOwner||!isPortable()&&engineURL()==baseURL{return nil}
  brokerClientMu.Lock();defer brokerClientMu.Unlock()
  if brokerLeaseID==""||engineURL()==""{return fmt.Errorf("Portable runtime is not responding")}
  q,cancel:=context.WithTimeout(ctx,2*time.Second);defer cancel()

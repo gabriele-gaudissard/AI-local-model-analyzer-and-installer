@@ -34,20 +34,10 @@ func portableHardware() Hardware {
 	}
 	return h
 }
-func portableOllama(ctx context.Context) error {
+func portableOllama(ctx context.Context)error{
  if backendName()=="llama.cpp"{return nil}
-	if isPortable(){return startPortableRuntime(ctx)}
-	if ready(){return nil}
-	p,e:=exec.LookPath("ollama")
-	if e!=nil {for _,path:=range []string{"/usr/local/bin/ollama","/usr/bin/ollama","/opt/homebrew/bin/ollama","/Applications/Ollama.app/Contents/Resources/ollama"}{if i,err:=os.Stat(path);err==nil&&!i.IsDir(){p=path;break}}}
-	if p=="" {return fmt.Errorf("Ollama is missing. Install it from https://ollama.com/download, then retry.")}
-	c:=exec.Command(p,"serve")
-	for _,v:=range os.Environ(){if !strings.HasPrefix(v,"OLLAMA_HOST="){c.Env=append(c.Env,v)}}
-	c.Env=append(c.Env,"OLLAMA_HOST=127.0.0.1:11434")
-	if e=c.Start();e!=nil{return e}
-	go func(){_ = c.Wait()}()
-	for i:=0;i<60;i++{if ready(){return nil};select{case <-ctx.Done():return ctx.Err();case <-time.After(time.Second):}}
-	return fmt.Errorf("Ollama did not start on 127.0.0.1:11434")
+ if isPortable(){return startPortableRuntime(ctx)}
+ return startStandardRuntime(ctx)
 }
 
 func launchBrowser(url string)error{name:="xdg-open";if runtime.GOOS=="darwin"{name="open"};c:=exec.Command(name,url);if e:=c.Start();e!=nil{return e};go func(){_ = c.Wait()}();return nil}
