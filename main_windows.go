@@ -195,6 +195,15 @@ func ps(script string, vars ...string) (string, error) {
 	p := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
 	c := hidden(p, "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "+script)
 	c.Env = append(os.Environ(), vars...)
+ if isPortable(){
+  if e:=verifyPortablePresence();e!=nil{return "",e}
+  home:=filepath.Join(portableRoot,"runtime-home");temp:=filepath.Join(portableRoot,"temp")
+  local:=filepath.Join(home,"AppData","Local");roaming:=filepath.Join(home,"AppData","Roaming")
+  for _,dir:=range []string{home,temp,local,roaming}{if e:=os.MkdirAll(dir,0700);e!=nil{return "",e}}
+  overrides:=map[string]string{"HOME":home,"USERPROFILE":home,"LOCALAPPDATA":local,"APPDATA":roaming,"TEMP":temp,"TMP":temp,"TMPDIR":temp,"XDG_CACHE_HOME":filepath.Join(portableRoot,"cache"),"XDG_CONFIG_HOME":home,"XDG_DATA_HOME":home}
+  for _,v:=range vars{key,value,ok:=strings.Cut(v,"=");if ok{overrides[key]=value}}
+  c.Env=childEnv(overrides)
+ }
 	b, e := c.CombinedOutput()
 	return strings.TrimSpace(string(b)), e
 }
