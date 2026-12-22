@@ -117,3 +117,18 @@ locally.
    checksums. Release is already authorized; no new routine permission is needed.
    Preserve all previous releases. Never call this task finished while critical
    requirements, failed checks or unpublished workspace changes remain.
+
+## Latest observed CI update
+
+Privacy candidate f44f8c2 package run 51200623614 subsequently passed the actual
+extracted Windows package no-host-data/offline-inference/relocation test, along
+with Linux x64 and Linux ARM64. macOS Intel was still running and Apple Silicon
+was queued at this observation. This verifies the Windows privacy correction on
+f44f8c2, not the unpublished local changes.
+
+Guardian-test source 0fa0d92 has fresh push runs:
+[validation 51201062825](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/actions/runs/51201062825) and
+[packages 51201062903](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/actions/runs/51201062903).
+At observation, native tests/race had passed Linux x64/ARM64 and macOS ARM;
+other required jobs were still running/queued. Inspect the completed results
+before making any later claim. The environment/filesystem blocker remains.
