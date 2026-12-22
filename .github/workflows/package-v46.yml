@@ -1,0 +1,42 @@
+name: Package Local AI v4.6 candidates
+on:
+  push:
+    branches: ['development/v4.6']
+    paths: ['scripts/package-v46.py', '.github/workflows/package-v46.yml', '**.go', '*.json', '*.html', 'licenses/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build explicit application targets
+        run: |
+          mkdir -p binaries
+          for target in windows/amd64 linux/amd64 linux/arm64 darwin/arm64; do
+            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -trimpath -ldflags '-X main.edition=universal' -o "binaries/LocalAI-${target/\//-}" .
+          done
+      - name: Assemble verified runtime packages
+        run: python3 scripts/package-v46.py --binaries binaries --out dist --version 4.6.0
+      - name: Check release manifests and every advertised artifact
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          python3 -c 'import json,pathlib,hashlib; m=json.loads(pathlib.Path("UPDATE-MANIFEST.json").read_text()); [(lambda p,a: (p.stat().st_size==a["Size"] and hashlib.sha256(p.read_bytes()).hexdigest()==a["Hash"]) or (_ for _ in ()).throw(RuntimeError(p)))(pathlib.Path(a["Asset"]),a) for a in m["Assets"].values()]'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v46-release-candidate-packages
+          path: |
+            dist/*.zip
+            dist/LocalAI-Windows-x64.exe
+            dist/LocalAI-Linux-*
+            dist/LocalAI-macOS-*
+            dist/SHA256SUMS.txt
+            dist/UPDATE-MANIFEST.json
+          if-no-files-found: error

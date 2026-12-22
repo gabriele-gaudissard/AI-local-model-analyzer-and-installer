@@ -23,7 +23,7 @@ func existingInstance(path string,chatOnly bool)bool{
  if json.Unmarshal(b,&i)!=nil||len(i.Token)!=64||!instanceURLPattern.MatchString(i.URL){return false}
  c:=&http.Client{Timeout:time.Second,Transport:localClient.Transport,CheckRedirect:localClient.CheckRedirect}
  req,e:=http.NewRequest("POST",i.URL+"api/instance",nil);if e!=nil{return false};req.Header.Set("X-LocalAI-Token",i.Token)
- r,e:=c.Do(req);if e!=nil{return false};defer r.Body.Close();if r.StatusCode!=200{return false};url:=i.URL+"#"+i.Token;if chatOnly{url=i.URL+"?chat=1#"+i.Token};fmt.Println(url);if !contains(os.Args,"--no-browser"){_ = launchBrowser(url)};return true
+ r,e:=c.Do(req);if e!=nil{return false};defer r.Body.Close();if r.StatusCode!=200{return false};url:=i.URL+"#"+i.Token;if chatOnly{url=i.URL+"?chat=1#"+i.Token};if contains(os.Args,"--portable-info"){url=i.URL+"?portable-info=1#"+i.Token};if contains(os.Args,"--portable-setup"){url=i.URL+"?portable-setup=1#"+i.Token};fmt.Println(url);if !contains(os.Args,"--no-browser"){_ = launchBrowser(url)};return true
 }
 func claimInstance(chatOnly bool)(*os.File,string,error){
  role:="analyzer";if chatOnly{role="chat"};p:=filepath.Join(appDir(),"sessions",role)

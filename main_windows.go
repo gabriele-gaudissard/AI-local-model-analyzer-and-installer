@@ -800,7 +800,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	return r
 }
 func main() {
- if e:=initPortable();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
+ detectBootstrap();if e:=initPortable();e!=nil{if portableConsentCancelled(e){return};dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
 	if handlePortableUpdate(){return};if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return}
  defer stopPortableRuntime();defer stopLlama()
  if e:=initializeBackendUnlessTrial();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}

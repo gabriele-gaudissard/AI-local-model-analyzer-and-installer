@@ -1,8 +1,8 @@
 package main
-import("context";"encoding/json";"fmt";"io";"net/http";"net/url";"path/filepath")
+import("context";"encoding/json";"fmt";"io";"net/http";"net/url";"path/filepath";"strings")
 type hubFileVersion struct{Revision,File,Hash string;Size int64}
 func resolveHubFile(ctx context.Context,repo,file string)(hubFileVersion,error){
- var result hubFileVersion;if !repoPattern.MatchString(repo){return result,fmt.Errorf("Invalid model repository")}
+ var result hubFileVersion;if !repoPattern.MatchString(repo)||strings.Contains(repo,".."){return result,fmt.Errorf("Invalid model repository")}
  req,e:=http.NewRequestWithContext(ctx,"GET","https://huggingface.co/api/models/"+repo+"?blobs=true",nil);if e!=nil{return result,e};r,e:=hfClient.Do(req);if e!=nil{return result,e};defer r.Body.Close();if r.StatusCode!=200{return result,fmt.Errorf("Model metadata HTTP %d",r.StatusCode)}
  var meta struct{SHA string `json:"sha"`;Files []struct{Name string `json:"rfilename"`;LFS struct{SHA256 string `json:"sha256"`;Size int64 `json:"size"`} `json:"lfs"`} `json:"siblings"`}
  if e=json.NewDecoder(io.LimitReader(r.Body,8<<20)).Decode(&meta);e!=nil{return result,e};if len(meta.SHA)!=40{return result,fmt.Errorf("Invalid model revision")}
@@ -12,7 +12,7 @@ func resolveHubFile(ctx context.Context,repo,file string)(hubFileVersion,error){
 func updateLlamaModel(ctx context.Context,name,expectedHash string,send func(any))error{
  m,e:=findLlamaModel(name);if e!=nil{return e};if m.SourceRepo==""||m.SourceFile==""{return fmt.Errorf("Imported local models require an explicit replacement import")}
  remote,e:=resolveHubFile(ctx,m.SourceRepo,m.SourceFile);if e!=nil{return e};if remote.Hash!=expectedHash{return fmt.Errorf("Model update changed; check and confirm the new version again")}
- if remote.Hash==m.Hash{return nil};dest:=filepath.Join(appDir(),"gguf",remote.Hash+".gguf")
+ if remote.Hash==m.Hash{return nil};free,_,spaceError:=portableDisk(appDir());if spaceError!=nil||free<uint64(remote.Size)+(64<<20){return fmt.Errorf("Insufficient space for model update; original model retained")};dest:=filepath.Join(appDir(),"gguf",remote.Hash+".gguf")
  if e=downloadVerified(ctx,"https://huggingface.co/"+m.SourceRepo+"/resolve/"+url.PathEscape(remote.Revision)+"/"+url.PathEscape(remote.File),dest,remote.Hash,remote.Size,func(n,total int64){send(map[string]any{"status":"Downloading GGUF for integrated backend","percent":pct(n,total),"detail":bytesText(n)+" / "+bytesText(total)})});e!=nil{return e}
  meta,e:=inspectGGUF(dest);if e!=nil||meta.Template==""{return fmt.Errorf("Updated GGUF metadata or chat template is invalid")}
  if e=atomicWrite(filepath.Join(appDir(),"model-backups",digest([]byte(m.Name))+"-"+m.Hash+".json"),mustJSON(m));e!=nil{return e}

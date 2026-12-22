@@ -55,7 +55,7 @@ func (s *session) acquire() (context.Context,context.CancelFunc,bool) {
 	if s.busy||s.closing{return nil,nil,false}
 	ctx,cancel:=context.WithCancel(context.Background())
  var mutation *os.File
- if isPortable(){q,stop:=context.WithTimeout(ctx,150*time.Millisecond);f,e:=lockStorage(q,filepath.Join(portableRoot,"mutation.lock"));stop();if e!=nil{cancel();return nil,nil,false};mutation=f}
+ root:=appDir();if isPortable(){root=portableRoot};q,stop:=context.WithTimeout(ctx,150*time.Millisecond);f,e:=lockStorage(q,filepath.Join(root,"mutation.lock"));stop();if e!=nil{cancel();return nil,nil,false};mutation=f
  s.busy=true;s.cancel=cancel
  return ctx,func(){cancel();if mutation!=nil{mutation.Close()};s.Lock();s.busy=false;s.cancel=nil;s.Unlock()},true
 }
@@ -87,7 +87,7 @@ func webMain(chatOnly bool){
 		w.Header().Set("Content-Type","text/html; charset=utf-8");if chatOnly{_,_=io.WriteString(w,chatPage)}else{_,_=io.WriteString(w,page)}
 	})
 	mux.HandleFunc("/api/preferences",func(w http.ResponseWriter,r *http.Request){
-		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"autoUpdate":!skipAutoUpdate(),"chatOnly":chatOnly,"portable":isPortable(),"portableSetup":contains(os.Args,"--portable-setup"),"portableInfo":contains(os.Args,"--portable-info"),"portableNotice":portableNoticeFor(languageID())})
+		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"autoUpdate":!skipAutoUpdate(),"chatOnly":chatOnly,"bootstrap":bootstrapRoot!="","portable":isPortable(),"portableSetup":contains(os.Args,"--portable-setup"),"portableInfo":contains(os.Args,"--portable-info"),"portableNotice":portableNoticeFor(languageID())})
 	})
 	mux.HandleFunc("/api/language",func(w http.ResponseWriter,r *http.Request){
 		var a struct{Language string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}

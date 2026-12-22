@@ -55,6 +55,7 @@ var edition = "laptop"
 
 func universal() bool { return edition == "universal" }
 func appDir() string {
+ if bootstrapRoot!=""{return bootstrapRoot}
  if isPortable(){return filepath.Join(portableRoot,"data")}
  return hostAppDir()
 }

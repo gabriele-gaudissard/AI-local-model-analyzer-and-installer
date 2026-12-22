@@ -1,0 +1,29 @@
+# Third-party components
+
+llama.cpp runtime is pinned to official release **b13636**. CPU, Vulkan and Metal
+archive names, sizes and GitHub-published SHA-256 digests are recorded in
+llama_backend.go, llama_acceleration.go and scripts/package-v46.py. These checks
+establish integrity against upstream release metadata; they are not publisher
+signature verification.
+
+License texts from that pinned source are redistributed under
+licenses/llama.cpp-upstream/, including notices for the JSON library, shaderc,
+cpp-httplib, hash implementations, Wuffs and included UI components. The main
+license is also retained at licenses/llama.cpp-LICENSE. Bundled notices are copied
+to prepared runtimes and portable packages. Runtime archives may contain additional
+upstream notices, which are kept during extraction.
+
+Ollama remains an alternative, pinned to v0.40.25 in Portable Mode. Its official
+distribution is verified against the published asset digest. The installed archive
+and runtime retain upstream notices. No GPU drivers are installed or redistributed
+by this application. Host Vulkan/Metal/GPU-driver compatibility is separate from
+the application and must be checked on the current computer.
+
+Models have their own repository licenses. Downloading GGUF weights does not
+grant additional rights. The model's repository and immutable source revision are
+recorded for managed downloads; consult the upstream model card/license before
+redistribution or restricted uses. Release packages never include user model weights,
+private history, memories, settings or credentials.
+
+The application currently stores user memory/history as plaintext. It does not claim
+at-rest encryption, anonymity, protection from a compromised host or zero host traces.

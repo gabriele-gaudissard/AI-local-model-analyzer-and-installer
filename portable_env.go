@@ -15,12 +15,15 @@ var portableIdentity string
 func platformKey()string{return runtime.GOOS+"-"+runtime.GOARCH}
 func findPortableRoot(executable string)(string,portableManifest,error){
  root:=filepath.Dir(executable)
- for i:=0;i<4;i++{raw,e:=os.ReadFile(filepath.Join(root,portableMarker));if e==nil{var m portableManifest;if json.Unmarshal(raw,&m)!=nil||m.Schema!=1||!conversationID.MatchString(m.ID){return "",m,fmt.Errorf("Invalid portable installation")};return root,m,nil};if !os.IsNotExist(e){return "",portableManifest{},e};parent:=filepath.Dir(root);if parent==root{break};root=parent}
+ for i:=0;i<4;i++{raw,e:=os.ReadFile(filepath.Join(root,portableMarker));if e==nil{var m portableManifest;if json.Unmarshal(raw,&m)!=nil||m.Schema!=1||(!conversationID.MatchString(m.ID)&&m.ID!="template"){return "",m,fmt.Errorf("Invalid portable installation")};return root,m,nil};if !os.IsNotExist(e){return "",portableManifest{},e};parent:=filepath.Dir(root);if parent==root{break};root=parent}
  return "",portableManifest{},nil
 }
 func initPortable()error{
+ if bootstrapRoot!=""{return nil}
  exe,e:=os.Executable();if e!=nil{return e}
- root,m,e:=findPortableRoot(exe);if e!=nil{return e};portableRoot=root;portableIdentity=m.ID;return nil
+ root,m,e:=findPortableRoot(exe);if e!=nil{return e};portableRoot=root;portableIdentity=m.ID
+ if m.ID=="template"{language,e:=confirmPortablePackage();if e!=nil{return e};id,e:=newConversationID();if e!=nil{return e};raw,_:=json.Marshal(portableManifest{1,id});if e=atomicWrite(filepath.Join(root,portableMarker),raw);e!=nil{return e};portableIdentity=id;if e=atomicWrite(filepath.Join(root,"data","language.txt"),[]byte(language));e!=nil{return e}}
+ return nil
 }
 func isPortable()bool{return portableRoot!=""}
 func verifyPortablePresence()error{

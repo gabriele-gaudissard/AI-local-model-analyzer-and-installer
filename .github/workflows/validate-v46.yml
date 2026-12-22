@@ -126,3 +126,17 @@ jobs:
           go build -ldflags '-X main.edition=universal' -o localai-ci.exe .
           node scripts/test-llama-real.cjs localai-ci.exe
           node scripts/test-portable-llama-bootstrap.cjs localai-ci.exe
+
+  real-multimodal:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          go build -ldflags '-X main.edition=universal' -o localai-ci .
+          node scripts/test-multimodal-real.cjs localai-ci
