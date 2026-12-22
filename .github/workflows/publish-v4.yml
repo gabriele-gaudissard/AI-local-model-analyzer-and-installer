@@ -1,18 +1,8 @@
 name: Build and publish Local AI Universal v4
 
+# Retained as an archival build; stable publication is handled by the gated
+# versioned workflow. Never overwrite v4.5 assets.
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/publish-v4.yml'
-      - '**.go'
-      - 'portable.html'
-      - 'chat.html'
-      - 'scripts/test-suite.cjs'
-      - 'go.mod'
-      - 'cyber.ico'
-      - 'scripts/capture-portable.cjs'
-      - 'scripts/verify-macho.py'
   workflow_dispatch:
 
 permissions:
@@ -144,6 +134,7 @@ jobs:
           path: dist/*
           if-no-files-found: error
   publish:
+    if: false
     needs: [windows, linux, macos]
     runs-on: ubuntu-latest
     permissions:

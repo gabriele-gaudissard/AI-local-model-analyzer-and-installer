@@ -12,7 +12,7 @@ import (
 )
 
 var labels, fields []uintptr
-var wType,wOpenChat,wSearch,wPortable uintptr
+var wType,wOpenChat,wSearch,wPortable,wPortableHint,wPortableRisks uintptr
 var wLogo, wTitle, wIntro, wDetect, wAnalyze, wInstall, wResult, wStatus, wUse, wPriority, wIntegrated, wChoice, wInstallSelected uintptr
 var wizardControls []uintptr
 var candidates []Candidate
@@ -62,7 +62,8 @@ func initWizard(logo uintptr) {
 		}
 		fields = append(fields, add("EDIT", initial, wsTab|0x80, 0x200, uintptr(310+i)))
 	}
-	wPortable = add("BUTTON", "Portable Mode (USB flash drive / External SSD)", wsTab|3, 0, 307)
+	notice:=portableNoticeFor(languageID());wPortable = add("BUTTON", translateUI("Portable Mode (USB flash drive / External SSD)")+" · "+notice.Label, wsTab|3, 0, 307)
+ wPortableHint=add("STATIC",notice.Hint,0,0,0);wPortableRisks=add("BUTTON",notice.Risks,wsTab,0,308)
 	wIntegrated = add("BUTTON", "Integrated GPU / CPU only (no dedicated VRAM)", wsTab|3, 0, 321)
 	send.Call(wIntegrated, 0xf1, 1, 0)
 	labels = append(labels, add("STATIC", "Primary use", 0, 0, 0), add("STATIC", "Priority", 0, 0, 0))
@@ -101,21 +102,23 @@ func wizardLayout() {
 		pos(labels[i], x, y, half, 23)
 		pos(fields[i], x, y+24, half, 28)
 	}
-	pos(wIntegrated, 20, 279, (w-60)/2, 24)
- pos(wPortable, (w+20)/2, 279, (w-60)/2, 24)
+	pos(wIntegrated,20,279,w-40,24)
+ pos(wPortable,20,306,w-40,24)
+ pos(wPortableHint,20,333,w-235,44)
+ pos(wPortableRisks,w-205,336,185,36)
 	third := (w-80)/3
 	for i, ctl := range []uintptr{wUse, wPriority, wType} {
 		x := 20+i*(third+20)
-		pos(labels[6+i], x, 311, third, 23)
-		pos(ctl, x, 335, third, 180)
+		pos(labels[6+i], x, 384, third, 23)
+		pos(ctl, x, 408, third, 180)
 	}
-	pos(wDetect, 20, 378, 225, 36)
-	pos(wAnalyze, 255, 378, 165, 36)
-	pos(wInstall, 430, 378, 205, 36)
-	pos(wOpenChat, 645, 378, w-665, 36)
-	pos(wChoice, 20, 426, w-220, 240)
-	pos(wInstallSelected, w-190, 425, 170, 30)
-	pos(wResult, 20, 466, w-40, h-520)
+	pos(wDetect, 20, 451, 225, 36)
+	pos(wAnalyze, 255, 451, 165, 36)
+	pos(wInstall, 430, 451, 205, 36)
+	pos(wOpenChat, 645, 451, w-665, 36)
+	pos(wChoice, 20, 499, w-220, 240)
+	pos(wInstallSelected, w-190, 498, 170, 30)
+	pos(wResult, 20, 539, w-40, h-593)
 	pos(wStatus, 20, h-44, w-230, 42)
 	pos(wSearch,w-200,h-44,180,34)
 }
@@ -195,7 +198,7 @@ var detectedRAM float64
 var autoInstall bool
 
 func startWizardWork(detect, install bool) {
- if install&&backendName()=="llama.cpp"{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(e.Error(),0x30)};return}
+ if install&&backendName()=="llama.cpp"{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)};return}
 	mu.Lock()
 	if work.busy {
 		mu.Unlock()
@@ -208,7 +211,7 @@ func startWizardWork(detect, install bool) {
 	if !detect {
 		h, e = readHardware()
 		if e != nil {
-			dialog(e.Error(), 0x30)
+			dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(), 0x30)
 			return
 		}
 		if h.RAM == detectedRAM {
@@ -385,12 +388,14 @@ func wizardCommand(w uintptr) {
 				active(wInstallSelected, false)
 			}
 		}
-	case 307:
-  if w>>16==0&&checked(wPortable){mu.Lock();busy:=work.busy;mu.Unlock();if busy{send.Call(wPortable,0xf1,0,0);return};exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor","--portable-setup");e=c.Start();if e==nil{_ = c.Process.Release()}};send.Call(wPortable,0xf1,0,0);if e!=nil{dialog(e.Error(),0x30)}}
+	case 308:
+  if w>>16==0{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor","--portable-info");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
+ case 307:
+  if w>>16==0&&checked(wPortable){mu.Lock();busy:=work.busy;mu.Unlock();if busy{send.Call(wPortable,0xf1,0,0);return};exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor","--portable-setup");e=c.Start();if e==nil{_ = c.Process.Release()}};send.Call(wPortable,0xf1,0,0);if e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
  case 306:
-		if w>>16==0{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(e.Error(),0x30)}}
+		if w>>16==0{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
 	case 305:
-		if w>>16==0{mu.Lock();busy:=work.busy;mu.Unlock();if busy{return};if _,e:=readSavedConfig();e!=nil{dialog("Install a model first.",0x30);return};if _,e:=installChatShortcut();e!=nil{dialog(e.Error(),0x30);return};if e:=startInstalledChat();e!=nil{dialog(e.Error(),0x30)}}
+		if w>>16==0{mu.Lock();busy:=work.busy;mu.Unlock();if busy{return};if _,e:=readSavedConfig();e!=nil{dialog("Install a model first.",0x30);return};if _,e:=installChatShortcut();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30);return};if e:=startInstalledChat();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
 	case 300:
 		if w>>16 == 0 {
 			startWizardWork(true, false)

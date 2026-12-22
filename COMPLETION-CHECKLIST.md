@@ -27,3 +27,10 @@ inspection, shared-file deletion, verified model update provenance, projector at
 OpenAI image content, streaming timings and optional pinned Vulkan/Metal runtime variants.
 These are implemented candidates, not claimed hardware validation. New source must pass
 native/runtime tests. Physical GPU offload and multimodal model-pair tests remain open.
+
+Localization group: portable risk notice is now supplied for all ten languages,
+including exact Italian buttons. Native Windows portable controls display the
+experimental label, explanation and risk-information action. Primary error summaries
+are localized by actionable category; exact upstream/OS diagnostics remain available
+as technical details. Additional menu/backend/association labels are catalogued.
+Full rendering and remaining dynamic status strings still require verification.

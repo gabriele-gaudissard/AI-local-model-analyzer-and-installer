@@ -63,7 +63,7 @@ const [binary,out]=process.argv.slice(2);
   await page.locator('#prompt').evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true})));
   if(await page.locator('#transcript .turn').count()!==before)throw Error('IME sent a message');
   await page.locator('#prompt').fill('fail-draft');await page.locator('#prompt').press('Enter');
-  await page.waitForFunction(()=>!document.getElementById('send').disabled&&document.getElementById('status').textContent.includes('deliberate test failure'));
+  await page.waitForFunction(()=>!document.getElementById('send').disabled&&document.getElementById('technicalText').textContent.includes('deliberate test failure'));
   if(await page.locator('#prompt').inputValue()!=='fail-draft')throw Error('Failed request lost draft');
   if(await page.locator('#transcript .turn').count()!==before)throw Error('Failed request left duplicate transcript turns');
   await page.locator('#chatMenu').evaluate(e=>e.open=true);await page.locator('#deleteChat').click();await page.locator('dialog').waitFor({state:'visible'});await page.keyboard.press('Escape');
