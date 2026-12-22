@@ -25,5 +25,11 @@ func extractRuntime(archive,destination string)error{
   if e=os.MkdirAll(filepath.Dir(p),0700);e!=nil{return e};f,e:=os.OpenFile(p,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0700);if e!=nil{return e};n,e:=io.CopyN(f,in,size);if e==nil&&n!=size{e=io.ErrUnexpectedEOF};if e==nil{e=f.Sync()};ce:=f.Close();if e==nil{e=ce};return e
  }
  if strings.HasSuffix(archive,".zip"){z,e:=zip.OpenReader(archive);if e!=nil{return e};defer z.Close();for _,a:=range z.File{in,e:=a.Open();if e!=nil{return e};e=write(a.Name,a.Mode(),int64(a.UncompressedSize64),in);in.Close();if e!=nil{return e}};return nil}
- f,e:=os.Open(archive);if e!=nil{return e};defer f.Close();gz,e:=gzip.NewReader(f);if e!=nil{return e};defer gz.Close();tr:=tar.NewReader(gz);for{h,e:=tr.Next();if e==io.EOF{return nil};if e!=nil{return e};if h.Typeflag!=tar.TypeReg&&h.Typeflag!=tar.TypeDir{return fmt.Errorf("Unsupported runtime archive entry")};if e=write(h.Name,h.FileInfo().Mode(),h.Size,tr);e!=nil{return e}}
+ f,e:=os.Open(archive);if e!=nil{return e};defer f.Close();gz,e:=gzip.NewReader(f);if e!=nil{return e};defer gz.Close();tr:=tar.NewReader(gz);type link struct{name,target string};var links []link
+ for{h,e:=tr.Next();if e==io.EOF{break};if e!=nil{return e}
+ if h.Typeflag==tar.TypeSymlink||h.Typeflag==tar.TypeLink{target:=h.Linkname;if h.Typeflag==tar.TypeSymlink{target=filepath.Join(filepath.Dir(h.Name),target)};if filepath.IsAbs(target)||target==".."||strings.HasPrefix(filepath.Clean(target),".."+string(os.PathSeparator)){return fmt.Errorf("Unsafe runtime link")};links=append(links,link{h.Name,target});continue}
+ if h.Typeflag!=tar.TypeReg&&h.Typeflag!=tar.TypeDir{return fmt.Errorf("Unsupported runtime archive entry")};if e=write(h.Name,h.FileInfo().Mode(),h.Size,tr);e!=nil{return e}}
+ // Materialize safe internal library aliases as regular files, never create
+ // filesystem symlinks that could redirect later extraction.
+ for len(links)>0{pending:=[]link{};progress:=false;for _,l:=range links{source,st,e:=regularBelow(destination,filepath.Clean(l.target));if e!=nil{pending=append(pending,l);continue};f,e:=os.Open(source);if e!=nil{return e};e=write(l.name,st.Mode(),st.Size(),f);f.Close();if e!=nil{return e};progress=true};if !progress{return fmt.Errorf("Unresolved runtime library link")};links=pending};return nil
 }

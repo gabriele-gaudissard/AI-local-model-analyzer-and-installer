@@ -12,14 +12,15 @@ func llamaDistribution()(llamaAsset,error){
 }
 func backendName()string{if b,e:=os.ReadFile(filepath.Join(appDir(),"backend.txt"));e==nil&&string(b)=="llama.cpp"{return "llama.cpp"};return "ollama"}
 func llamaDir()string{return filepath.Join(appDir(),"runtime","llama.cpp",platformKey(),llamaVersion)}
-func provisionLlama(ctx context.Context,report func(int64,int64))(string,error){
- exe:="llama-server";if runtime.GOOS=="windows"{exe+=".exe"}
- marker:=filepath.Join(llamaDir(),"verified.json");if raw,e:=os.ReadFile(marker);e==nil{var path string;if json.Unmarshal(raw,&path)==nil{p:=filepath.Join(llamaDir(),path);if st,e:=os.Stat(p);e==nil&&st.Mode().IsRegular(){return p,nil}}}
- asset,e:=llamaDistribution();if e!=nil{return "",e};archive:=filepath.Join(appDir(),"cache",asset.Name)
+func provisionLlama(ctx context.Context,report func(int64,int64))(string,error){return provisionLlamaAt(ctx,appDir(),report)}
+func provisionLlamaAt(ctx context.Context,dataRoot string,report func(int64,int64))(string,error){
+ if e:=writeLlamaNotices(dataRoot);e!=nil{return "",e};exe:="llama-server";if runtime.GOOS=="windows"{exe+=".exe"}
+ marker:=filepath.Join(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion),"verified.json");if raw,e:=os.ReadFile(marker);e==nil{var path string;if json.Unmarshal(raw,&path)==nil{p:=filepath.Join(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion),path);if st,e:=os.Stat(p);e==nil&&st.Mode().IsRegular(){return p,nil}}}
+ asset,e:=llamaDistribution();if e!=nil{return "",e};archive:=filepath.Join(dataRoot,"cache",asset.Name)
  if e=downloadVerified(ctx,"https://github.com/ggml-org/llama.cpp/releases/download/"+llamaVersion+"/"+asset.Name,archive,asset.Hash,asset.Size,report);e!=nil{return "",e}
- stage:=llamaDir()+".stage";_ = os.RemoveAll(stage);if e=extractRuntime(archive,stage);e!=nil{return "",e};var found string
+ stage:=filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion)+".stage";_ = os.RemoveAll(stage);if e=extractRuntime(archive,stage);e!=nil{return "",e};var found string
  e=filepath.WalkDir(stage,func(p string,d os.DirEntry,e error)error{if e!=nil{return e};if d.Name()==exe{found,_=filepath.Rel(stage,p)};return nil});if e!=nil||found==""{return "",fmt.Errorf("llama-server executable missing")}
- _ = os.RemoveAll(llamaDir());if e=os.MkdirAll(filepath.Dir(llamaDir()),0700);e!=nil{return "",e};if e=os.Rename(stage,llamaDir());e!=nil{return "",e};raw,_:=json.Marshal(found);if e=atomicWrite(marker,raw);e!=nil{return "",e};return filepath.Join(llamaDir(),found),nil
+ _ = os.RemoveAll(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion));if e=os.MkdirAll(filepath.Dir(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion)),0700);e!=nil{return "",e};if e=os.Rename(stage,filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion));e!=nil{return "",e};raw,_:=json.Marshal(found);if e=atomicWrite(marker,raw);e!=nil{return "",e};return filepath.Join(filepath.Join(dataRoot,"runtime","llama.cpp",platformKey(),llamaVersion),found),nil
 }
 type ggufModel struct{Name,File,Hash string;Size int64}
 func llamaModels()[]ggufModel{out:=[]ggufModel{};entries,_:=os.ReadDir(filepath.Join(appDir(),"gguf"));for _,f:=range entries{if !strings.HasSuffix(f.Name(),".json"){continue};b,e:=os.ReadFile(filepath.Join(appDir(),"gguf",f.Name()));if e!=nil{continue};var m ggufModel;if json.Unmarshal(b,&m)==nil&&importName.MatchString(m.Name)&&hashPattern.MatchString(m.Hash)&&m.File==m.Hash+".gguf"{out=append(out,m)}};return out}

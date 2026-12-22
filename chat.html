@@ -37,7 +37,7 @@ $('chatLocal').onchange=$('chatUSB').onchange=dirtyLocations;
 function currentConversation(){return {ID:id,Title:messages[0]?.content.slice(0,80)||'Chat',Model:cfg?.model||'',Messages:messages.map(({role,content})=>({role,content}))}}
 async function persistLocations(locations,confirmNone=false,action='apply'){
  let authorize=false;if(locations.Local&&portableHistory&&!hostHistoryAllowed){authorize=confirm(tr('Allow access to chat history on this PC for this session')+'?');if(!authorize)return false}
- let v=await json('conversation',{Action:action,Conversation:currentConversation(),Locations:locations,ConfirmNone:confirmNone,AuthorizeLocal:authorize});if(v.error){if(v.State?.ID)id=v.State.ID;chatPending=true;$('locationsStatus').textContent=tr(v.error);throw Error(tr(v.error))}
+ let response=await request('conversation',{Action:action,Conversation:currentConversation(),Locations:locations,ConfirmNone:confirmNone,AuthorizeLocal:authorize});let v=await response.json();if(v.error){if(v.State?.ID)id=v.State.ID;chatPending=true;$('locationsStatus').textContent=tr(v.error);throw Error(tr(v.error))}
  id=v.State.ID;appliedLocations=v.State.Applied;chatPending=false;hostHistoryAllowed=hostHistoryAllowed||authorize;showLocations();$('locationsStatus').textContent=tr('Storage updated');await refreshHistory();return true
 }
 async function saveHistory(){if(!messages.length||!appliedLocations.Local&&!appliedLocations.USB)return;await persistLocations(appliedLocations)}

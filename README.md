@@ -166,3 +166,33 @@ deletion and verified copy/move; portable mode defaults to USB memory. Access to
 memory requires session-specific authorization. Memory is independent of chat history
 and does not require another model or an external service. Memory and history are
 plaintext; do not assume encryption or protection from a compromised computer.
+
+### Continued v4.6 work: integrated llama.cpp and per-chat destinations
+
+See [CONTINUATION-AUDIT.md](CONTINUATION-AUDIT.md) for the current release gate.
+New compatible installations select the integrated llama.cpp CPU backend. Existing
+installations retain Ollama until the user changes Backend. Runtime preparation
+downloads a pinned official binary archive and verifies its SHA-256; no manual
+compiler or global Ollama installation is required for the integrated backend.
+The current automatic runtime targets are Windows x64, Linux x64/ARM64 and
+macOS Apple Silicon. Compilation of another target does not establish runtime support.
+
+In Chat, open the three-dot menu next to the conversation heading. PC and USB
+checkboxes are independent. “Update memory” applies conversation persistence only;
+the separate Memory Manager continues to manage independent AI memories. A
+destination change first writes and verifies the full conversation, then removes
+deselected reachable copies. Failed operations remain pending for an explicit retry.
+Choose neither location to keep the conversation only in this session after
+confirmation. “Delete chat” confirms deletion of reachable copies; backups and
+copies on disconnected computers can remain. Messages subsequently follow the
+applied destinations.
+
+Enter sends, Shift+Enter inserts a newline. Failed inference preserves the draft.
+Memory Manager also exposes recovery of valid backups, quarantining corrupted
+current records rather than discarding them. All these JSON stores remain plaintext.
+
+Portable setup displays an experimental notice before requesting a destination.
+CPU runtime, GGUF, settings and portable data stay under the selected folder.
+After preparation, local inference works offline. Catalog lookup, initial downloads,
+runtime repair and update checks need Internet. GPU inference, portable automatic
+update/rollback and complete localization remain release blockers described in the audit.

@@ -106,7 +106,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -119,3 +119,4 @@ jobs:
         run: |
           go build -ldflags '-X main.edition=universal' -o localai-ci.exe .
           node scripts/test-llama-real.cjs localai-ci.exe
+          node scripts/test-portable-llama-bootstrap.cjs localai-ci.exe

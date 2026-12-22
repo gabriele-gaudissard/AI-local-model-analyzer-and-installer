@@ -17,7 +17,11 @@ func collectMigration(req migrationRequest)([]migrationFile,error){
  out:=[]migrationFile{};seen:=map[string]bool{}
  add:=func(root,rel,dest,hash string)error{src,st,e:=regularBelow(root,rel);if e!=nil{return e};if !seen[dest]{seen[dest]=true;out=append(out,migrationFile{src,dest,hash,st.Size()})};return nil}
  walk:=func(root,sub,dest string)error{p:=filepath.Join(root,sub);if _,e:=os.Stat(p);os.IsNotExist(e){return nil};return filepath.WalkDir(p,func(path string,d os.DirEntry,e error)error{if e!=nil{return e};if d.IsDir(){if sub=="memory"&&d.Name()=="backups"{return filepath.SkipDir};return nil};if !strings.HasSuffix(path,".json"){return nil};if sub=="memory"{raw,e:=os.ReadFile(path);if e!=nil{return e};var m memoryRecord;if json.Unmarshal(raw,&m)!=nil||!validMemory(m){return fmt.Errorf("Invalid memory migration record")};if m.Deleted{return nil}};rel,e:=filepath.Rel(root,path);if e!=nil{return e};return add(root,rel,filepath.Join(dest,rel),"")})}
- if req.Models{
+ if req.Models&&backendName()=="llama.cpp"{
+  root:=filepath.Join(appDir(),"gguf");if req.ModelDirectory!=""{root=req.ModelDirectory};entries,e:=os.ReadDir(root);if e!=nil{return nil,e}
+  for _,f:=range entries{if f.IsDir(){continue};if strings.HasSuffix(f.Name(),".gguf"){hash:=strings.TrimSuffix(f.Name(),".gguf");if !hashPattern.MatchString(hash){return nil,fmt.Errorf("Invalid GGUF model filename")};if e=add(root,f.Name(),filepath.Join("data","gguf",f.Name()),hash);e!=nil{return nil,e}}else if strings.HasSuffix(f.Name(),".json"){if e=add(root,f.Name(),filepath.Join("data","gguf",f.Name()),"");e!=nil{return nil,e}}}
+ }
+ if req.Models&&backendName()!="llama.cpp"{
   root:=req.ModelDirectory;if root==""{root=hostModelDir()};if !filepath.IsAbs(root){return nil,fmt.Errorf("Invalid model storage directory")};root=filepath.Clean(root);if resolved,e:=filepath.EvalSymlinks(root);e==nil{root=resolved}else{return nil,e}
   selected:=map[string]bool{};for _,p:=range req.ManifestPaths{selected[filepath.ToSlash(filepath.Clean(p))]=true};found:=map[string]bool{}
   e:=filepath.WalkDir(filepath.Join(root,"manifests"),func(path string,d os.DirEntry,e error)error{

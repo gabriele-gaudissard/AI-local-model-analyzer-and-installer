@@ -44,12 +44,12 @@ func installRuntime(ctx context.Context,root string,p runtimePackage,report func
 }
 func installPortable(ctx context.Context,destination string,migration migrationRequest,report func(map[string]any)) (string,error){
  if isPortable(){return "",fmt.Errorf("Create Portable Edition from Standard Edition")}
- p,e:=runtimeArchive();if e!=nil{return "",e};files,e:=collectMigration(migration);if e!=nil{return "",e};root,e:=validatePortableTarget(destination,p.Size*4+migrationSize(files));if e!=nil{return "",e}
+ var p runtimePackage;var e error;required:=int64(512<<20);if backendName()=="ollama"{p,e=runtimeArchive();if e!=nil{return "",e};required=p.Size*4}else{if _,e=llamaDistribution();e!=nil{return "",e}};files,e:=collectMigration(migration);if e!=nil{return "",e};root,e:=validatePortableTarget(destination,required+migrationSize(files));if e!=nil{return "",e}
  // No portable marker until the application and verified runtime are complete.
  report(map[string]any{"status":"Preparing portable storage"})
  for _,d:=range []string{"models","data","data/memory","data/history","cache","temp","logs","backups","licenses"}{if e=os.MkdirAll(filepath.Join(root,d),0700);e!=nil{return root,e}}
  exe,e:=os.Executable();if e!=nil{return root,e};if e=copyVerified(ctx,exe,portableExecutable(root),func(int64){});e!=nil{return root,e}
- if e=installRuntime(ctx,root,p,report);e!=nil{return root,e};if e=migrateFiles(ctx,root,files,report);e!=nil{return root,e}
+ if backendName()=="ollama"{if e=installRuntime(ctx,root,p,report);e!=nil{return root,e}}else{if _,e=provisionLlamaAt(ctx,filepath.Join(root,"data"),func(n,total int64){report(map[string]any{"status":"Downloading integrated runtime","percent":pct(n,total),"detail":bytesText(n)+" / "+bytesText(total)})});e!=nil{return root,e}};if e=migrateFiles(ctx,root,files,report);e!=nil{return root,e}
  // Portable language preference is explicitly selected here, not imported
  // automatically from host history or memories.
  if _,e=os.Stat(filepath.Join(root,"data","language.txt"));os.IsNotExist(e){if e=atomicWrite(filepath.Join(root,"data","language.txt"),[]byte(languageID()));e!=nil{return root,e}}
