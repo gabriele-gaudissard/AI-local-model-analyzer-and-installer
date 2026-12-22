@@ -79,7 +79,7 @@ func chooseProfile(ctx context.Context,name string)Config{
  if c,e:=readSavedConfig();e==nil&&c.Model==name{return inspectInstalled(ctx,c)}
  c:=defaults();c.Model=name;c.Think=false;return inspectInstalled(ctx,c)
 }
-type conversation struct { ID string; Title string; Model string; Messages []Message; Updated time.Time }
+type conversation struct { Revision string; Schema int; ID string; Title string; Model string; Messages []Message; Updated time.Time }
 var conversationID=regexp.MustCompile(`^[a-f0-9]{32}$`)
 func newConversationID()(string,error){var b [16]byte;_,e:=rand.Read(b[:]);return hex.EncodeToString(b[:]),e}
 func historyPath(id string)(string,error){return historyPathIn(appDir(),id)}

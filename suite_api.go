@@ -182,8 +182,8 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   switch a.Action{
   case "list":jsonOut(w,listConversationsIn(dir))
   case "load":c,e:=readConversationIn(dir,a.ID);if e!=nil{problem(w,e);return};jsonOut(w,c)
-  case "save":c,e:=saveConversationIn(dir,a.Conversation);if e!=nil{problem(w,e);return};jsonOut(w,c)
-  case "delete":p,e:=historyPathIn(dir,a.ID);if e==nil{e=os.Remove(p)};if e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
+  case "save":if a.Conversation.ID!=""{if _,e:=os.Stat(conversationPersistencePath(dir,a.Conversation.ID));e==nil{problem(w,fmt.Errorf("Use the conversation API for revision-protected chats"));return}};c,e:=saveConversationIn(dir,a.Conversation);if e!=nil{problem(w,e);return};jsonOut(w,c)
+  case "delete":if _,e:=os.Stat(conversationPersistencePath(dir,a.ID));e==nil{problem(w,fmt.Errorf("Use the conversation API for revision-protected chats"));return};p,e:=historyPathIn(dir,a.ID);if e==nil{e=os.Remove(p)};if e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
   default:problem(w,fmt.Errorf("Invalid conversation."))
   }
  })

@@ -169,11 +169,12 @@ func webMain(chatOnly bool){
 		send(map[string]any{"status":status,"percent":100,"done":true,"model":cfg.Model,"think":cfg.Think,"supportsThink":supportsThinking(cfg),"profile":profileText(cfg)})
 	})
 	mux.HandleFunc("/api/chat",func(w http.ResponseWriter,r *http.Request){
-		var a struct{Messages []Message;Think,CPU,Route,Adapt bool}
+		var a struct{Messages []Message;Think,CPU,Route,Adapt bool;ChatID string;Expected map[string]string}
 		if e:=decode(w,r,&a);e!=nil||len(a.Messages)==0||len(a.Messages)>101{problem(w,fmt.Errorf("Invalid conversation."));return}
 		for _,m:=range a.Messages{if !contains([]string{"user","assistant"},m.Role){problem(w,fmt.Errorf("Invalid role."));return}}
 		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
-		requestCtx,requestCancel:=context.WithCancel(ctx);defer requestCancel()
+		if a.ChatID!=""{stores:=currentChatStorage();s.Lock();allowed:=s.historyHostAllowed;s.Unlock();if !allowed{stores.Local=""};state,e:=stores.inspect(a.ChatID);if e!=nil{problem(w,e);return};for _,origin:=range []string{"local","usb"}{if state.Tokens[origin]!=a.Expected[origin]{problem(w,fmt.Errorf("Conversation revision changed; reload before applying changes"));return}}}
+        requestCtx,requestCancel:=context.WithCancel(ctx);defer requestCancel()
 		stopRequest:=context.AfterFunc(r.Context(),requestCancel);defer stopRequest()
 		ctx=requestCtx
 		s.Lock();cfg,configured:=s.cfg,s.hasConfig;s.Unlock()
