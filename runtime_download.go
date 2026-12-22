@@ -1,5 +1,5 @@
 package main
-import("archive/tar";"archive/zip";"compress/gzip";"context";"fmt";"io";"net/http";"os";"path/filepath";"strings";"time")
+import("archive/tar";"archive/zip";"compress/gzip";"context";"fmt";"io";"net/http";"os";"path/filepath";"strings";"time";"github.com/klauspost/compress/zstd")
 // Resume only pinned content, then hash the entire result before extraction/use.
 func downloadVerified(ctx context.Context,url,path,hash string,size int64,report func(int64,int64))error{
  if !hashPattern.MatchString(hash)||size<=0{return fmt.Errorf("Invalid download integrity metadata")}
@@ -25,7 +25,7 @@ func extractRuntime(archive,destination string)error{
   if e=os.MkdirAll(filepath.Dir(p),0700);e!=nil{return e};f,e:=os.OpenFile(p,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0700);if e!=nil{return e};n,e:=io.CopyN(f,in,size);if e==nil&&n!=size{e=io.ErrUnexpectedEOF};if e==nil{e=f.Sync()};ce:=f.Close();if e==nil{e=ce};return e
  }
  if strings.HasSuffix(archive,".zip"){z,e:=zip.OpenReader(archive);if e!=nil{return e};defer z.Close();for _,a:=range z.File{in,e:=a.Open();if e!=nil{return e};e=write(a.Name,a.Mode(),int64(a.UncompressedSize64),in);in.Close();if e!=nil{return e}};return nil}
- f,e:=os.Open(archive);if e!=nil{return e};defer f.Close();gz,e:=gzip.NewReader(f);if e!=nil{return e};defer gz.Close();tr:=tar.NewReader(gz);type link struct{name,target string};var links []link
+ f,e:=os.Open(archive);if e!=nil{return e};defer f.Close();var compressed io.Reader;if strings.HasSuffix(archive,".zst"){decoder,e:=zstd.NewReader(f,zstd.WithDecoderConcurrency(1),zstd.WithDecoderMaxMemory(256<<20));if e!=nil{return e};defer decoder.Close();compressed=decoder}else{gz,e:=gzip.NewReader(f);if e!=nil{return e};defer gz.Close();compressed=gz};tr:=tar.NewReader(compressed);type link struct{name,target string};var links []link
  for{h,e:=tr.Next();if e==io.EOF{break};if e!=nil{return e}
  if h.Typeflag==tar.TypeSymlink||h.Typeflag==tar.TypeLink{target:=h.Linkname;if h.Typeflag==tar.TypeSymlink{target=filepath.Join(filepath.Dir(h.Name),target)};if filepath.IsAbs(target)||target==".."||strings.HasPrefix(filepath.Clean(target),".."+string(os.PathSeparator)){return fmt.Errorf("Unsafe runtime link")};links=append(links,link{h.Name,target});continue}
  if h.Typeflag!=tar.TypeReg&&h.Typeflag!=tar.TypeDir{return fmt.Errorf("Unsupported runtime archive entry")};if e=write(h.Name,h.FileInfo().Mode(),h.Size,tr);e!=nil{return e}}

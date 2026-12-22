@@ -28,6 +28,8 @@ jobs:
           LOCALAI_UPDATE_INTEGRATION: '1'
         run: go test -v -run 'TestPortableUpdateNativeRoundTrip|TestPackagedActivationNativeConsent' .
       - run: go vet ./...
+      - name: Data race detector
+        run: go test -race ./...
       - run: go build .
       - name: Simulated lifecycle integration (Linux)
         if: matrix.os == 'ubuntu-latest'
@@ -47,6 +49,16 @@ jobs:
           name: v46-mocked-ui-screenshots
           path: ${{ runner.temp }}/screenshots/
           if-no-files-found: ignore
+  dependency-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
   cross-build:
     runs-on: ubuntu-latest
     steps:
@@ -94,8 +106,12 @@ jobs:
           node scripts/test-standard-owned.cjs "$RUNNER_TEMP/standard-localai" "$root moved-é/runtime/ollama/linux-amd64/bin"
 
   real-windows-bootstrap:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel, ubuntu-24.04-arm]
     if: github.event_name == 'push'
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -103,11 +119,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Real Windows portable bootstrap and CPU inference
-        shell: pwsh
+      - name: Real native portable Ollama bootstrap and CPU inference
+        shell: bash
         run: |
           go build -ldflags '-X main.edition=universal' -o localai-ci.exe .
-          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
           node scripts/test-v46-windows-bootstrap.cjs localai-ci.exe
 
   real-llama:

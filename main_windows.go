@@ -320,6 +320,7 @@ func shortcut(target string) error {
 	return nil
 }
 func setup(ctx context.Context) error {
+ if universal(){q,cancel:=context.WithTimeout(ctx,3*time.Second);lock,e:=lockStorage(q,filepath.Join(appDir(),"mutation.lock"));cancel();if e!=nil{return fmt.Errorf("Another operation is running.")};defer lock.Close()}
  if universal()&&backendName()=="llama.cpp"{
   var meter transferMeter
   e:=installLlamaCandidate(ctx,selectedCandidate,selectedConfig,func(v any){
@@ -806,12 +807,14 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	return r
 }
 func main() {
+ if handleRuntimeGuardian(){return};if handlePortableModelInstall(){return}
  detectBootstrap();if e:=initPortable();e!=nil{if portableConsentCancelled(e){return};dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
 	if handlePortableUpdate(){return};if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return}
  defer stopPortableRuntime();defer stopLlama()
  if e:=initializeBackendUnlessTrial();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
 	loadLanguage()
 	if universal()&&(isPortable()||chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
+	if universal(){cleanup,ok:=nativeAnalyzerInstance();if !ok{return};defer cleanup()}
 	runtime.LockOSThread()
 	modeChat = len(os.Args) > 1 && os.Args[1] == "--chat"
 	wizardMode = universal() && !modeChat

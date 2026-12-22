@@ -4,7 +4,11 @@ type runtimePackage struct{Asset,Hash string;Size int64}
 const runtimeRelease="v0.40.25"
 func runtimeArchive() (runtimePackage,error){
  if runtime.GOOS=="windows"&&runtime.GOARCH=="amd64"{return runtimePackage{"ollama-windows-amd64.zip","200af8fb0c11526e1f35fff6302edd18908e571da77d30a228eeed49a73b0ec1",1808745969},nil}
- return runtimePackage{},fmt.Errorf("Portable runtime bootstrap is not supported on %s",platformKey())
+ switch platformKey(){
+ case "linux-amd64":return runtimePackage{"ollama-linux-amd64.tar.zst","48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99",1756992961},nil
+ case "linux-arm64":return runtimePackage{"ollama-linux-arm64.tar.zst","cdc2e8b70f6550fc42979eafc2dc1b8d1d2ed9343f430660696bb0a81027c373",1822796688},nil
+ case "darwin-amd64","darwin-arm64":return runtimePackage{"ollama-darwin.tgz","156f23311c9c6fe4c103f9f8dcbb9333856993d670991ab77205cfe23eadd988",195338844},nil
+ };return runtimePackage{},fmt.Errorf("Portable runtime bootstrap is not supported on %s",platformKey())
 }
 func validatePortableTarget(path string,need int64)(string,error){
  if !filepath.IsAbs(path){return "",fmt.Errorf("Select an absolute portable directory")};path=filepath.Clean(path)
@@ -27,13 +31,14 @@ func installRuntime(ctx context.Context,root string,p runtimePackage,report func
  if e:=downloadVerified(ctx,"https://github.com/ollama/ollama/releases/download/"+runtimeRelease+"/"+p.Asset,archive,p.Hash,p.Size,func(n,total int64){now:=time.Now();meter.sample(now,n,total);report(map[string]any{"status":"Downloading portable runtime","percent":pct(n,total),"detail":bytesText(n)+" / "+bytesText(total)+" · "+meter.status(now)})});e!=nil{return e}
  dir:=filepath.Join(root,"runtime","ollama",platformKey());stage:=dir+".stage"
  if e:=os.RemoveAll(stage);e!=nil{return e};if e:=extractRuntime(archive,stage);e!=nil{return e}
- if st,e:=os.Stat(filepath.Join(stage,"ollama.exe"));e!=nil||!st.Mode().IsRegular(){return fmt.Errorf("Portable runtime executable missing")}
+ exe:="ollama";if runtime.GOOS=="windows"{exe+=".exe"}else if runtime.GOOS=="linux"{exe=filepath.Join("bin",exe)};if e:=runtimeBinaryCompatible(filepath.Join(stage,exe));e!=nil{return e}
  if e:=atomicWrite(filepath.Join(stage,"archive-sha256.txt"),[]byte(p.Hash+"  "+p.Asset+"\n"));e!=nil{return e}
- if e:=os.RemoveAll(dir);e!=nil{return e};return os.Rename(stage,dir)
+ return promoteRuntime(stage,dir)
 }
-func installPortable(ctx context.Context,destination string,migration migrationRequest,report func(map[string]any)) (string,error){
+func installPortable(ctx context.Context,destination string,migration migrationRequest,report func(map[string]any)) (string,error){return installPortableWithModel(ctx,destination,migration,nil,report)}
+func installPortableWithModel(ctx context.Context,destination string,migration migrationRequest,model *portableModelRequest,report func(map[string]any)) (string,error){
  if isPortable(){return "",fmt.Errorf("Create Portable Edition from Standard Edition")}
- var p runtimePackage;var e error;required:=int64(512<<20);if backendName()=="ollama"{p,e=runtimeArchive();if e!=nil{return "",e};required=p.Size*4}else{if _,e=llamaDistribution();e!=nil{return "",e}};files,e:=collectMigration(migration);if e!=nil{return "",e};need:=required+migrationSize(files)
+ var p runtimePackage;var e error;required:=int64(512<<20);if backendName()=="ollama"{p,e=runtimeArchive();if e!=nil{return "",e};required=p.Size*4}else{if _,e=llamaDistribution();e!=nil{return "",e}};files,e:=collectMigration(migration);if e!=nil{return "",e};need:=required+migrationSize(files);if model!=nil{need+=int64(model.Candidate.Size*(1<<30)*2)}
  if migration.Resume{resumeRoot:=filepath.Join(filepath.Clean(destination),"LocalAI-Portable");for _,f:=range files{dst:=filepath.Join(resumeRoot,f.Relative);expected:=f.Hash;if expected==""{expected,_=fullDigest(ctx,f.Source)};if got,e:=fullDigest(ctx,dst);e==nil&&got==expected{need-=f.Size}else if st,e:=os.Stat(dst+".localai-partial");e==nil&&st.Mode().IsRegular()&&st.Size()<=f.Size{need-=st.Size()}}}
  root,identity,e:=preparePortableDestination(destination,need,migration.Resume);if e!=nil{return "",e}
  // No portable marker until the application and verified runtime are complete.
@@ -45,6 +50,7 @@ func installPortable(ctx context.Context,destination string,migration migrationR
  // automatically from host history or memories.
  if _,e=os.Stat(filepath.Join(root,"data","language.txt"));os.IsNotExist(e){if e=atomicWrite(filepath.Join(root,"data","language.txt"),[]byte(languageID()));e!=nil{return root,e}}
  if e=atomicWrite(filepath.Join(root,"data","backend.txt"),[]byte(backendName()));e!=nil{return root,e}
+ if e=writePortableLaunchers(root);e!=nil{return root,e};if model!=nil{if e=installPortableSelected(ctx,root,*model,report);e!=nil{return root,e}}
  b,_:=json.Marshal(portableManifest{1,identity.ID});if e=atomicWrite(filepath.Join(root,portableMarker),b);e!=nil{return root,e};identity.State="complete";raw,_:=json.Marshal(identity);if e=atomicWrite(filepath.Join(root,"installation.json"),raw);e!=nil{return root,e}
  return root,nil
 }

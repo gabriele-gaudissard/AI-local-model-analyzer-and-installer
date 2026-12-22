@@ -64,6 +64,7 @@ func stream(w http.ResponseWriter)func(any){
 	enc:=json.NewEncoder(w);return func(v any){if m,ok:=v.(map[string]any);ok{if raw,ok:=m["error"].(string);ok{m["technical"]=raw;m["error"]=localizedError(raw)}};_ = enc.Encode(v);if f,ok:=w.(http.Flusher);ok{f.Flush()}}
 }
 func webMain(chatOnly bool){
+ applicationRole="analyzer";if chatOnly{applicationRole="chat"}
  lock,instancePath,err:=claimInstance(chatOnly);if err!=nil{fmt.Fprintln(os.Stderr,err);return};if lock==nil{return};defer lock.Close();defer os.Remove(instancePath)
  lifecycle:=newLifecycle(time.Now());exit:=make(chan struct{});var once sync.Once
  requestExit:=func(){once.Do(func(){lifecycle.close();close(exit)})}
@@ -73,6 +74,7 @@ func webMain(chatOnly bool){
 	s:=&session{historyHostAllowed:!isPortable(),historyDestination:"local"};if isPortable(){s.historyDestination="usb"};if b,e:=os.ReadFile(filepath.Join(appDir(),"history-destination.txt"));e==nil{p:=strings.TrimSpace(string(b));if contains([]string{"local","usb","ask"},p){s.historyDestination=p}}
 	if cfg,e:=readSavedConfig();e==nil{s.cfg=cfg;s.hasConfig=true};if chatOnly{if raw,e:=os.ReadFile(filepath.Join(appDir(),"chat-model.txt"));e==nil&&len(raw)<512{if c,ok:=savedProfile(string(raw));ok{s.cfg=c;s.hasConfig=true}}}
 	mux:=http.NewServeMux()
+ mux.HandleFunc("/api/runtime/release",func(w http.ResponseWriter,r *http.Request){s.Lock();defer s.Unlock();if s.busy{problem(w,fmt.Errorf("Another operation is running."));return};stopLlama();jsonOut(w,map[string]bool{"ok":true})})
  mux.HandleFunc("/api/instance",func(w http.ResponseWriter,r *http.Request){jsonOut(w,map[string]bool{"ok":true})})
  mux.HandleFunc("/api/heartbeat",func(w http.ResponseWriter,r *http.Request){var a struct{Tab string; Closed bool};if e:=decode(w,r,&a);e!=nil||!lifecycle.touch(a.Tab,a.Closed,time.Now()){http.Error(w,"Invalid session",400);return};jsonOut(w,map[string]bool{"ok":true})})
  mux.HandleFunc("/api/prepare-removal",func(w http.ResponseWriter,r *http.Request){
@@ -118,10 +120,11 @@ func webMain(chatOnly bool){
     })
     registerSuite(mux,s,chatOnly);registerBackend(mux,s);registerLlamaModels(mux,s)
  if !chatOnly{
+ registerPortablePreflight(mux,s)
  mux.HandleFunc("/api/portable/pick",func(w http.ResponseWriter,r *http.Request){path,e:=pickPortableDirectory();if e!=nil{problem(w,e);return};jsonOut(w,map[string]string{"path":path})})
  mux.HandleFunc("/api/portable/create",func(w http.ResponseWriter,r *http.Request){
- var a struct{Destination string;Migration migrationRequest;AcceptedExperimental bool};if e:=decode(w,r,&a);e!=nil{problem(w,e);return};ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done();send:=stream(w)
- if !a.AcceptedExperimental{send(map[string]any{"error":"Portable experimental notice must be accepted"});return};root,e:=installPortable(ctx,a.Destination,a.Migration,func(v map[string]any){send(v)});if e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};if e=launchPortable(root);e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};send(map[string]any{"done":true,"path":root,"status":"Portable Edition created"})
+ var a struct{Destination string;Migration migrationRequest;AcceptedExperimental bool;InstallSelected bool;Index int;Tag string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return};ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done();send:=stream(w)
+ if !a.AcceptedExperimental{send(map[string]any{"error":"Portable experimental notice must be accepted"});return};var selected *portableModelRequest;if a.InstallSelected{s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();send(map[string]any{"error":"Select a live-verified candidate."});return};candidate:=s.candidates[a.Index];selected=&portableModelRequest{candidate,personalizedConfig(candidate,s.use,s.priority,s.hardware)};s.Unlock()};root,e:=installPortableWithModel(ctx,a.Destination,a.Migration,selected,func(v map[string]any){send(v)});if e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};if e=launchPortable(root);e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};send(map[string]any{"done":true,"path":root,"status":"Portable Edition created"})
  })
  }
  var memories *memoryManager;if chatOnly{memories=newMemoryManager();memories.register(mux,s);registerConversations(mux,s)}

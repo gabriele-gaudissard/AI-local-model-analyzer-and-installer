@@ -50,10 +50,15 @@ func mergeMemory(stores []memoryStore)memoryView{
  v.Entries=grouped;return v
 }
 func transferMemory(src,dst memoryStore,id,revision string,move bool)error{
+ if src.Dir==dst.Dir{return fmt.Errorf("Choose a different storage location")};if e:=src.check();e!=nil{return e};if e:=dst.check();e!=nil{return e}
+ ctx,cancel:=context.WithTimeout(context.Background(),3*time.Second);defer cancel()
+ dirs:=[]string{src.Dir,dst.Dir};sort.Strings(dirs);var held []*os.File;defer func(){for _,f:=range held{f.Close()}}()
+ for _,dir:=range dirs{f,e:=lockStorage(ctx,filepath.Join(dir,"write.lock"));if e!=nil{return e};held=append(held,f)}
+
  r,e:=src.read(id);if e!=nil{return e};if r.Deleted{if move&&r.Parent==revision{if target,e:=dst.read(id);e==nil&&!target.Deleted&&target.Revision==revision{return nil}};return fmt.Errorf("Memory changed; refresh and try again")};if r.Revision!=revision{return fmt.Errorf("Memory changed; refresh and try again")}
- current,e:=dst.read(id);if e==nil{if current.Deleted||current.Fingerprint!=r.Fingerprint{return fmt.Errorf("Memory conflict; resolve before copying")}}else if os.IsNotExist(e){if e=dst.write(r,"");e!=nil{return e}}else{return e}
+ current,e:=dst.read(id);if e==nil{if current.Deleted||current.Fingerprint!=r.Fingerprint{return fmt.Errorf("Memory conflict; resolve before copying")}}else if os.IsNotExist(e){if e=dst.writeLocked(r,"");e!=nil{return e}}else{return e}
  verified,e:=dst.read(id);if e!=nil||verified.Deleted||verified.Fingerprint!=r.Fingerprint{return fmt.Errorf("Memory verification failed")}
- if move{t,e:=reviseMemory(r,"",r.Category,true);if e!=nil{return e};return src.write(t,r.Revision)};return nil
+ if move{t,e:=reviseMemory(r,"",r.Category,true);if e!=nil{return e};return src.writeLocked(t,r.Revision)};return nil
 }
 func words(s string)map[string]bool{m:=map[string]bool{};for _,w:=range strings.FieldsFunc(strings.ToLower(s),func(r rune)bool{return !unicode.IsLetter(r)&&!unicode.IsNumber(r)}){if len([]rune(w))>=3{m[w]=true}};return m}
 func retrieveMemory(v memoryView,query string,budget int)string{

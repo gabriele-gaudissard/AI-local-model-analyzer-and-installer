@@ -13,11 +13,12 @@ func startOwnedRuntime(ctx context.Context)error{
  q,cancel:=context.WithTimeout(ctx,750*time.Millisecond);defer cancel()
  lock,e:=lockStorage(q,filepath.Join(managedRuntimeRoot(),"runtime","engine.lock"));if e!=nil{return fmt.Errorf("Portable runtime is in use by another application")}
  exe:=ownRuntimeExecutable();if st,e:=os.Stat(exe);e!=nil||!st.Mode().IsRegular(){lock.Close();return fmt.Errorf("Bundled Ollama runtime is missing for %s",platformKey())}
+ if e=runtimeBinaryCompatible(exe);e!=nil{lock.Close();return e}
  for _,d:=range []string{"models","cache","temp","logs","runtime-home"}{if e:=os.MkdirAll(filepath.Join(managedRuntimeRoot(),d),0700);e!=nil{lock.Close();return e}}
  ln,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{lock.Close();return e};addr:=ln.Addr().String();ln.Close()
  c:=exec.Command(exe,"serve");configureOwnedProcess(c);c.Dir=filepath.Dir(exe);c.Env=ownedRuntimeEnv(addr)
  log,e:=os.OpenFile(filepath.Join(managedRuntimeRoot(),"logs","ollama.log"),os.O_CREATE|os.O_APPEND|os.O_WRONLY,0600);if e!=nil{lock.Close();return e};c.Stdout=log;c.Stderr=log
- if e=c.Start();e!=nil{log.Close();lock.Close();return e};tree,e:=ownProcess(c);if e!=nil{_ = c.Process.Kill();_ = c.Wait();log.Close();lock.Close();setEngineURL("");return e};runtimeTree=tree;runtimeProcess=c;runtimeLock=lock;runtimeDone=make(chan struct{});done:=runtimeDone;setEngineURL("http://"+addr)
+ tree,e:=startGuardedRuntime(c);if e!=nil{log.Close();lock.Close();setEngineURL("");return e};runtimeTree=tree;runtimeProcess=c;runtimeLock=lock;runtimeDone=make(chan struct{});done:=runtimeDone;setEngineURL("http://"+addr)
  go func(){_ = c.Wait();_ = log.Close();close(done)}()
  deadline:=time.Now().Add(time.Minute)
  for time.Now().Before(deadline){select{case <-ctx.Done():stopPortableRuntimeLocked();return ctx.Err();case <-done:stopPortableRuntimeLocked();return fmt.Errorf("Portable runtime exited; inspect portable logs");case <-time.After(200*time.Millisecond):if ready(){return nil}}}

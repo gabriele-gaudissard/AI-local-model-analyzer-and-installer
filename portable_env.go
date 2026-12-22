@@ -21,13 +21,13 @@ func findPortableRoot(executable string)(string,portableManifest,error){
 func initPortable()error{
  if bootstrapRoot!=""{return nil}
  exe,e:=os.Executable();if e!=nil{return e}
- root,m,e:=findPortableRoot(exe);if e!=nil{return e};portableRoot=root;portableIdentity=m.ID
+ root,m,e:=findPortableRoot(exe);if e!=nil{return e};if root==""&&strings.HasPrefix(strings.ToLower(filepath.Base(exe)),"localai-portable"){return fmt.Errorf("Portable storage marker is missing; restore the installation marker before launching")};portableRoot=root;portableIdentity=m.ID
  if m.ID=="template"{language,e:=confirmPortablePackage();if e!=nil{return e};id,e:=newConversationID();if e!=nil{return e};raw,_:=json.Marshal(portableManifest{1,id});if e=atomicWrite(filepath.Join(root,portableMarker),raw);e!=nil{return e};portableIdentity=id;if e=atomicWrite(filepath.Join(root,"data","language.txt"),[]byte(language));e!=nil{return e}}
  return nil
 }
 func isPortable()bool{return portableRoot!=""}
 func verifyPortablePresence()error{
- if !isPortable(){return nil};raw,e:=os.ReadFile(filepath.Join(portableRoot,portableMarker));if e!=nil{return fmt.Errorf("Portable storage is unavailable: %w",e)};var m portableManifest;if json.Unmarshal(raw,&m)!=nil||m.Schema!=1||m.ID!=portableIdentity{return fmt.Errorf("Portable storage is unavailable")};return nil
+ if !isPortable(){return nil};if portableInstalling{return nil};raw,e:=os.ReadFile(filepath.Join(portableRoot,portableMarker));if e!=nil{return fmt.Errorf("Portable storage is unavailable: %w",e)};var m portableManifest;if json.Unmarshal(raw,&m)!=nil||m.Schema!=1||m.ID!=portableIdentity{return fmt.Errorf("Portable storage is unavailable")};return nil
 }
 func portableExecutable(root string)string{n:="LocalAI-Portable";if runtime.GOOS=="windows"{n+=".exe"};return filepath.Join(root,"launchers",platformKey(),n)}
 func portableModels()string{return filepath.Join(portableRoot,"models")}

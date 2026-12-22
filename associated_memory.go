@@ -39,10 +39,12 @@ func(m *memoryManager)saveAssociated(ctx context.Context,s *session,r memoryReco
  state,e:=c.inspect(chatID);if e!=nil{return e};if state.Pending||state.Deleted||!state.Applied.Local&&!state.Applied.USB{return fmt.Errorf("Save the conversation before associating memory")}
  if !memoryHasChat(r,chatID){r.ConversationIDs=append(r.ConversationIDs,chatID)};r.Schema=2
  for _,origin:=range []string{"local","usb"}{if !state.Applied.has(origin){continue};if _,e=m.store(origin);e!=nil{return e}}
+ memoryDirs:=[]string{};for _,origin:=range []string{"local","usb"}{if state.Applied.has(origin)||sourceOrigin==origin{store,e:=m.store(origin);if e!=nil{return e};memoryDirs=append(memoryDirs,store.Dir)}};sort.Strings(memoryDirs)
+ for _,dir:=range memoryDirs{f,e:=lockStorage(ctx,filepath.Join(dir,"write.lock"));if e!=nil{return e};locks=append(locks,f)}
  // Write the already-authorized source mutation once, then fill missing copies.
- if sourceOrigin!=""{src,e:=m.store(sourceOrigin);if e!=nil{return e};if e=src.write(r,expected);e!=nil{return e}}
+ if sourceOrigin!=""{src,e:=m.store(sourceOrigin);if e!=nil{return e};if e=src.writeLocked(r,expected);e!=nil{return e}}
  for _,origin:=range []string{"local","usb"}{if !state.Applied.has(origin){continue};store,_:=m.store(origin);old,e:=store.read(r.ID)
-  if e==nil{if old.Deleted||old.Fingerprint!=r.Fingerprint{return fmt.Errorf("Associated memory conflict; resolve it in Memory Manager before transfer")};if !memoryHasChat(old,chatID){next,e:=reviseMemory(old,old.Content,old.Category,false);if e!=nil{return e};next.ConversationIDs=append(next.ConversationIDs,chatID);if e=store.write(next,old.Revision);e!=nil{return e}}}else if os.IsNotExist(e){if e=store.write(r,"");e!=nil{return e}}else{return e}
+  if e==nil{if old.Deleted||old.Fingerprint!=r.Fingerprint{return fmt.Errorf("Associated memory conflict; resolve it in Memory Manager before transfer")};if !memoryHasChat(old,chatID){next,e:=reviseMemory(old,old.Content,old.Category,false);if e!=nil{return e};next.ConversationIDs=append(next.ConversationIDs,chatID);if e=store.writeLocked(next,old.Revision);e!=nil{return e}}}else if os.IsNotExist(e){if e=store.writeLocked(r,"");e!=nil{return e}}else{return e}
  }
  return nil
 }

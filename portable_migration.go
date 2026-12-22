@@ -3,7 +3,7 @@ package main
 import(
  "context";"crypto/sha256";"encoding/hex";"encoding/json";"fmt";"io";"os";"path/filepath";"regexp";"runtime";"sort";"strings";"time"
 )
-type migrationRequest struct{Models,Settings,History,Memories,Resume bool;ModelDirectory string;ManifestPaths []string}
+type migrationRequest struct{Models,Settings,History,Memories,Resume,SelectionExplicit bool;ModelNames []string;ModelDirectory string;ManifestPaths []string}
 type migrationFile struct{Source,Relative,Hash string;Size int64}
 var blobDigest=regexp.MustCompile("^sha256:[a-f0-9]{64}$")
 func hostModelDir()string{if p:=os.Getenv("OLLAMA_MODELS");filepath.IsAbs(p){return p};home,e:=os.UserHomeDir();if e!=nil{return ""};return filepath.Join(home,".ollama","models")}
@@ -19,11 +19,17 @@ func collectMigration(req migrationRequest)([]migrationFile,error){
  walk:=func(root,sub,dest string)error{p:=filepath.Join(root,sub);if _,e:=os.Stat(p);os.IsNotExist(e){return nil};return filepath.WalkDir(p,func(path string,d os.DirEntry,e error)error{if e!=nil{return e};if d.IsDir(){if sub=="memory"&&d.Name()=="backups"{return filepath.SkipDir};return nil};if !strings.HasSuffix(path,".json"){return nil};if sub=="memory"{raw,e:=os.ReadFile(path);if e!=nil{return e};var m memoryRecord;if json.Unmarshal(raw,&m)!=nil||!validMemory(m){return fmt.Errorf("Invalid memory migration record")};if m.Deleted{return nil}};rel,e:=filepath.Rel(root,path);if e!=nil{return e};return add(root,rel,filepath.Join(dest,rel),"")})}
  if req.Models&&backendName()=="llama.cpp"{
   root:=filepath.Join(appDir(),"gguf");if req.ModelDirectory!=""{root=req.ModelDirectory};entries,e:=os.ReadDir(root);if e!=nil{return nil,e}
-  for _,f:=range entries{if f.IsDir(){continue};if strings.HasSuffix(f.Name(),".gguf"){hash:=strings.TrimSuffix(f.Name(),".gguf");if !hashPattern.MatchString(hash){return nil,fmt.Errorf("Invalid GGUF model filename")};if e=add(root,f.Name(),filepath.Join("data","gguf",f.Name()),hash);e!=nil{return nil,e}}else if strings.HasSuffix(f.Name(),".json"){if e=add(root,f.Name(),filepath.Join("data","gguf",f.Name()),"");e!=nil{return nil,e}}}
+  selected:=map[string]bool{};found:=map[string]bool{};for _,name:=range req.ModelNames{selected[name]=true};if req.SelectionExplicit&&len(selected)==0{return nil,fmt.Errorf("Select at least one installed model")}
+  for _,f:=range entries{if f.IsDir()||!strings.HasSuffix(f.Name(),".json"){continue};raw,e:=os.ReadFile(filepath.Join(root,f.Name()));if e!=nil{return nil,e};var m ggufModel
+   if len(raw)>1<<20||json.Unmarshal(raw,&m)!=nil||!hashPattern.MatchString(m.Hash)||m.File!=m.Hash+".gguf"{return nil,fmt.Errorf("Invalid GGUF model registry")};if len(selected)>0&&!selected[m.Name]{continue};found[m.Name]=true
+   if e=add(root,m.File,filepath.Join("data","gguf",m.File),m.Hash);e!=nil{return nil,e};if e=add(root,f.Name(),filepath.Join("data","gguf",f.Name()),digest(raw));e!=nil{return nil,e}
+   if m.ProjectorFile!=""{if !hashPattern.MatchString(m.ProjectorHash)||m.ProjectorFile!=m.ProjectorHash+".gguf"{return nil,fmt.Errorf("Invalid GGUF projector registry")};if e=add(root,m.ProjectorFile,filepath.Join("data","gguf",m.ProjectorFile),m.ProjectorHash);e!=nil{return nil,e}}
+  };for name:=range selected{if !found[name]{return nil,fmt.Errorf("Selected model missing: %s",name)}}
+
  }
  if req.Models&&backendName()!="llama.cpp"{
   root:=req.ModelDirectory;if root==""{root=hostModelDir()};if !filepath.IsAbs(root){return nil,fmt.Errorf("Invalid model storage directory")};root=filepath.Clean(root);if resolved,e:=filepath.EvalSymlinks(root);e==nil{root=resolved}else{return nil,e}
-  selected:=map[string]bool{};for _,p:=range req.ManifestPaths{selected[filepath.ToSlash(filepath.Clean(p))]=true};found:=map[string]bool{}
+  if req.SelectionExplicit&&len(req.ManifestPaths)==0{return nil,fmt.Errorf("Select at least one installed model")};selected:=map[string]bool{};for _,p:=range req.ManifestPaths{selected[filepath.ToSlash(filepath.Clean(p))]=true};found:=map[string]bool{}
   e:=filepath.WalkDir(filepath.Join(root,"manifests"),func(path string,d os.DirEntry,e error)error{
    if e!=nil{return e};if d.IsDir(){return nil};rel,e:=filepath.Rel(root,path);if e!=nil{return e};if len(selected)>0&&!selected[filepath.ToSlash(rel)]{return nil};found[filepath.ToSlash(rel)]=true
    src,st,e:=regularBelow(root,rel);if e!=nil||st.Size()>2<<20{return fmt.Errorf("Invalid model manifest")};raw,e:=os.ReadFile(src);if e!=nil{return e}
@@ -34,7 +40,7 @@ func collectMigration(req migrationRequest)([]migrationFile,error){
   });if e!=nil{return nil,e};for p:=range selected{if !found[p]{return nil,fmt.Errorf("Selected model manifest missing: %s",p)}}
  }
  host:=hostAppDir()
- if req.Settings{for _,p:=range []string{"config.json","language.txt","chat-model.txt"}{if _,e:=os.Stat(filepath.Join(host,p));e==nil{if e=add(host,p,filepath.Join("data",p),"");e!=nil{return nil,e}}};for _,p:=range []string{"profiles","recommended"}{if e:=walk(host,p,"data");e!=nil{return nil,e}}}
+ if req.Settings{for _,p:=range []string{"config.json","language.txt","chat-model.txt","auto-update.txt","acceleration.txt"}{if _,e:=os.Stat(filepath.Join(host,p));e==nil{if e=add(host,p,filepath.Join("data",p),"");e!=nil{return nil,e}}};for _,p:=range []string{"profiles","recommended"}{if e:=walk(host,p,"data");e!=nil{return nil,e}}}
  if req.History{if e:=walk(host,"history","data");e!=nil{return nil,e}}
  if req.Memories{if e:=walk(host,"memory","data");e!=nil{return nil,e}}
  // Complete blobs before publishing manifests.
