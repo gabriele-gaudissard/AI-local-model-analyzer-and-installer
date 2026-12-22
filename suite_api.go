@@ -32,7 +32,7 @@ func importGGUF(ctx context.Context,path,name string,report func(string))error{
  digest:="sha256:"+hex.EncodeToString(h.Sum(nil))
  if _,e=f.Seek(0,0);e!=nil{return e}
  report("Importing GGUF...")
- req,e:=http.NewRequestWithContext(ctx,"POST",engineURL()+"/api/blobs/"+digest,f);if e!=nil{return e};req.ContentLength=st.Size();req.Header.Set("Content-Type","application/octet-stream")
+ if e:=checkPortableLease(ctx);e!=nil{return e};req,e:=http.NewRequestWithContext(ctx,"POST",engineURL()+"/api/blobs/"+digest,f);if e!=nil{return e};req.ContentLength=st.Size();req.Header.Set("Content-Type","application/octet-stream")
  r,e:=localClient.Do(req);if e!=nil{return e}
  r.Body.Close();if r.StatusCode>=300{return fmt.Errorf("Ollama HTTP %d: blob upload",r.StatusCode)}
  if engineHas(ctx,name){return fmt.Errorf("Model already installed")}

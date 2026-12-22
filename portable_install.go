@@ -56,4 +56,4 @@ func installPortable(ctx context.Context,destination string,migration migrationR
  id,e:=newConversationID();if e!=nil{return root,e};b,_:=json.Marshal(portableManifest{1,id});if e=atomicWrite(filepath.Join(root,portableMarker),b);e!=nil{return root,e}
  return root,nil
 }
-func launchPortable(root string)error{c:=exec.Command(portableExecutable(root),"--advisor");configureUpdateProcess(c);if e:=c.Start();e!=nil{return e};return c.Process.Release()}
+func launchPortable(root string)error{args:=[]string{"--advisor"};if contains(os.Args,"--no-browser"){args=append(args,"--no-browser")};c:=exec.Command(portableExecutable(root),args...);configureUpdateProcess(c);if e:=c.Start();e!=nil{return e};return c.Process.Release()}

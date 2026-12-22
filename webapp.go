@@ -141,11 +141,12 @@ func webMain(chatOnly bool){
 		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
 		s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();problem(w,fmt.Errorf("Select a live-verified candidate."));return};candidate:=s.candidates[a.Index];cfg:=personalizedConfig(candidate,s.use,s.priority,s.hardware);s.Unlock()
 		send:=stream(w);send(map[string]any{"status":"Checking Ollama..."})
-  if isPortable(){free,fs,e:=portableDisk(portableRoot);if e!=nil||free<uint64(candidate.Size*(1<<30)*1.15)||strings.EqualFold(fs,"FAT32"){send(map[string]any{"error":"Insufficient portable storage or unsupported filesystem"});return}}
+
 		if e:=portableOllama(ctx);e!=nil{send(map[string]any{"error":e.Error()});return}
 		modelName=cfg.Model
 		var m transferMeter;var largest int64;var digest string
 		if !installed(ctx){
+ if isPortable(){free,fs,e:=portableDisk(portableRoot);if e!=nil||free<uint64(candidate.Size*(1<<30)*1.15)||strings.EqualFold(fs,"FAT32"){send(map[string]any{"error":"Insufficient portable storage or unsupported filesystem"});return}}
 			send(map[string]any{"status":"Rechecking selected GGUF metadata..."})
 			if e:=recheckCandidate(ctx,candidate);e!=nil{send(map[string]any{"error":e.Error()});return}
 			e:=pullResilient(ctx,func(p PullEvent){
@@ -166,7 +167,7 @@ func webMain(chatOnly bool){
 		send(map[string]any{"status":status,"percent":100,"done":true,"model":cfg.Model,"think":cfg.Think,"supportsThink":supportsThinking(cfg),"profile":profileText(cfg)})
 	})
 	mux.HandleFunc("/api/chat",func(w http.ResponseWriter,r *http.Request){
-		var a struct{Messages []Message;Think,CPU,Route bool}
+		var a struct{Messages []Message;Think,CPU,Route,Adapt bool}
 		if e:=decode(w,r,&a);e!=nil||len(a.Messages)==0||len(a.Messages)>101{problem(w,fmt.Errorf("Invalid conversation."));return}
 		for _,m:=range a.Messages{if !contains([]string{"user","assistant"},m.Role){problem(w,fmt.Errorf("Invalid role."));return}}
 		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
@@ -183,6 +184,7 @@ func webMain(chatOnly bool){
 		if e:=portableOllama(ctx);e!=nil{send(map[string]any{"error":e.Error()});return}
 		if a.Route&&imageCount==0{if rows,e:=listEngine(ctx,"/api/tags");e==nil{if name:=routeModel(a.Messages[len(a.Messages)-1].Content,cfg,rows);name!=cfg.Model{cfg=chooseProfile(ctx,name);cfg.Think=a.Think&&supportsThinking(cfg);if a.CPU{z:=0;cfg.Options.NumGPU=&z}}}}
         if e:=checkLocalModel(ctx,cfg.Model);e!=nil{send(map[string]any{"error":e.Error()});return}
+        if isPortable()&&a.Adapt{var size int64;if rows,e:=listEngine(ctx,"/api/tags");e==nil{for _,m:=range rows{if m.Name==cfg.Model{size=m.Size;break}}};var warning string;cfg,warning=adaptPortableProfile(cfg,portableHardware(),size);if warning!=""{send(map[string]any{"warning":warning})}}
         send(map[string]any{"model":cfg.Model})
         e:=chat(ctx,cfg,injectMemory(cfg,a.Messages,memories),func(v ChatEvent){send(map[string]any{"content":v.Message.Content,"thinking":v.Message.Thinking,"done":v.Done,"evalCount":v.EvalCount,"evalDuration":v.EvalDuration})})
 		if e!=nil{send(map[string]any{"error":normalizeUI(e.Error())})}

@@ -84,7 +84,7 @@ func saveConfig(c Config) error {
 var localClient = &http.Client{CheckRedirect:func(req *http.Request, via []*http.Request)error{return http.ErrUseLastResponse},Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext, ResponseHeaderTimeout: 2 * time.Minute, IdleConnTimeout: 90 * time.Second}}
 
 func api(ctx context.Context, method, path string, payload any) (*http.Response, error) {
-	if isPortable(){if e:=verifyPortablePresence();e!=nil{return nil,e};if engineURL()==""{return nil,fmt.Errorf("Portable runtime is not responding")}}
+	if isPortable(){if e:=verifyPortablePresence();e!=nil{return nil,e};if engineURL()==""{return nil,fmt.Errorf("Portable runtime is not responding")};if e:=checkPortableLease(ctx);e!=nil{return nil,e}}
 	var body io.Reader
 	if payload != nil {
 		b, e := json.Marshal(payload)

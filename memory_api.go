@@ -33,6 +33,10 @@ func(m *memoryManager)register(mux *http.ServeMux,s *session){
    n,e=reviseMemory(n,a.Content,a.Category,a.Action=="delete");if fail(e)||fail(store.write(n,a.Revision)){return}
   case "copy","move":
    if a.Destination==origin{problem(w,fmt.Errorf("Choose a different storage location"));return};dest,e:=m.store(a.Destination);if fail(e)||fail(transferMemory(store,dest,a.ID,a.Revision,a.Action=="move")){return}
+  case "restore":
+   if !conversationID.MatchString(a.ID)||!conversationID.MatchString(a.Revision){problem(w,fmt.Errorf("Invalid memory ID"));return}
+   prior,e:=os.ReadFile(filepath.Join(store.Dir,"backups",a.ID+"-"+a.Revision+".json"));if fail(e){return};var saved memoryRecord;if len(prior)>32768||json.Unmarshal(prior,&saved)!=nil||saved.ID!=a.ID||saved.Revision!=a.Revision||!validMemory(saved){problem(w,fmt.Errorf("Invalid memory record"));return};current,e:=store.read(a.ID);if fail(e){return}
+   n,e:=reviseMemory(current,saved.Content,saved.Category,saved.Deleted);if fail(e)||fail(store.write(n,current.Revision)){return}
   case "import":
    if len(a.Records)>200{problem(w,fmt.Errorf("Invalid memory record"));return};for _,r:=range a.Records{if !validMemory(r)||r.Deleted{problem(w,fmt.Errorf("Invalid memory record"));return};if _,e:=store.read(r.ID);!os.IsNotExist(e){problem(w,fmt.Errorf("Memory conflict; resolve before copying"));return}}
    for _,r:=range a.Records{if fail(store.write(r,"")){return}}

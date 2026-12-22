@@ -722,6 +722,7 @@ func tick() {
 		}
 	}
 }
+var moveNativeMemory = syscall.NewLazyDLL("kernel32.dll").NewProc("RtlMoveMemory")
 func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	switch msg {
 	case wmSize:
@@ -729,7 +730,8 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		return 0
 	case 0x24: // WM_GETMINMAXINFO
 		if l != 0 {
-			p := (*[10]int32)(unsafe.Pointer(l))
+			var p [10]int32
+			moveNativeMemory.Call(uintptr(unsafe.Pointer(&p[0])), l, unsafe.Sizeof(p))
 			if wizardMode {
 				p[6] = 820
 				p[7] = 720
@@ -740,6 +742,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				p[6] = 620
 				p[7] = 475
 			}
+			moveNativeMemory.Call(l, uintptr(unsafe.Pointer(&p[0])), unsafe.Sizeof(p))
 		}
 		return 0
 	case wmTimer:
