@@ -39,6 +39,14 @@ func TestStablePublicationKeepsVerificationAndPreviousReleaseGuards(t *testing.T
 			t.Errorf("stable publication lost guard %q", required)
 		}
 	}
+	start := strings.Index(s, "\n  publish:\n")
+	if start < 0 {
+		t.Fatal("stable publication job is missing")
+	}
+	jobHeader := strings.SplitN(s[start:], "\n    steps:", 2)[0] + "\n"
+	if !strings.Contains(jobHeader, "\n      actions: read\n") || !strings.Contains(jobHeader, "\n      contents: write\n") {
+		t.Fatal("publisher needs read access to verified Actions artifacts and write access to new release contents")
+	}
 	if strings.Contains(s, "--clobber") {
 		t.Fatal("stable publication must never replace existing release assets")
 	}

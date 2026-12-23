@@ -138,3 +138,20 @@ queued and was retried once. These statuses are historical, not verification of
 this successor. Finish exact-head checks, then ready/merge the existing PR and
 verify the exact-main gated publication. Preserve old releases and the offline
 workspace; do not reset/clean/blind-pull synthetic history.
+
+## Publication token scope correction
+
+The publish job downloads screenshot artifacts and queries completed gates.
+It now explicitly has actions:read in addition to contents:write, as required
+for authenticated artifact download. A regression test checks the publish job's
+own permission block. Application functionality is unchanged.
+
+This is another remote-only fast-forward. There are now eight changed files
+relative to offline fe11791/e933fc9: the previous seven plus
+.github/workflows/publish-v46.yml. New exact-head validation/package/PR runs
+supersede f9cbdee evidence; do not claim new source verified before they pass.
+f9cbdee real llama.cpp CPU inference/bootstrap and memory/model deletion passed
+on all five targets; four full/bootstrap package targets passed. Native Apple
+Silicon and its final package remained queued when inspected. This is not a
+successful final package result. The original workspace remains offline; no
+subsequent local status/sync/backup update is claimed.

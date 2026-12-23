@@ -209,3 +209,10 @@ reject archival write/publish triggers and missing stable publication guards.
 This correction is remote-only while the original executor is offline. It changes
 workflows, tests and audit/checkpoint documents, not application functionality.
 Fresh checks must be associated with the successor commit.
+
+The publication token audit also found missing explicit Actions read permission
+for `gh run download` and the final gate/artifact record. The publish job now grants
+`actions:read` alongside `contents:write`; upstream build/test and archival jobs
+remain read-only. The policy test checks this permission in the publish job header.
+Official endpoint requirements: https://docs.github.com/en/rest/actions/artifacts#download-an-artifact .
+No runtime application permissions or host data paths change.

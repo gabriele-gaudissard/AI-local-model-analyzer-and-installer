@@ -107,3 +107,9 @@ artifact jobs, matching the v4 archive. New release-policy tests prevent archiva
 publication or source pushes and preserve v4.6 source/gate/hash/no-overwrite guards.
 Current screenshots continue through mandatory validation, not the archival job.
 These remote-only workflow/test/docs changes require fresh exact-head checks.
+
+The final publication job explicitly grants actions:read for authenticated
+screenshot artifact retrieval and gate queries, with contents:write for the new
+release only. A policy regression checks the job-local permissions. This remote
+workflow/test/docs correction needs new exact-head checks; application code,
+data schemas and models are unchanged.
