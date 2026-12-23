@@ -289,3 +289,20 @@ The successor must pass fresh source/browser/runtime/package gates; 522d8a8 resu
 remain explicitly historical. Other screenshots confirmed unchecked optional
 memory erasure, separate origins, model-copy confirmation and the native portable
 experimental notice. No physical GPU/USB verification is inferred from images.
+
+## Guardian test readiness publication race
+
+On source 2697a999, PR run 51384469863 job 158762518305 passed ordinary tests,
+native update/restore/migration and vet, then its race run failed guardian readiness
+after 0.07 seconds. The helper used WriteFile, so the parent could see an empty
+file between creation/truncation and the address write, break its polling loop and
+incorrectly report a 20-second deadline. This is a test readiness-publication race,
+not evidence that the production guardian leaked or that an actual timeout elapsed.
+
+The test now accepts only a complete nonzero loopback address. Its real child
+deliberately exposes empty and partial markers before publishing readiness, making
+the previously intermittent condition deterministic. Existing 20-second startup
+and five-second shutdown/socket-release bounds are unchanged. A private Go overlay
+with the old polling condition reproduces the premature failure without editing
+repository source; corrected race-enabled repetitions and fresh full native gates
+verify the fix. No test is skipped, softened into success or removed.

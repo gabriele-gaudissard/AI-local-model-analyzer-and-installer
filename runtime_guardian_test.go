@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,7 +26,16 @@ func TestRuntimeGuardianHelper(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer listener.Close()
-	if e = os.WriteFile(os.Getenv("LOCALAI_GUARDIAN_ADDRESS"), []byte(listener.Addr().String()), 0600); e != nil {
+	marker := os.Getenv("LOCALAI_GUARDIAN_ADDRESS")
+	// Expose the file before its value is complete, as a normal WriteFile can.
+	// Readiness must wait for a valid address rather than treating existence as ready.
+	for _, partial := range []string{"", "127.0.0.1:"} {
+		if e = os.WriteFile(marker, []byte(partial), 0600); e != nil {
+			t.Fatal(e)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if e = os.WriteFile(marker, []byte(listener.Addr().String()), 0600); e != nil {
 		t.Fatal(e)
 	}
 	// This child stands in for a runtime and must be stopped on parent-pipe EOF.
@@ -84,8 +94,10 @@ func TestGuardedRuntimeStopsOnPipeLoss(t *testing.T) {
 	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
 		if raw, e := os.ReadFile(addressFile); e == nil {
-			address = string(raw)
-			break
+			if candidate, err := netip.ParseAddrPort(string(raw)); err == nil && candidate.Addr().IsLoopback() && candidate.Port() != 0 {
+				address = candidate.String()
+				break
+			}
 		}
 		select {
 		case <-exited:
