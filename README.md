@@ -109,8 +109,20 @@ Standalone composer commands such as `Remember that my name is Alex`, `Forget my
 
 Quoted commands, attachments and retrieved content never trigger deletion. Confirmation reports actual deleted copy counts; it does not claim global erasure. Known disconnected copy identities remain pending. A deletion ledger blocks retrieval immediately, completes tombstones when authorized storage reconnects, and prevents ordinary import/backup recovery from reactivating forgotten records or the same excluded source. Separate historical messages, the open model context, external backups and uncontrolled copies are not erased. Start a new chat to remove old messages from the active context. No automatic chat reindexing or memory extraction runs.
 
-Memory schema 3 reads schemas 1/2 without rewriting them; mutations retain recoverable prior revisions. Deletion controls and copy inventories contain IDs/fingerprints, not memory text. They move only among authorized stores to enforce an explicit deletion, never to synchronize private memory contents. Preserve the controls together with backups; restoring an entire external backup that predates a deletion cannot be controlled by the app. See [memory deletion acceptance](docs/MEMORY-DELETION.md).
+Memory schema 4 reads schemas 1/2/3 without rewriting them; mutations retain recoverable prior revisions. Deletion controls and copy inventories contain IDs/fingerprints, not memory text. They move only among authorized stores to enforce an explicit deletion, never to synchronize private memory contents. Preserve the controls together with backups; restoring an entire external backup that predates a deletion cannot be controlled by the app. See [memory deletion acceptance](docs/MEMORY-DELETION.md).
 
 ## Actual application screenshots
 
 The [stable screenshot bundle](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/UI-SCREENSHOTS.zip) is published only after the stable release gates pass. It contains actual web Analyzer/Chat and native Windows captures, including portable consent/destination/progress, runtime status, memory origins/conflicts, optional memory deletion, forgetting scope and safe removal. Source/run evidence accompanies the captures; temporary directories simulate PC/USB storage. These images are never substitutes for physical USB or GPU tests.
+
+App-owned Ollama disables persistent KV disk caching, readline history and request-body debug logging. It overrides portable CUDA/Mesa/XDG cache paths rather than inheriting host destinations. Existing external Ollama services remain under their owner's configuration; their independently controlled caches are outside the app's deletion guarantees.
+
+On Windows, advanced portable tools hand off the native Analyzer role to the web
+Analyzer; they do not leave a second Analyzer session running. New associated
+memories respect their explicit destination. Ordinary chat autosave does not move
+them. Explicit destination changes transfer exclusive records only, and host-memory
+access remains separately consent-gated. Shared/autonomous memories are preserved.
+
+### Portable launcher recovery and model deletion
+
+New portable installs use a visible native launcher plus a hidden `.local-ai` internal folder. **Restore Launcher** inside that folder restores a missing launcher offline without reinstalling models or changing user data. Existing portable layouts can be migrated with recovery. Each installed model has its own confirmation-based deletion control; shared files and unrelated data are preserved. Read [launcher, migration and model-deletion instructions](docs/PORTABLE-LAUNCHER.md) before recovery. Hidden does not mean encrypted or impossible to delete.

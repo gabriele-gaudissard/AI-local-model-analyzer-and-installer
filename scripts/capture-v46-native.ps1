@@ -93,13 +93,26 @@ $script:out = $args[1]
 New-Item -ItemType Directory -Force $script:out | Out-Null
 $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'native-v46-data'
 $exe = (Resolve-Path $args[0]).Path
-$app = Start-Process -FilePath $exe -PassThru
+$app = Start-Process -FilePath $exe -ArgumentList '--no-browser' -PassThru
 try {
  if (-not (Wait-Until { $script:hwnd=[NativeCapture]::Find($app.Id,'LocalAIWindowsClass'); $script:hwnd -ne [IntPtr]::Zero } 25)) { throw 'Native analyzer window unavailable' }
  if ((Read-Controls) -notmatch 'Experimental') { throw 'Portable experimental label is missing' }
  Save-Window 'native-windows-portable-checkbox.png'
  $second = Start-Process -FilePath $exe -PassThru
  if (-not $second.WaitForExit(15000)) { Stop-Process -Id $second.Id -Force; throw 'Duplicate native analyzer did not reconnect' }
- [void][NativeCapture]::PostMessage($script:hwnd,0x10,[IntPtr]::Zero,[IntPtr]::Zero)
- if (-not $app.WaitForExit(10000)) { throw 'Native analyzer did not close' }
+ $webDuplicate = Start-Process -FilePath $exe -ArgumentList '--web-advisor','--no-browser' -PassThru
+ if (-not $webDuplicate.WaitForExit(15000)) { Stop-Process -Id $webDuplicate.Id -Force; throw 'Browser advisor duplicated the native Analyzer role' }
+ # Exercise actual native-to-web portable handoff on the shared role lock.
+ $checkbox = [NativeCapture]::GetDlgItem($script:hwnd,307)
+ [void][NativeCapture]::SendMessage($checkbox,0xF1,[IntPtr]1,$null)
+ Click-Control $script:hwnd 307
+ if (-not $app.WaitForExit(10000)) { throw 'Native analyzer did not release its role during handoff' }
+ $recordPath=Join-Path $env:LOCALAPPDATA 'LocalAI-Universal/sessions/analyzer.json'
+ $script:handoff=$null
+ if (-not (Wait-Until { try { $script:handoff=Get-Content -Raw $recordPath | ConvertFrom-Json; return [bool]$script:handoff.URL } catch { return $false } } 25)) { throw 'Web Analyzer handoff never became ready' }
+ $headers=@{'X-LocalAI-Token'=$script:handoff.Token}
+ Invoke-RestMethod -Uri ($script:handoff.URL+'api/instance') -Method Post -Headers $headers -ContentType 'application/json' -Body '{}' | Out-Null
+ Invoke-RestMethod -Uri ($script:handoff.URL+'api/quit') -Method Post -Headers $headers -ContentType 'application/json' -Body '{}' | Out-Null
+ if (-not (Wait-Until { -not (Test-Path $recordPath) } 15)) { throw 'Web Analyzer handoff did not release its role after exit' }
+ Write-Host 'Verified native/browser duplicate prevention, controlled portable handoff and web shutdown.' 
 } finally { if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue } }

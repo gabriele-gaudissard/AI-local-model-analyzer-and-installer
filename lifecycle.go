@@ -16,11 +16,12 @@ func(l *webLifecycle)scheduleClose(now time.Time)bool{
  for id,last:=range l.tabs{if now.Sub(last)>sessionLease{delete(l.tabs,id)}}
  if len(l.tabs)!=0||!l.seen{return false};if l.emptySince.IsZero(){l.emptySince=now};if now.Sub(l.emptySince)>=sessionGrace{l.closing=true;return true};return false
 }
-type instanceInfo struct{URL,Token string}
+type instanceInfo struct{URL,Token string;NativePID int `json:",omitempty"`}
 var instanceURLPattern=regexp.MustCompile("^http://127[.]0[.]0[.]1:[0-9]{1,5}/$")
 func existingInstance(path string,chatOnly bool)bool{
  b,e:=os.ReadFile(path);if e!=nil||len(b)>4096{return false};var i instanceInfo
- if json.Unmarshal(b,&i)!=nil||len(i.Token)!=64||!instanceURLPattern.MatchString(i.URL){return false}
+ if json.Unmarshal(b,&i)!=nil{return false};if i.NativePID>0{if chatOnly||contains(os.Args,"--native-handoff"){return false};return focusNativeInstance(i.NativePID)}
+ if len(i.Token)!=64||!instanceURLPattern.MatchString(i.URL){return false}
  c:=&http.Client{Timeout:time.Second,Transport:localClient.Transport,CheckRedirect:localClient.CheckRedirect}
  req,e:=http.NewRequest("POST",i.URL+"api/instance",nil);if e!=nil{return false};req.Header.Set("X-LocalAI-Token",i.Token)
  r,e:=c.Do(req);if e!=nil{return false};defer r.Body.Close();if r.StatusCode!=200{return false};url:=i.URL+"#"+i.Token;if chatOnly{url=i.URL+"?chat=1#"+i.Token};if contains(os.Args,"--portable-info"){url=i.URL+"?portable-info=1#"+i.Token};if contains(os.Args,"--portable-setup"){url=i.URL+"?portable-setup=1#"+i.Token};fmt.Println(url);if !contains(os.Args,"--no-browser"){_ = launchBrowser(url)};return true

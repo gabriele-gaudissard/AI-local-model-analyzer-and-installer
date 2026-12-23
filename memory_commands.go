@@ -70,7 +70,7 @@ func memoryMatches(r memoryRecord, subject string) bool {
 		return true
 	}
 	text := strings.ToLower(r.Content)
-	patterns := map[string][]string{"name": {"mi chiamo ", "il mio nome è ", "my name is ", "me llamo ", "mi nombre es ", "je m'appelle ", "mon nom est ", "ich heiße ", "meu nome é ", "меня зовут ", "我的名字是", "私の名前は", "मेरा नाम "}, "address": {"il mio indirizzo è ", "my address is ", "vivo in ", "mi dirección es ", "mon adresse est ", "meine adresse ist ", "meu endereço é ", "мой адрес ", "我的地址是", "私の住所は", "मेरा पता "}, "work": {"il mio lavoro ", "lavoro come ", "i work as ", "my job is ", "trabajo como ", "je travaille ", "ich arbeite ", "trabalho como ", "я работаю ", "我的工作是", "私の仕事は", "मेरा काम "}}
+	patterns := map[string][]string{"name": {"mi chiamo ", "il mio nome è ", "my name is ", "me llamo ", "mi nombre es ", "je m'appelle ", "mon nom est ", "ich heiße ", "meu nome é ", "меня зовут ", "我的名字是", "私の名前は", "मेरा नाम "}, "address": {"il mio indirizzo è ", "my address is ", "mi dirección es ", "mon adresse est ", "meine adresse ist ", "meu endereço é ", "мой адрес ", "我的地址是", "私の住所は", "मेरा पता "}, "work": {"il mio lavoro ", "lavoro come ", "i work as ", "my job is ", "trabajo como ", "je travaille ", "ich arbeite ", "trabalho como ", "я работаю ", "我的工作是", "私の仕事は", "मेरा काम "}}
 	for _, v := range patterns[subject] {
 		if strings.HasPrefix(text, v) {
 			return true
@@ -96,6 +96,9 @@ func commandNeedsChoice(intent memoryIntent, effects []memoryEffect) bool {
 	contents := map[string]bool{}
 	for _, e := range effects {
 		contents[e.Content] = true
+		if !memoryMatches(memoryRecord{Content: e.Content}, intent.Subject) {
+			return true
+		}
 		if strings.ContainsAny(e.Content, "\n;") || strings.Contains(e.Content, ". ") {
 			return true
 		}

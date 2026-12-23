@@ -78,3 +78,16 @@ jobs:
       - name: Actual packaged runtime and offline inference
         shell: bash
         run: node scripts/test-packaged-portable.cjs "extracted/LocalAI-Portable-${{ matrix.label }}"
+      - name: Extract the exact platform bootstrap package
+        shell: bash
+        env:
+          PACKAGE_LABEL: ${{ matrix.label }}
+        run: |
+          python3 -c 'import os,zipfile; z=zipfile.ZipFile("candidate/LocalAI-Portable-Bootstrap-"+os.environ["PACKAGE_LABEL"]+".zip"); z.extractall("bootstrap-extracted"); [(os.chmod("bootstrap-extracted/"+i.filename,(i.external_attr>>16)&0o777)) for i in z.infolist()]'
+      - name: Actual packaged bootstrap and direct portable model inference
+        shell: bash
+        env:
+          PACKAGE_LABEL: ${{ matrix.label }}
+        run: |
+          suffix=""; if [ "$RUNNER_OS" = Windows ]; then suffix=.exe; fi
+          node scripts/test-portable-llama-bootstrap.cjs "bootstrap-extracted/LocalAI-Portable-Bootstrap-$PACKAGE_LABEL/LocalAI-Portable-Bootstrap$suffix" --expect-packaged-bootstrap

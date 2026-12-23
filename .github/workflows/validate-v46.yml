@@ -27,7 +27,7 @@ jobs:
       - name: Native portable update success and rollback
         env:
           LOCALAI_UPDATE_INTEGRATION: '1'
-        run: go test -v -run 'TestPortableUpdateNativeRoundTrip|TestPackagedActivationNativeConsent' .
+        run: go test -v -run 'TestPortableUpdateNativeRoundTrip|TestPackagedActivationNativeConsent|TestPortableShellNativeRestoreAndMove|TestPortableLayoutMigration' .
       - run: go vet ./...
       - name: Data race detector
         run: go test -race ./...

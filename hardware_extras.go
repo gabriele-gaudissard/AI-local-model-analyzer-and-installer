@@ -1,6 +1,6 @@
 package main
 import("context";"os/exec";"runtime";"strconv";"strings";"time")
-func hardwareCommand(name string,args ...string)string{ctx,cancel:=context.WithTimeout(context.Background(),3*time.Second);defer cancel();cmd:=exec.CommandContext(ctx,name,args...);configureUpdateProcess(cmd);if isPortable(){env,e:=portableSubprocessEnv(nil);if e!=nil{return ""};cmd.Env=env};raw,_:=cmd.Output();return strings.TrimSpace(string(raw))}
+func hardwareCommand(name string,args ...string)string{ctx,cancel:=context.WithTimeout(context.Background(),3*time.Second);defer cancel();cmd:=exec.CommandContext(ctx,name,args...);configureUpdateProcess(cmd);if isolatedStorageRoot()!=""{env,e:=portableSubprocessEnv(nil);if e!=nil{return ""};cmd.Env=env};raw,_:=cmd.Output();return strings.TrimSpace(string(raw))}
 func completeHardware(h Hardware)Hardware{
  h.OS=runtime.GOOS;h.Architecture=runtime.GOARCH
  lines:=hardwareCommand("nvidia-smi","--query-gpu=name,memory.total,memory.free,driver_version","--format=csv,noheader,nounits")

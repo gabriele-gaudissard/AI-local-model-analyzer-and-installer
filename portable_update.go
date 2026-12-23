@@ -4,7 +4,7 @@ import(
  "context";"encoding/json";"fmt";"os";"os/exec";"path/filepath";"strings";"time"
 )
 
-const memorySchema=3
+const memorySchema=4
 const conversationSchema=1
 type portableUpdateManifest struct{
  Version string
@@ -17,7 +17,7 @@ type portableUpdateState struct{
  ID,InstallationID,Version,Target,OldHash,NewHash,Phase,Error,TrialToken string
  MemorySchema,ConversationSchema int
  Chat bool
- Files []updateSnapshotFile
+ Files []updateSnapshotFile;Shell []shellSnapshot
 }
 func portableUpdateDir(id string)string{return filepath.Join(portableRoot,"updates",id)}
 func updateStatePath(id string)string{return filepath.Join(portableUpdateDir(id),"state.json")}
@@ -33,7 +33,7 @@ func excludedSnapshotPath(rel string)bool{
 }
 func snapshotPortableData(ctx context.Context,s *portableUpdateState)error{
  data:=filepath.Join(portableRoot,"data");stage:=filepath.Join(portableUpdateDir(s.ID),"snapshot")
- s.Files=nil
+ s.Files=nil;if e:=snapshotPortableShell(ctx,s);e!=nil{return e}
  e:=filepath.WalkDir(data,func(path string,d os.DirEntry,e error)error{
   if e!=nil{return e};rel,e:=filepath.Rel(data,path);if e!=nil{return e};if rel=="."{return nil}
   if excludedSnapshotPath(rel){if d.IsDir(){return filepath.SkipDir};return nil};if d.IsDir(){return nil}
@@ -98,7 +98,7 @@ func runPortableUpdate(id string,recovery bool)error{
  rollback:=func(cause error)error{
   if s.Phase!="prepared"{if e:=restorePortableData(ctx,s);e!=nil{return fmt.Errorf("Rollback data recovery failed: %w (original: %v)",e,cause)}
    h,e:=fileDigest(previous);if e!=nil||h!=s.OldHash{return fmt.Errorf("Rollback executable missing or corrupt")};current,_:=fileDigest(target);if current!=s.OldHash{if e=replaceUpdateFile(ctx,previous,target,current);e!=nil{return e}}}
-  s.Phase="rolled-back";s.Error=cause.Error();if e:=savePortableUpdate(s);e!=nil{return e};return os.Remove(filepath.Join(portableRoot,"updates","active.json"))
+  if e=restorePortableShellSnapshot(ctx,s);e!=nil{return e};s.Phase="rolled-back";s.Error=cause.Error();if e:=savePortableUpdate(s);e!=nil{return e};return os.Remove(filepath.Join(portableRoot,"updates","active.json"))
  }
  if recovery{return rollback(fmt.Errorf("Interrupted portable update recovered"))}
  if s.Phase!="prepared"{return rollback(fmt.Errorf("Interrupted portable update recovered"))}
@@ -114,6 +114,7 @@ func runPortableUpdate(id string,recovery bool)error{
  healthy:=false;deadline:=time.Now().Add(30*time.Second)
  for time.Now().Before(deadline){if portableUpdateHealthy(ctx,s)==nil{healthy=true;break};select{case <-done:deadline=time.Now();case <-time.After(100*time.Millisecond):}}
  if !healthy{_ = trial.Process.Kill();select{case <-done:case <-time.After(5*time.Second):};sessions,e=waitUpdateSessions(ctx);if e!=nil{return e};return rollback(fmt.Errorf("New application failed startup health check"))}
+ if e=writePortableShell(portableRoot,portableIdentity,s.Version);e!=nil{_ = trial.Process.Kill();select{case <-done:case <-time.After(5*time.Second):};sessions,e=waitUpdateSessions(ctx);if e!=nil{return e};return rollback(fmt.Errorf("Portable launcher update failed"))}
  s.Phase="committed";if e=savePortableUpdate(s);e!=nil{_ = trial.Process.Kill();return e}
  if e=os.Remove(filepath.Join(portableRoot,"updates","active.json"));e!=nil{return e}
  // The trial server becomes the live session after the maintenance lock is released.

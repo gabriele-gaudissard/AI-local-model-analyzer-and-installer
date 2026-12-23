@@ -20,10 +20,13 @@ def digest(path):
  return h.hexdigest()
 def zipped(root,path):
  with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED) as z:
+  for d in sorted(root.rglob('*')):
+   if d.is_dir():
+    info=zipfile.ZipInfo(str(d.relative_to(root.parent))+'/');info.external_attr=(0o40755<<16)|0x10|(2 if d.name=='.local-ai' else 0);z.writestr(info,b'')
   for f in sorted(root.rglob('*')):
    if f.is_file():z.write(f,str(f.relative_to(root.parent)))
 cache=out/'runtime-cache';cache.mkdir(exist_ok=True)
-manifest={'Version':a.version,'SourceCommit':os.environ.get('GITHUB_SHA','development'),'MemorySchema':3,'ConversationSchema':1,'ConfigSchema':1,'Assets':{}}
+manifest={'Version':a.version,'SourceCommit':os.environ.get('GITHUB_SHA','development'),'MemorySchema':4,'ConversationSchema':1,'ConfigSchema':1,'Assets':{}}
 staging=out/'package-staging';staging.mkdir(exist_ok=True)
 for platform,(label,asset,hash_,size) in variants.items():
  binary=binaries/('LocalAI-'+platform)
@@ -94,6 +97,18 @@ for platform,(label,asset,hash_,size) in variants.items():
    launcher=root/(name+('.command' if platform.startswith('darwin') else '.sh'))
    launcher.write_text('#!/bin/sh\ncd -- "$(dirname -- "$0")" || exit 1\nexec "./launchers/'+platform+'/LocalAI-Portable" --'+role+'\n');os.chmod(launcher,0o755)
  (root/'README.txt').write_text('Portable Mode is experimental. Read and accept the first-launch notice before activation. Runtime included; model weights are not included. Prepare a compatible model before offline chat. Memories and history are plaintext. Exit the application, then use operating-system safe removal.\n')
+ hidden=root/'.local-ai';hidden.mkdir()
+ for child in list(root.iterdir()):
+  if child!=hidden:shutil.move(str(child),str(hidden/child.name))
+ payload=hidden/'launchers'/platform/('LocalAI-Portable'+suffix)
+ for target in [root/('Local AI Universal'+suffix),hidden/('Restore Launcher'+suffix)]:shutil.copy2(payload,target);os.chmod(target,0o755)
+ (hidden/'layout.json').write_text(json.dumps({'Schema':1,'InstallationID':'template','Platforms':{platform:{'Path':str(payload.relative_to(hidden)).replace(os.sep,'/'),'Hash':digest(payload),'Version':a.version,'Size':payload.stat().st_size}}},indent=2)+'\n')
+ docs=hidden/'docs';docs.mkdir(exist_ok=True)
+ recovery=json.loads((source/'extra_ui_locales.json').read_text(encoding='utf-8'))['Show hidden files to open .local-ai and run Restore Launcher. Keep backups of the internal folder.']
+ text='Restore Launcher\n\n'+'\n'.join(language+': '+message for language,message in recovery.items())+'\n\nWindows: File Explorer > View > Show > Hidden items. macOS: Command+Shift+period. Linux: Ctrl+H (file manager dependent).\n'
+ (docs/'RESTORE-LAUNCHER.txt').write_text(text,encoding='utf-8')
+ shutil.copy2(source/'docs'/'PORTABLE-LAUNCHER.md',docs/'PORTABLE-LAUNCHER.md')
+ shutil.copy2(source/'docs'/'GUIDA-ITALIANO.md',docs/'GUIDA-ITALIANO.md')
  zipped(root,out/('LocalAI-Portable-'+label+'.zip'))
  boot=staging/('LocalAI-Portable-Bootstrap-'+label);boot.mkdir(exist_ok=True)
  shutil.copy2(binary,boot/('LocalAI-Portable-Bootstrap'+suffix));os.chmod(boot/('LocalAI-Portable-Bootstrap'+suffix),0o755)

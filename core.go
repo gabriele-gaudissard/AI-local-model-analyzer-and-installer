@@ -22,7 +22,7 @@ var modelName = "hf.co/mradermacher/Qwen3.5-9B-ultra-uncensored-heretic-v2-GGUF:
 const baseURL = "http://127.0.0.1:11434"
 var portableEndpoint atomic.Value
 func setEngineURL(s string){portableEndpoint.Store(s)}
-func engineURL()string{if v:=portableEndpoint.Load();v!=nil&&v.(string)!=""{return v.(string)};if !isPortable(){return baseURL};return ""}
+func engineURL()string{if v:=portableEndpoint.Load();v!=nil&&v.(string)!=""{return v.(string)};if isolatedStorageRoot()==""{return baseURL};return ""}
 
 const installerURL = "https://ollama.com/download/OllamaSetup.exe"
 

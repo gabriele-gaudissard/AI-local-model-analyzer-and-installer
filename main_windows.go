@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+ "bytes"
 	"fmt"
 	"io"
 	"net/http"
@@ -195,10 +196,10 @@ func ps(script string, vars ...string) (string, error) {
 	p := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
 	c := hidden(p, "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "+script)
  c.Env=append(os.Environ(),vars...)
- if isPortable(){overrides:=map[string]string{};for _,v:=range vars{key,value,ok:=strings.Cut(v,"=");if ok{overrides[key]=value}};var e error;c.Env,e=portableSubprocessEnv(overrides);if e!=nil{return "",e}}
+ if isolatedStorageRoot()!=""{overrides:=map[string]string{};for _,v:=range vars{key,value,ok:=strings.Cut(v,"=");if ok{overrides[key]=value}};var e error;c.Env,e=portableSubprocessEnv(overrides);if e!=nil{return "",e}}
 
-	b, e := c.CombinedOutput()
-	return strings.TrimSpace(string(b)), e
+ var output bytes.Buffer;c.Stdout=&output;c.Stderr=&output
+ if e:=c.Start();e!=nil{return "",e};tree,e:=ownProcess(c);if e!=nil{c.Process.Kill();c.Wait();return "",e};e=c.Wait();tree.closeAfterExit();return strings.TrimSpace(output.String()),e
 }
 func findOllama() string {
 	if x, e := exec.LookPath("ollama.exe"); e == nil {
@@ -781,8 +782,8 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		}
 		return 0
 	case wmClose:
-		if wizardMode {
-			destroy.Call(h)
+        if wizardMode {
+            destroy.Call(h)
 			return 0
 		}
 		if !modeChat {
@@ -809,6 +810,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	return r
 }
 func main() {
+ if handleLayoutMigration(){return};if handlePortableShell(){return}
  if handleRuntimeGuardian(){return};if handlePortableModelInstall(){return}
  detectBootstrap();if e:=initPortable();e!=nil{if portableConsentCancelled(e){return};dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
 	if handlePortableUpdate(){return};if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return}

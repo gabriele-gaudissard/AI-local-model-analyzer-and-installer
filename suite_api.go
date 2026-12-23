@@ -107,15 +107,6 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   c=inspectInstalled(ctx,c);if e:=storeProfile(c);e!=nil{problem(w,e);return}
   s.Lock();s.cfg=c;s.Unlock();jsonOut(w,c)
  })
- mux.HandleFunc("/api/model/delete",func(w http.ResponseWriter,r *http.Request){
-  if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
-  var a struct{Name,Confirm string};if e:=decode(w,r,&a);e!=nil||a.Name==""||a.Confirm!=a.Name{problem(w,fmt.Errorf("Confirmation required."));return}
-  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
-  if !engineHas(ctx,a.Name){problem(w,fmt.Errorf("Model unavailable"));return}
-  if e:=modelOperation(ctx,"DELETE","/api/delete",map[string]string{"model":a.Name});e!=nil{problem(w,e);return}
-  s.Lock();if s.cfg.Model==a.Name{s.hasConfig=false;s.cfg=Config{}};s.Unlock()
-  jsonOut(w,map[string]bool{"ok":true})
- })
  mux.HandleFunc("/api/model/pull",func(w http.ResponseWriter,r *http.Request){
   if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
   var a struct{Name,Hash string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}

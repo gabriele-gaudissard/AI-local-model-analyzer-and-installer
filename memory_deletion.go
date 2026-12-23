@@ -159,12 +159,20 @@ func (s memoryStore) deletions() ([]memoryDeletion, error) {
 			return nil, e
 		}
 		var d memoryDeletion
-		if len(b) > 1<<20 || json.Unmarshal(b, &d) != nil || d.Schema != 1 || !conversationID.MatchString(d.ID) || f.Name() != d.ID+".json" || len(d.Records) > 400 {
+		if len(b) > 1<<20 || json.Unmarshal(b, &d) != nil || (d.Schema != 1 && d.Schema != 2) || !conversationID.MatchString(d.ID) || f.Name() != d.ID+".json" || len(d.Records) > 400 {
 			return nil, fmt.Errorf("Invalid memory deletion record")
 		}
 		for _, r := range d.Records {
 			if !conversationID.MatchString(r.ID) || !hashPattern.MatchString(r.Fingerprint) {
 				return nil, fmt.Errorf("Invalid memory deletion record")
+			}
+			if len(r.Stores) > 200 || len(r.Sources) > 100 {
+				return nil, fmt.Errorf("Invalid memory deletion record")
+			}
+			for _, id := range r.Sources {
+				if !conversationID.MatchString(id) {
+					return nil, fmt.Errorf("Invalid memory deletion record")
+				}
 			}
 			for _, id := range r.Stores {
 				if !conversationID.MatchString(id) {
@@ -177,27 +185,8 @@ func (s memoryStore) deletions() ([]memoryDeletion, error) {
 	return out, nil
 }
 func (s memoryStore) forgotten(r memoryRecord) (bool, error) {
-	ds, e := s.deletions()
-	if e != nil {
-		return false, e
-	}
-	for _, d := range ds {
-		for _, v := range d.Records {
-			if v.ID == r.ID {
-				return true, nil
-			}
-			if v.Fingerprint == r.Fingerprint {
-				for _, id := range r.ConversationIDs {
-					for _, source := range v.Sources {
-						if source == id {
-							return true, nil
-						}
-					}
-				}
-			}
-		}
-	}
-	return false, nil
+	index, e := s.deletionIndex()
+	return index.blocks(r), e
 }
 func lockMemories(ctx context.Context, stores []memoryStore) (func(), error) {
 	byDir := map[string]memoryStore{}
@@ -257,6 +246,7 @@ func reconcileMemoryDeletions(stores []memoryStore) error {
 			return e
 		}
 		for _, d := range ds {
+			d.Schema = 2
 			if prior, ok := all[d.ID]; ok {
 				a, _ := json.Marshal(prior)
 				b, _ := json.Marshal(d)
@@ -267,15 +257,32 @@ func reconcileMemoryDeletions(stores []memoryStore) error {
 			all[d.ID] = d
 		}
 	}
+	records := []memoryDeletion{}
+	for _, d := range all {
+		records = append(records, d)
+	}
+	index := indexMemoryDeletions(records)
 	for _, s := range available {
 		for _, d := range all {
 			raw, _ := json.Marshal(d)
 			path := filepath.Join(s.Dir, "forgotten", d.ID+".json")
 			if prior, err := os.ReadFile(path); err == nil {
-				if string(prior) != string(raw) {
+				var legacy memoryDeletion
+				if json.Unmarshal(prior, &legacy) != nil {
+					return fmt.Errorf("Invalid memory deletion record")
+				}
+				oldSchema := legacy.Schema
+				legacy.Schema = 2
+				normalized, _ := json.Marshal(legacy)
+				if string(normalized) != string(raw) {
 					return fmt.Errorf("Conflicting memory deletion record")
 				}
-				continue
+				if oldSchema == 2 {
+					continue
+				}
+				if e = atomicWrite(filepath.Join(s.Dir, "backups", "deletion-controls", d.ID+"-schema1.json"), prior); e != nil {
+					return e
+				}
 			} else if !os.IsNotExist(err) {
 				return err
 			}
@@ -284,17 +291,12 @@ func reconcileMemoryDeletions(stores []memoryStore) error {
 			}
 		}
 		rows, issues := s.list()
-		if len(issues) > 0 {
-			return fmt.Errorf("Memory store needs repair before deleting records")
-		}
+
 		for _, r := range rows {
 			if r.Deleted {
 				continue
 			}
-			blocked, e := s.forgotten(r)
-			if e != nil {
-				return e
-			}
+			blocked := index.blocks(r)
 			if blocked {
 				next, e := reviseMemory(r, "", r.Category, true)
 				if e != nil {
@@ -305,7 +307,7 @@ func reconcileMemoryDeletions(stores []memoryStore) error {
 				}
 			}
 		}
-		if len(all) > 0 {
+		if len(all) > 0 && len(issues) == 0 {
 			id, e := s.identity()
 			if e != nil {
 				return e
@@ -338,7 +340,7 @@ func (m *memoryManager) forget(ctx context.Context, targets []memoryTarget) (mem
 		return result, e
 	}
 	defer done()
-	d := memoryDeletion{Schema: 1}
+	d := memoryDeletion{Schema: 2}
 	d.ID, e = newConversationID()
 	if e != nil {
 		return result, e
@@ -379,6 +381,10 @@ func (m *memoryManager) forget(ctx context.Context, targets []memoryTarget) (mem
 			}
 		}
 	}
+	serialized, _ := json.Marshal(d)
+	if len(serialized) > 1<<20 {
+		return result, fmt.Errorf("Invalid memory deletion record")
+	}
 	// Persist the suppression first. A crash can delay tombstones, never reactivate data.
 	for _, s := range available {
 		raw, _ := json.Marshal(d)
@@ -391,6 +397,10 @@ func (m *memoryManager) forget(ctx context.Context, targets []memoryTarget) (mem
 		if e != nil {
 			return result, e
 		}
+		index, e := s.deletionIndex()
+		if e != nil {
+			return result, e
+		}
 		errorsBefore := len(result.Errors)
 		rows, issues := s.list()
 		if len(issues) > 0 {
@@ -400,10 +410,7 @@ func (m *memoryManager) forget(ctx context.Context, targets []memoryTarget) (mem
 			if r.Deleted {
 				continue
 			}
-			blocked, e := s.forgotten(r)
-			if e != nil {
-				return result, e
-			}
+			blocked := index.blocks(r)
 			if !blocked {
 				continue
 			}
@@ -503,7 +510,7 @@ func (m *memoryManager) deleteChatMemory(ctx context.Context, id string, remove 
 		}
 		rows, issues := s.list()
 		if len(issues) > 0 {
-			return result, fmt.Errorf("Memory store needs repair before deleting records")
+			result.Errors = append(result.Errors, issues...)
 		}
 		for _, r := range rows {
 			if r.Deleted || !memoryHasChat(r, id) {

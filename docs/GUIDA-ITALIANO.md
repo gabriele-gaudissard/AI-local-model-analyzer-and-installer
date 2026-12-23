@@ -97,4 +97,59 @@ Puoi scrivere «Ricorda che mi chiamo Alex», poi «Dimentica il mio nome», «E
 
 Il risultato indica copie effettivamente eliminate e copie note in sospeso. I registri di cancellazione impediscono il recupero ordinario di record dimenticati e la loro ricreazione dalla stessa fonte; le copie autorizzate vengono disattivate anche dopo riconnessione e riavvio. Non viene trasferito automaticamente il contenuto privato tra PC e USB. Un archivio locale non autorizzato resta escluso. I record condivisi richiedono una scelta esplicita e sono mostrati con contenuto e provenienza.
 
-Eliminare una memoria non cambia i messaggi storici: il modello può ancora leggere le informazioni nella chat aperta. Avvia una nuova chat per escludere quel contesto. Backup esterni, copie su computer non raggiungibili e supporti non controllati possono conservarle. Conserva i registri di cancellazione quando recuperi dati: ripristinare esternamente un intero backup precedente alla cancellazione può annullare questa protezione. Le memorie non sono cifrate a riposo. Lo schema 3 legge ancora gli schemi 1 e 2 e salva le revisioni precedenti prima delle modifiche.
+Eliminare una memoria non cambia i messaggi storici: il modello può ancora leggere le informazioni nella chat aperta. Avvia una nuova chat per escludere quel contesto. Backup esterni, copie su computer non raggiungibili e supporti non controllati possono conservarle. Conserva i registri di cancellazione quando recuperi dati: ripristinare esternamente un intero backup precedente alla cancellazione può annullare questa protezione. Le memorie non sono cifrate a riposo. Lo schema 4 legge ancora gli schemi 1, 2 e 3 e salva le revisioni precedenti prima delle modifiche.
+
+Le nuove memorie rispettano la destinazione scelta anche quando sono associate a
+una chat. Un normale salvataggio dei messaggi non trasferisce memorie. Un cambio
+esplicito delle destinazioni della chat trasferisce solo i record esclusivi;
+memorie autonome e condivise rimangono nelle loro posizioni. Il consenso alle
+memorie del PC è separato da quello alla cronologia: senza autorizzazione non
+vengono lette o trasferite memorie locali. Le modifiche alle spunte non ancora
+applicate restano visibili durante l’invio di messaggi.
+
+Su Windows l’avvio normale conserva l’Analyzer nativo. Gli strumenti portable
+passano all’Analyzer web chiudendo la finestra nativa e trasferendo lo stesso
+ruolo di sessione: un secondo avvio nativo o web riapre quello già attivo. I
+processi PowerShell e i loro figli controllati dall’app sono contenuti in un
+processo Windows Job, per rilasciarli anche se l’interfaccia termina.
+
+Il pacchetto bootstrap prepara l’ambiente portable. I suoi dati di lavoro e quelli
+dei processi ausiliari restano nella cartella `bootstrap-data` accanto al launcher;
+non è un secondo programma Chat da installare sul PC. Usa il Chat dell’ambiente
+completo dopo la preparazione. Il bootstrap richiede Internet; la cartella completa
+può funzionare offline dopo la preparazione di runtime e modelli.
+
+## Cartella interna nascosta e Restore Launcher
+
+Nelle nuove installazioni portable la cartella scelta contiene normalmente solo
+`Local AI Universal.exe` (Windows) o `Local AI Universal` (Linux/macOS) e
+`.local-ai`. Quest'ultima contiene applicazione, runtime, modelli e dati portabili,
+compresi backup e recupero. Le memorie salvate esplicitamente sul PC restano sul PC.
+Il launcher apre Chat; con `--advisor` apre Analyzer. I pacchetti sono distinti
+per sistema e architettura. La cartella nascosta riduce le cancellazioni
+accidentali: non è cifratura né protezione dalle eliminazioni intenzionali.
+
+Per recuperare il launcher eliminato mostra i file nascosti (Esplora file:
+Visualizza → Mostra → Elementi nascosti; Finder: Comando+Maiusc+punto; molti file
+manager Linux: Ctrl+H), apri `.local-ai` e avvia **Restore Launcher** con
+l'estensione del sistema. Il recupero verifica identità, versione del formato,
+compatibilità e integrità del payload e funziona offline. Non reinstalla modelli
+e non modifica chat, memorie o destinazioni. Un launcher valido resta invariato;
+un file sconosciuto omonimo viene conservato. Spostalo al sicuro prima di
+riprovare. Se manca anche il payload o tutta la cartella interna, serve un backup
+o il pacchetto verificato corrispondente: non viene simulato alcun successo.
+
+Le installazioni con struttura precedente funzionano ancora. **Migra struttura
+portable** chiude Analyzer e Chat, attende il rilascio delle risorse, salva i dati
+critici e sposta soltanto i componenti dell'app. Un registro persistente permette
+di riprendere un'interruzione avviando Restore Launcher. Non avviare versioni
+precedenti durante la migrazione. I file estranei restano dove sono. Aggiornamento
+e rollback includono anche launcher, recupero e metadati insieme ad app e dati.
+
+Accanto a ogni modello installato trovi **Elimina modello**. La conferma indica
+nome, backend, posizione, dimensione nota e conseguenze. Annulla, Escape e chiusura
+non cambiano i file. Dopo conferma può essere necessario arrestare la generazione
+e scaricare il modello dalla memoria. Le istanze esterne non vengono terminate.
+Si rimuove soltanto la copia o l'alias indicato; file condivisi da altri modelli,
+chat, memorie e runtime restano. Gli errori parziali permettono di riprovare la
+pulizia. Non parte alcun download automatico dopo l'eliminazione.

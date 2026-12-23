@@ -17,7 +17,7 @@ deletion controls before injection. A corrupt control fails closed and reports r
 requirements. No model output, attachment, retrieved record or quoted command can call
 the composer command path.
 
-Schema 3 accepts existing schemas 1/2. Writes save the original revision before replacing
+Schema 4 accepts existing schemas 1/2/3. Writes save the original revision before replacing
 it atomically. Deleted-source references are metadata, not content duplication. Physical
 memory-copy inventories use stable per-store IDs, not drive letters. Explicit copy/move
 registers both store identities before making a copy. The durable forgetting journal is
@@ -44,3 +44,5 @@ the destination, without modifying original records. Origin sidecars are separat
 from copied files so interrupted/resumed transfer hashes remain stable. Older stores
 without an identity cannot supply a known-copy inventory; unobserved external copies
 are never claimed erased. All newly written stores receive a stable identity.
+
+Deletion controls schema 2 distinguish stable identity deletion from excluded source provenance. Every explicitly selected identity includes its shown reachable physical copies; independent UUIDs remain separately selectable even with identical text or common provenance. Source exclusions prevent automatic/imported recreation, not independent stored-record retrieval. Schema-1 controls are backed up and migrated atomically without broad source-based deletion. Timestamps never determine identity.

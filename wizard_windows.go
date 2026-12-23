@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -388,12 +387,12 @@ func wizardCommand(w uintptr) {
 				active(wInstallSelected, false)
 			}
 		}
-	case 308:
-  if w>>16==0{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor","--portable-info");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
+ case 308:
+  if w>>16==0{if e:=handoffNativeAdvisor("--portable-info");e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
  case 307:
-  if w>>16==0&&checked(wPortable){mu.Lock();busy:=work.busy;mu.Unlock();if busy{send.Call(wPortable,0xf1,0,0);return};exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor","--portable-setup");e=c.Start();if e==nil{_ = c.Process.Release()}};send.Call(wPortable,0xf1,0,0);if e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
+  if w>>16==0&&checked(wPortable){send.Call(wPortable,0xf1,0,0);if e:=handoffNativeAdvisor("--portable-setup");e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
  case 306:
-		if w>>16==0{exe,e:=os.Executable();if e==nil{c:=hidden(exe,"--web-advisor");e=c.Start();if e==nil{_ = c.Process.Release()}};if e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
+  if w>>16==0{if e:=handoffNativeAdvisor();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
 	case 305:
 		if w>>16==0{mu.Lock();busy:=work.busy;mu.Unlock();if busy{return};if _,e:=readSavedConfig();e!=nil{dialog("Install a model first.",0x30);return};if _,e:=installChatShortcut();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30);return};if e:=startInstalledChat();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x30)}}
 	case 300:

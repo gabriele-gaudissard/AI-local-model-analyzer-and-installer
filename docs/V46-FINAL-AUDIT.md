@@ -37,7 +37,7 @@ No repository AGENTS.md was found; user-supplied project instructions were appli
 - Replaced stale chat writes with per-copy CAS tokens and stable, idempotent operation IDs.
 - Added source/destination locks across memory moves; retained source until destination verification.
 - Preserved explicit shared/autonomous memory references during chat moves; chat deletion preserves all memory by default and offers an unchecked opt-in with additional explicit selection for shared records.
-- Added memory schemas 1/2 read compatibility, schema-3 backed-up revision upgrades, deleted-source provenance, quarantine, recovery and durable forgetting controls.
+- Added memory schemas 1/2 read compatibility, schema-4 backed-up revision upgrades, deleted-source provenance, quarantine, recovery and durable forgetting controls.
 - Added resumable transfer prefixes, full hash validation and source-change detection.
 - Added app/data rollback, interrupted update recovery and normalization of `v4.6` versus `4.6.0` release versions.
 - Fixed native Windows integrated-install handoff losing the selected model.
@@ -80,7 +80,47 @@ Original workspace contents, including unstaged and untracked files, were access
 
 The latest memory rules supersede automatic associated-memory deletion. See MEMORY-DELETION.md and the current checklist. Source changes require new native/package evidence; historical successes do not verify this continuation. Physical USB/GPU remain unavailable and are not represented as unit-test successes.
 
+The pinned Ollama v0.40.25 environment source was inspected during the final
+privacy audit. It supports MLX disk-cache controls and request-body debug logging.
+App-owned Standard/portable runtimes disable persistent KV disk cache, readline
+history and request-body debug logging; portable paths additionally override host
+CUDA/Mesa/XDG cache state. External host services are not reconfigured. This
+separates optional app history from runtime caching and prevents host cache-path
+environment overrides from redirecting owned portable GPU writes. Unit and fresh
+native/runtime/package gates cover the change. Upstream environment reference:
+https://github.com/ollama/ollama/blob/v0.40.25/envconfig/config.go .
 
-## Workspace disconnected again — 23 December 2026
+The final audit additionally corrected native/browser Analyzer role duplication,
+Windows helper-process ownership, bootstrap helper/cache isolation and removable
+bootstrap identity checks. Native advanced tools hand off the same role lock to
+the web Analyzer. Memory association now respects the explicit save destination;
+ordinary history autosave does not move memory. Explicit chat destination changes
+transfer exclusive records only, with separate host-memory authorization. Shared
+or autonomous records are never implicitly copied. Corrupt ordinary records retain
+a working repair interface and do not suppress unrelated healthy retrieval; corrupt
+deletion controls fail closed. An ephemeral deletion index avoids repeated N×M drive
+reads without persisting extra personal information. These changes have dedicated
+regression tests and require fresh native/package gates.
 
-Runtime source saved remotely: `1c57f7492f13509b7addebc6d1e36d40d7a57ff1`. Later local mandatory audit fixes are not consolidated. The final schema/selection patch did not execute because process creation failed with `409 environment_offline`. No merge/release is permitted yet. See [the current recovery checkpoint](RESUME-CHECKPOINT-2026-12-23.md) for precise evidence, dirty-source inventory and blocking findings.
+## Hidden layout and deletion selection continuation
+
+Recovered original workspace and all dirty files were backed up privately before
+changes. The former blocking deletion bug is addressed by schema-4 records and
+schema-2 controls: explicit erasure matches stable IDs only. Provenance exclusions
+block reimport/recreation but cannot hide or delete independent, unselected stored
+identities. Old controls have verified atomic migration and preserved backups.
+Physical copies of each selectable identity are shown together. Regression tests
+cover common sources, same text/different IDs, offline copies and recovery.
+
+Portable packaging/install now uses `.local-ai` and a visible native launcher.
+Independent Restore Launcher validates its payload and refuses unknown same-name
+files. Legacy layout migration has snapshots, launch fencing and a resumable
+journal; interrupted directory rename is tested. Coordinated update tests now
+cover paired shell components as well as data/schema rollback. Per-model deletion
+has individual confirmation, ownership restrictions, shared-file protection,
+stale-revision checks and persistent partial-cleanup recovery.
+
+Current Linux native tests exercise actual launcher repair/opening and relocation,
+update success/failure/interruption, and migration/resumption. Physical USB and GPU
+are unavailable. Fresh five-target native/bootstrap/runtime/package/browser checks
+remain mandatory; no source-1c evidence is attributed to these changes.

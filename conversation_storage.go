@@ -22,7 +22,7 @@ type conversationPersistence struct{
  Operation,Payload string
  Deleted bool
 }
-type chatStorage struct{Local,USB string;CheckUSB func()error}
+type chatStorage struct{Local,USB string;CheckUSB func()error;MemoryCheck func(string)error}
 func currentChatStorage()chatStorage{
  c:=chatStorage{Local:hostAppDir()}
  if isPortable(){c.USB=appDir();c.CheckUSB=verifyPortablePresence};return c
@@ -70,6 +70,7 @@ func(c chatStorage)applyRevision(ctx context.Context,record conversation,want ch
  }else{
   for _,origin:=range []string{"local","usb"}{if expected[origin]!=state.Tokens[origin]{return state,fmt.Errorf("Conversation revision changed; reload before applying changes")}}
  }
+ migrateAssociated:=want!=state.Applied||state.Pending
  state.Operation=operation;state.Payload=payload;state.Deleted=deleting
  revision,e:=newConversationID();if e!=nil{return state,e};record.Revision=revision;record.Schema=1
  state.Requested=want;state.Pending=true;state.Hash=chatContentHash(record);state.Error=""
@@ -77,14 +78,14 @@ func(c chatStorage)applyRevision(ctx context.Context,record conversation,want ch
  if e=persist();e!=nil{return state,e}
  finishError:=func(err error)(conversationPersistence,error){state.Error=err.Error();_ = persist();return state,err}
  var associated *associatedPlan
- if !deleting{associated,e=c.planAssociated(ctx,record.ID);if e!=nil{return finishError(e)};defer associated.close();if e=associated.copyTo(record.ID,want);e!=nil{return finishError(e)}}
+ if !deleting&&migrateAssociated{associated,e=c.planAssociated(ctx,record.ID);if e!=nil{return finishError(e)};defer associated.close();if e=associated.copyTo(record.ID,want);e!=nil{return finishError(e)}}
  for _,origin:=range []string{"local","usb"}{if !want.has(origin){continue};root:=c.roots()[origin]
   if old,e:=readConversationIn(root,record.ID);e==nil{raw,_:=json.Marshal(old);if e=atomicWrite(filepath.Join(root,"history-backups",record.ID,fmt.Sprint(time.Now().UnixNano())+".json"),raw);e!=nil{return finishError(e)}}else if !os.IsNotExist(e){return finishError(e)}
   if _,e=saveConversationIn(root,record);e!=nil{return finishError(e)}
   verified,e:=readConversationIn(root,record.ID);if e!=nil{return finishError(e)};if chatContentHash(verified)!=state.Hash{return finishError(fmt.Errorf("Conversation destination verification failed"))}
   state.Applied.set(origin,true);state.Tokens[origin]=record.Revision;if e=persist();e!=nil{return finishError(e)}
  }
- if !deleting{if e=associated.removeFrom(record.ID,want);e!=nil{return finishError(e)}}
+ if associated!=nil{if e=associated.removeFrom(record.ID,want);e!=nil{return finishError(e)}}
  for _,origin:=range []string{"local","usb"}{if want.has(origin)||!state.Applied.has(origin){continue}
   if e=c.check(origin);e!=nil{return finishError(e)};root:=c.roots()[origin]
   // Durable tombstone before removing this physical copy. Other computers' copies are untouched.

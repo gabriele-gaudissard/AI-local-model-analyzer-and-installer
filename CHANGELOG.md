@@ -21,3 +21,11 @@ See COMPLETION-CHECKLIST.md for implementation and verification status.
 - Schema 3 preserves deleted-source provenance. Durable ID/fingerprint deletion controls prevent ordinary restore/import resurrection; known disconnected copies reconcile on authorized reconnection.
 - CPU runtime is provisioned before optional acceleration, and cached official runtime archives can be reused during portable creation.
 - Extended portable subprocess isolation to PowerShell hardware/signature helpers and all integrated runtime user/cache paths.
+
+### v4.6 continuation: portable recovery and scoped erasure
+
+- Hidden portable internals, visible native launcher, independent offline Restore Launcher and recoverable legacy layout migration.
+- Per-installed-model deletion with exact-copy confirmation, owned generation cancellation, shared weights/projector protection and cleanup retry.
+- Stable-ID-only memory erasure, separate provenance exclusion, schema-4 records/schema-2 control migration and per-identity physical-copy selection.
+- Paired application/data/launcher/helper update rollback, bootstrap privacy and recovered process/association fixes.
+- Fresh native/package/runtime acceptance required before stable publication.

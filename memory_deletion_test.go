@@ -36,7 +36,7 @@ func TestChatDeletionMemoryOptIn(t *testing.T) {
 			m := deletionManager(t)
 			chat, _ := newConversationID()
 			other, _ := newConversationID()
-			exclusive := putAssociated(t, m.local, "mi chiamo Gabbo", chat)
+			exclusive := putAssociated(t, m.local, "mi chiamo Alex", chat)
 			shared := putAssociated(t, m.local, "shared", chat, other)
 			independent := putAssociated(t, m.usb, "unrelated")
 			result, e := m.deleteChatMemory(context.Background(), chat, remove, nil)
@@ -98,7 +98,7 @@ func TestSharedCopyNeverDeletedImplicitly(t *testing.T) {
 func TestForgetSurvivesReconnectionRestartAndBackup(t *testing.T) {
 	m := deletionManager(t)
 	chat, _ := newConversationID()
-	r := putAssociated(t, m.local, "mi chiamo Gabbo", chat)
+	r := putAssociated(t, m.local, "mi chiamo Alex", chat)
 	if e := transferMemory(m.local, m.usb, r.ID, r.Revision, false); e != nil {
 		t.Fatal(e)
 	}
@@ -139,8 +139,8 @@ func TestForgetSurvivesReconnectionRestartAndBackup(t *testing.T) {
 	}
 	copied := r
 	copied.ID, _ = newConversationID()
-	if e = m.local.write(copied, ""); e == nil {
-		t.Fatal("old source recreated forgotten memory")
+	if excluded, e := m.local.excludedSource(copied); e != nil || !excluded {
+		t.Fatal("old source not excluded from automatic extraction/import", excluded, e)
 	}
 	independent := copied
 	independent.ConversationIDs = nil
@@ -217,7 +217,7 @@ func memoryCommandRequest(t *testing.T, m *memoryManager, body map[string]any) m
 }
 func TestActualMemoryCommandAPI(t *testing.T) {
 	m := deletionManager(t)
-	r := putAssociated(t, m.local, "mi chiamo Gabbo")
+	r := putAssociated(t, m.local, "mi chiamo Alex")
 	putAssociated(t, m.usb, "my address is Via A")
 	body := map[string]any{"Action": "plan", "Source": "composer", "Text": "Dimentica il mio nome"}
 	plan := memoryCommandRequest(t, m, body)
@@ -267,7 +267,7 @@ func TestDeletionPreservesPrivacyOnDifferentPC(t *testing.T) {
 }
 
 func TestRememberedFactRetrievalAcrossInterfaceLanguages(t *testing.T) {
-	r, _ := newMemory("mi chiamo Gabbo", "name")
+	r, _ := newMemory("mi chiamo Alex", "name")
 	v := memoryView{Entries: []memoryEntry{{Copies: []memoryCopy{{"usb", r}}}}}
 	for _, query := range []string{"What is my name?", "Come mi chiamo, qual è il mio nome?", "我的名字是什么？", "私の名前は？"} {
 		if text := retrieveMemory(v, query, 2000); !strings.Contains(text, r.Content) {
@@ -310,25 +310,41 @@ func TestForgetCommandsAcrossTenLanguages(t *testing.T) {
 		}
 	}
 }
-func TestAssociatedMemoryRegistersPhysicalCopies(t *testing.T) {
+func TestAssociatedMemoryRespectsExplicitDestination(t *testing.T) {
 	defer temporaryPortable(t)()
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	c := currentChatStorage()
-	st, e := c.apply(context.Background(), conversation{Title: "both"}, chatLocations{Local: true, USB: true}, false)
+	record := conversation{Title: "both"}
+	st, e := c.apply(context.Background(), record, chatLocations{Local: true, USB: true}, false)
 	if e != nil {
 		t.Fatal(e)
 	}
+	record.ID = st.ID
 	m := newMemoryManager()
 	m.hostAllowed = true
 	r, _ := newMemory("two locations", "")
-	if e = m.saveAssociated(context.Background(), &session{historyHostAllowed: true}, r, st.ID, "", ""); e != nil {
+	if e = m.saveAssociated(context.Background(), &session{historyHostAllowed: true}, r, st.ID, "usb", ""); e != nil {
 		t.Fatal(e)
 	}
-	for _, store := range m.stores() {
-		ids, e := store.copyLocations(r.ID)
-		if e != nil || len(ids) != 2 {
-			t.Fatal("known copy identities missing", ids, e)
-		}
+	if _, e = m.local.read(r.ID); !os.IsNotExist(e) {
+		t.Fatal("association ignored explicit USB destination", e)
+	}
+	if _, e = c.apply(context.Background(), record, chatLocations{Local: true, USB: true}, false); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = m.local.read(r.ID); !os.IsNotExist(e) {
+		t.Fatal("ordinary autosave moved independent memory destinations", e)
+	}
+	if _, e = c.apply(context.Background(), record, chatLocations{Local: true}, false); e != nil {
+		t.Fatal(e)
+	}
+	got, e := m.local.read(r.ID)
+	if e != nil || got.Deleted {
+		t.Fatal(got, e)
+	}
+	ids, e := m.local.copyLocations(r.ID)
+	if e != nil || len(ids) != 2 {
+		t.Fatal("known copy identities missing", ids, e)
 	}
 }
 
@@ -381,5 +397,122 @@ func TestMigrationTracksCopiesWithoutChangingSource(t *testing.T) {
 	original, _ = source.read(r.ID)
 	if !original.Deleted {
 		t.Fatal("original reappeared after authorized reconnection")
+	}
+}
+
+func TestCorruptMemoryDoesNotDisableRepairInterface(t *testing.T) {
+	m := deletionManager(t)
+	r := putAssociated(t, m.local, "healthy")
+	bad, _ := newConversationID()
+	if e := atomicWrite(m.local.path(bad), []byte("{broken")); e != nil {
+		t.Fatal(e)
+	}
+	mux := http.NewServeMux()
+	m.register(mux, &session{})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("POST", "/api/memory", strings.NewReader(`{"Action":"list"}`)))
+	if w.Code != 200 {
+		t.Fatal("corruption disabled memory manager", w.Code, w.Body.String())
+	}
+	var result struct {
+		View        memoryView
+		HostAllowed bool
+	}
+	if e := json.Unmarshal(w.Body.Bytes(), &result); e != nil {
+		t.Fatal(e)
+	}
+	if len(result.View.Errors) == 0 || len(result.View.Entries) != 1 || result.View.Entries[0].ID != r.ID || !result.HostAllowed {
+		t.Fatal("repair scope unavailable", result)
+	}
+}
+
+func TestUnifiedViewSuppressesKnownCopyBeforeReconciliation(t *testing.T) {
+	m := deletionManager(t)
+	r := putAssociated(t, m.local, "same copied fact")
+	if e := m.usb.write(r, ""); e != nil {
+		t.Fatal(e)
+	}
+	d := memoryDeletion{Schema: 1, Records: []forgottenMemory{{ID: r.ID, Fingerprint: r.Fingerprint}}}
+	d.ID, _ = newConversationID()
+	raw, _ := json.Marshal(d)
+	if e := atomicWrite(filepath.Join(m.usb.Dir, "forgotten", d.ID+".json"), raw); e != nil {
+		t.Fatal(e)
+	}
+	if view := mergeMemory(m.stores()); len(view.Entries) != 0 {
+		t.Fatal("known active copy was exposed before reconciliation", view)
+	}
+}
+
+func TestCategoryAloneRequiresClarificationBeforeForgetting(t *testing.T) {
+	m := deletionManager(t)
+	r, _ := newMemory("The dog's name is Fido", "name")
+	if e := m.local.write(r, ""); e != nil {
+		t.Fatal(e)
+	}
+	effects := m.commandEffects("name")
+	if !commandNeedsChoice(memoryIntent{Action: "forget", Subject: "name"}, effects) {
+		t.Fatal("generic category authorized deleting another subject")
+	}
+	if memoryMatches(memoryRecord{Content: "vivo in famiglia"}, "address") {
+		t.Fatal("ambiguous family information treated as address")
+	}
+}
+
+func TestCorruptRecordDoesNotHideHealthyRetrieval(t *testing.T) {
+	m := deletionManager(t)
+	m.prefs.Enabled = true
+	r := putAssociated(t, m.local, "project healthy reference")
+	bad, _ := newConversationID()
+	if e := atomicWrite(m.local.path(bad), []byte("{bad")); e != nil {
+		t.Fatal(e)
+	}
+	if text := m.context("project", 2000); !strings.Contains(text, r.Content) {
+		t.Fatal("healthy memory lost when another record is corrupt", text)
+	}
+}
+
+func TestUnselectedIdentitySurvivesCommonSource(t *testing.T) {
+	m := deletionManager(t)
+	chat, _ := newConversationID()
+	a := putAssociated(t, m.local, "same source fact", chat)
+	b := putAssociated(t, m.local, a.Content, chat)
+	if _, e := m.forget(context.Background(), []memoryTarget{{"local", a.ID, a.Revision}}); e != nil {
+		t.Fatal(e)
+	}
+	got, e := m.local.read(b.ID)
+	if e != nil || got.Deleted {
+		t.Fatal("unselected independent identity deleted", got, e)
+	}
+	if len(mergeMemory(m.stores()).Entries) != 1 {
+		t.Fatal("unselected identity suppressed")
+	}
+}
+func TestLegacyDeletionControlMigratesWithoutBroadDeletion(t *testing.T) {
+	m := deletionManager(t)
+	chat, _ := newConversationID()
+	a := putAssociated(t, m.local, "same source fact", chat)
+	b := putAssociated(t, m.local, a.Content, chat)
+	id, _ := newConversationID()
+	legacy := memoryDeletion{Schema: 1, ID: id, Records: []forgottenMemory{{ID: a.ID, Fingerprint: a.Fingerprint, Sources: []string{chat}}}}
+	raw, _ := json.Marshal(legacy)
+	path := filepath.Join(m.local.Dir, "forgotten", id+".json")
+	if e := atomicWrite(path, raw); e != nil {
+		t.Fatal(e)
+	}
+	if e := reconcileMemoryDeletions(m.stores()); e != nil {
+		t.Fatal(e)
+	}
+	got, _ := m.local.read(b.ID)
+	if got.Deleted {
+		t.Fatal("legacy provenance deleted independent record")
+	}
+	backup, e := os.ReadFile(filepath.Join(m.local.Dir, "backups", "deletion-controls", id+"-schema1.json"))
+	if e != nil || !bytes.Equal(backup, raw) {
+		t.Fatal("original control not backed up", e)
+	}
+	var upgraded memoryDeletion
+	data, _ := os.ReadFile(path)
+	if json.Unmarshal(data, &upgraded) != nil || upgraded.Schema != 2 {
+		t.Fatal("control upgrade missing")
 	}
 }

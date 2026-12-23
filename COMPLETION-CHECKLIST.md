@@ -55,7 +55,21 @@ while retaining native Intel checks. New deletion completion acknowledgments
 persist known-copy progress without retaining memory text; reconnection and
 later disconnection cannot falsely restore a completed pending status.
 
+## Recovered-workspace hidden-layout continuation
 
-## Workspace disconnected again — 23 December 2026
+The complete original workspace was accessed and privately archived before any
+edits; local synthetic history is not treated as remote ancestry. Parent remote
+checkpoint is c09690b; previous source is 1c57f749. No reset/clean/force push used.
+All rows below require fresh evidence for the source commit containing them.
 
-Runtime source saved remotely: `1c57f7492f13509b7addebc6d1e36d40d7a57ff1`. Later local mandatory audit fixes are not consolidated. The final schema/selection patch did not execute because process creation failed with `409 environment_offline`. No merge/release is permitted yet. See [the current recovery checkpoint](docs/RESUME-CHECKPOINT-2026-12-23.md) for precise evidence, dirty-source inventory and blocking findings.
+| Requirement | Implementation | Current verification | Release gate |
+|---|---|---|---|
+| Selected memory identity isolation | record schema 4 / controls schema 2; source exclusions separate from ID deletion; per-ID UI selection | Native Linux tests incl common provenance, legacy controls, restore/import | Fresh five-target CI |
+| Hidden internal portable structure | `.local-ai`, Windows Hidden flag, visible platform launcher | Native Linux executable and relocation | Native Windows/macOS/package gates |
+| Offline Restore Launcher | Independent executable, version/platform/hash manifest, verified payload, conflict refusal and explicit backup | Native Linux real executable, missing payload, foreign file, existing launcher | Exact packaged repair + actual interface opening |
+| Legacy layout migration | Per-directory journal, critical-data snapshot, mutation/role/engine drain, launch fence, same-volume rename and resume | Linux preserved PC/foreign data and crash-after-rename recovery | Fresh Windows/macOS native tests |
+| Model delete beside installed name | Per-row controls, explicit model/backend/origin/size confirmation, ownership check and cancellation | Go shared weights/projector, invalid registry, retry journal and stale-revision tests | Real runtime + browser/package tests |
+| Coordinated portable rollback | App/data plus visible launcher/helper/layout snapshot, external replacement conflict protection | Real Linux native success/failed-health/interrupted rollback | Five-target native update test |
+| Privacy/bootstrap/process/association recovered changes | Original dirty fixes retained, tested with current code | Linux Go/vet; fresh full native/runtime tests requested | Do not reuse historical 1c results |
+| GPU / USB physical evidence | Automatic CPU fallback and physical-boundary documentation | No physical GPU/USB available here | Never claim unavailable hardware tested |
+| Stable release | Existing stable v4.5 preserved | New candidate must pass all required checks | Not published at this checkpoint |

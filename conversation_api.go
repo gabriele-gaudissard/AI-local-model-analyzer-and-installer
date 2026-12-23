@@ -7,6 +7,7 @@ func registerConversations(mux *http.ServeMux,s *session,m *memoryManager){
  // Local storage access for portable environments requires explicit session consent.
  s.Lock();if a.AuthorizeLocal{s.historyHostAllowed=true};allowed:=s.historyHostAllowed;s.Unlock()
  stores:=currentChatStorage();if !allowed{stores.Local=""}
+ m.mu.Lock();memoryLocalAllowed:=m.hostAllowed;memoryPortable:=m.usb.Dir!="";m.mu.Unlock();stores.MemoryCheck=func(origin string)error{if origin=="local"&&memoryLocalAllowed||origin=="usb"&&memoryPortable{return nil};return fmt.Errorf("Memory storage unavailable or not authorized")}
  if a.Action=="list"{rows,issues:=stores.list();jsonOut(w,map[string]any{"Chats":rows,"Errors":issues,"Portable":isPortable(),"HostAllowed":allowed});return}
  if a.Action=="state"{st,e:=stores.inspect(a.ID);if e!=nil{problem(w,e);return};jsonOut(w,st);return}
  if a.Action=="load"{if e:=stores.check(a.Origin);e!=nil{problem(w,e);return};c,e:=readConversationIn(stores.roots()[a.Origin],a.ID);if e!=nil{problem(w,e);return};st,e:=stores.inspect(a.ID);if e!=nil{problem(w,e);return};jsonOut(w,map[string]any{"Conversation":c,"State":st});return}
@@ -16,9 +17,9 @@ func registerConversations(mux *http.ServeMux,s *session,m *memoryManager){
  if a.Action=="delete"{a.Locations=chatLocations{};a.ConfirmNone=true}
  if a.Action=="delete"{current,e:=stores.inspect(a.Conversation.ID);if e!=nil{problem(w,e);return};if current.Operation!=a.Operation{for _,origin:=range []string{"local","usb"}{if current.Tokens[origin]!=a.Expected[origin]{problem(w,fmt.Errorf("Conversation revision changed; reload before applying changes"));return}}}}
  var memoryResult memoryDeletionResult
- if a.Action=="delete"{m.mu.Lock();var e error;memoryResult,e=m.deleteChatMemory(q,a.Conversation.ID,a.RemoveMemory,a.MemorySelection);m.mu.Unlock();if e!=nil{jsonOut(w,map[string]any{"error":localizedError(e.Error()),"technical":e.Error(),"Memory":presentMemoryDeletion(memoryResult),"partial":true});return}}
+ if a.Action=="delete"{m.mu.Lock();var e error;memoryResult,e=m.deleteChatMemory(q,a.Conversation.ID,a.RemoveMemory,a.MemorySelection);m.mu.Unlock();if e!=nil{jsonOut(w,map[string]any{"error":localizedError(e.Error()),"technical":e.Error(),"Memory":presentMemoryDeletion(memoryResult),"MemoryLimited":!memoryLocalAllowed,"partial":true});return}}
  st,e:=stores.applyRevision(q,a.Conversation,a.Locations,a.ConfirmNone,a.Expected,a.Operation,a.Action=="delete")
- if e!=nil{jsonOut(w,map[string]any{"State":st,"error":localizedError(e.Error()),"technical":e.Error(),"partial":st.Pending,"Memory":presentMemoryDeletion(memoryResult)});return}
- jsonOut(w,map[string]any{"State":st,"Memory":presentMemoryDeletion(memoryResult)})
+ if e!=nil{jsonOut(w,map[string]any{"State":st,"error":localizedError(e.Error()),"technical":e.Error(),"partial":st.Pending,"Memory":presentMemoryDeletion(memoryResult),"MemoryLimited":!memoryLocalAllowed});return}
+ jsonOut(w,map[string]any{"State":st,"Memory":presentMemoryDeletion(memoryResult),"MemoryLimited":!memoryLocalAllowed})
  })
 }

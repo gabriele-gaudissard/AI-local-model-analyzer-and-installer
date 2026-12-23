@@ -40,7 +40,7 @@ func installPortable(ctx context.Context,destination string,migration migrationR
 func installPortableWithModel(ctx context.Context,destination string,migration migrationRequest,model *portableModelRequest,report func(map[string]any)) (string,error){
  if isPortable(){return "",fmt.Errorf("Create Portable Edition from Standard Edition")}
  var p runtimePackage;var e error;required:=int64(512<<20);if backendName()=="ollama"{p,e=runtimeArchive();if e!=nil{return "",e};required=p.Size*4}else{if _,e=llamaDistribution();e!=nil{return "",e}};files,e:=collectMigration(migration);if e!=nil{return "",e};need:=required+migrationSize(files);if model!=nil{need+=int64(model.Candidate.Size*(1<<30)*1.15)}
- if migration.Resume{resumeRoot:=filepath.Join(filepath.Clean(destination),"LocalAI-Portable");for _,f:=range files{dst:=filepath.Join(resumeRoot,f.Relative);expected:=f.Hash;if expected==""{expected,_=fullDigest(ctx,f.Source)};if got,e:=fullDigest(ctx,dst);e==nil&&got==expected{need-=f.Size}else if st,e:=os.Stat(dst+".localai-partial");e==nil&&st.Mode().IsRegular()&&st.Size()<=f.Size{need-=st.Size()}}}
+ if migration.Resume{resumeRoot:=filepath.Join(filepath.Clean(destination),"LocalAI-Portable",portableInternal);for _,f:=range files{dst:=filepath.Join(resumeRoot,f.Relative);expected:=f.Hash;if expected==""{expected,_=fullDigest(ctx,f.Source)};if got,e:=fullDigest(ctx,dst);e==nil&&got==expected{need-=f.Size}else if st,e:=os.Stat(dst+".localai-partial");e==nil&&st.Mode().IsRegular()&&st.Size()<=f.Size{need-=st.Size()}}}
  root,identity,e:=preparePortableDestination(destination,need,migration.Resume);if e!=nil{return "",e}
  // No portable marker until the application and verified runtime are complete.
  report(map[string]any{"status":"Preparing portable storage"})
@@ -52,7 +52,7 @@ func installPortableWithModel(ctx context.Context,destination string,migration m
  if _,e=os.Stat(filepath.Join(root,"data","language.txt"));os.IsNotExist(e){if e=atomicWrite(filepath.Join(root,"data","language.txt"),[]byte(languageID()));e!=nil{return root,e}}
  if e=atomicWrite(filepath.Join(root,"data","backend.txt"),[]byte(backendName()));e!=nil{return root,e}
  if e=writePortableLaunchers(root);e!=nil{return root,e};if model!=nil{if e=installPortableSelected(ctx,root,*model,report);e!=nil{return root,e}}
- b,_:=json.Marshal(portableManifest{1,identity.ID});if e=atomicWrite(filepath.Join(root,portableMarker),b);e!=nil{return root,e};identity.State="complete";raw,_:=json.Marshal(identity);if e=atomicWrite(filepath.Join(root,"installation.json"),raw);e!=nil{return root,e}
+ b,_:=json.Marshal(portableManifest{1,identity.ID});if e=atomicWrite(filepath.Join(root,portableMarker),b);e!=nil{return root,e};if e=writePortableShell(root,identity.ID);e!=nil{return root,e};identity.State="complete";raw,_:=json.Marshal(identity);if e=atomicWrite(filepath.Join(root,"installation.json"),raw);e!=nil{return root,e}
  return root,nil
 }
 func launchPortable(root string)error{args:=[]string{"--advisor"};if contains(os.Args,"--no-browser"){args=append(args,"--no-browser")};c:=exec.Command(portableExecutable(root),args...);configureUpdateProcess(c);if e:=c.Start();e!=nil{return e};return c.Process.Release()}

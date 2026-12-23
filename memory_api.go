@@ -16,8 +16,8 @@ func(m *memoryManager)register(mux *http.ServeMux,s *session){
   var a struct{Action,Origin,Destination,ID,Revision,TargetRevision,Content,Category,ConversationID,CreateID string;Enabled,HostAllowed bool;Records []memoryRecord}
   if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
   m.mu.Lock();defer m.mu.Unlock()
-  view:=func(){v:=mergeMemory(m.stores());v.Technical=append([]string{},v.Errors...);for i,issue:=range v.Errors{v.Errors[i]=localizedError(issue)};jsonOut(w,map[string]any{"View":v,"Preferences":m.prefs,"HostAllowed":m.hostAllowed,"Portable":m.usb.Dir!=""})}
-  if a.Action=="list"{if e:=reconcileMemoryDeletions(m.stores());e!=nil{problem(w,e);return};view();return}
+  view:=func(issues ...error){v:=mergeMemory(m.stores());for _,issue:=range issues{if issue!=nil{v.Errors=append(v.Errors,issue.Error())}};v.Technical=append([]string{},v.Errors...);for i,issue:=range v.Errors{v.Errors[i]=localizedError(issue)};jsonOut(w,map[string]any{"View":v,"Preferences":m.prefs,"HostAllowed":m.hostAllowed,"Portable":m.usb.Dir!=""})}
+  if a.Action=="list"{view(reconcileMemoryDeletions(m.stores()));return}
   ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
   fail:=func(e error)bool{if e!=nil{problem(w,e);return true};return false}
   if a.Action=="preferences"{
@@ -25,11 +25,12 @@ func(m *memoryManager)register(mux *http.ServeMux,s *session){
    p:=memoryPreferences{a.Enabled,a.Destination};b,_:=json.Marshal(p);if fail(atomicWrite(filepath.Join(appDir(),"memory-preferences.json"),b)){return};m.prefs=p;m.hostAllowed=!isPortable()||a.HostAllowed;view();return
   }
   if a.Action=="export"{view();return}
+  if !contains([]string{"backups","restore","delete"},a.Action){if e:=reconcileMemoryDeletions(m.stores());e!=nil{problem(w,e);return}}
   origin:=a.Origin;if origin==""{origin=m.prefs.Destination};store,e:=m.store(origin);if fail(e){return}
   switch a.Action{
   case "create":
    n,e:=newMemory(a.Content,a.Category);if fail(e){return};if a.CreateID!=""{if !conversationID.MatchString(a.CreateID){problem(w,fmt.Errorf("Invalid memory ID"));return};n.ID=a.CreateID}
-   if a.ConversationID!=""{if fail(m.saveAssociated(ctx,s,n,a.ConversationID,"","")){return}}else{n.Autonomous=true;if fail(store.write(n,"")){return}}
+   if a.ConversationID!=""{if fail(m.saveAssociated(ctx,s,n,a.ConversationID,origin,"")){return}}else{n.Autonomous=true;if fail(store.write(n,"")){return}}
   case "link":
    n,e:=store.read(a.ID);if fail(e){return};if n.Revision!=a.Revision||n.Deleted{problem(w,fmt.Errorf("Memory changed; refresh and try again"));return}
    if len(n.ConversationIDs)==0{n.Autonomous=true};next,e:=reviseMemory(n,n.Content,n.Category,false);if fail(e)||fail(m.saveAssociated(ctx,s,next,a.ConversationID,origin,n.Revision)){return}
@@ -47,7 +48,7 @@ func(m *memoryManager)register(mux *http.ServeMux,s *session){
   case "restore":
    if fail(store.recover(a.ID,a.Revision)){return}
   case "import":
-   if len(a.Records)>200{problem(w,fmt.Errorf("Invalid memory record"));return};for _,r:=range a.Records{if !validMemory(r)||r.Deleted{problem(w,fmt.Errorf("Invalid memory record"));return};if _,e:=store.read(r.ID);!os.IsNotExist(e){problem(w,fmt.Errorf("Memory conflict; resolve before copying"));return}}
+   if len(a.Records)>200{problem(w,fmt.Errorf("Invalid memory record"));return};for _,r:=range a.Records{if excluded,e:=store.excludedSource(r);e!=nil||excluded{problem(w,fmt.Errorf("This memory is excluded by a deletion record"));return};if !validMemory(r)||r.Deleted{problem(w,fmt.Errorf("Invalid memory record"));return};if _,e:=store.read(r.ID);!os.IsNotExist(e){problem(w,fmt.Errorf("Memory conflict; resolve before copying"));return}}
    for _,r:=range a.Records{if fail(store.write(r,"")){return}}
   default:problem(w,fmt.Errorf("Invalid memory action"));return
   };view()

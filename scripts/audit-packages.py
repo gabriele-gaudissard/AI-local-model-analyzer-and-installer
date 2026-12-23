@@ -10,12 +10,15 @@ for archive in out.glob('*.zip'):
    assert p.suffix.lower() not in {'.gguf','.safetensors','.pth','.pem','.key','.sqlite','.db'}, name
    if archive.name.startswith('LocalAI-Portable-') and not archive.name.startswith('LocalAI-Portable-Bootstrap-'):
     rel=pathlib.PurePosixPath(*p.parts[1:]);parts=rel.parts
-    if parts and parts[0]=='data' and len(parts)>1:
+    if parts and parts[0]=='.local-ai':parts=parts[1:]
+    if not name.endswith('/') and parts and parts[0]=='data' and len(parts)>1:
      assert parts[1] in {'runtime','backend.txt','language.txt','acceleration.txt'}, name
     assert not any(part in {'history-backups','history-state','history-deleted','runtime-home','.git','node_modules'} for part in parts),name
   if archive.name.startswith('LocalAI-Portable-') and not archive.name.startswith('LocalAI-Portable-Bootstrap-'):
    marker=next(n for n in names if n.endswith('/localai-portable.json'))
    assert json.loads(z.read(marker))=={'Schema':1,'ID':'template'}
+   top={pathlib.PurePosixPath(n).parts[1] for n in names if len(pathlib.PurePosixPath(n).parts)>1};assert top in [{'.local-ai','Local AI Universal.exe'},{'.local-ai','Local AI Universal'}],top
+   assert any(n.endswith('/.local-ai/Restore Launcher.exe') or n.endswith('/.local-ai/Restore Launcher') for n in names)
    assert any(n.endswith('/licenses/llama.cpp-LICENSE') or n.endswith('/licenses/llama.cpp-upstream/LICENSE') for n in names)
  count+=1
 assert count>=11, 'Expected five full, five bootstrap and one source package'
