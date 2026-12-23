@@ -1,0 +1,69 @@
+name: Publish verified Local AI v4.6 stable
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: localai-stable-v46
+  cancel-in-progress: false
+jobs:
+  validate:
+    uses: ./.github/workflows/validate-v46.yml
+  packages:
+    uses: ./.github/workflows/package-v46.yml
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [validate, packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: v46-release-candidate-packages
+          path: release-assets
+      - name: Verify the exact release source and artifact set
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
+          python3 -c 'import json,os; m=json.load(open("release-assets/UPDATE-MANIFEST.json")); assert m["Version"]=="4.6.0"; assert m["SourceCommit"]==os.environ["GITHUB_SHA"]; assert len(m["Assets"])==5'
+          cd release-assets
+          sha256sum -c SHA256SUMS.txt
+      - name: Collect actual screenshot evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --pattern 'v46-*screenshots' --dir release-screenshots
+      - name: Record actual gate results and final asset hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release-verification.py
+      - name: Publish new assets without replacing a previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v4.6 >/dev/null 2>&1; then
+            echo 'Release v4.6 already exists. Refusing to overwrite any existing release.' >&2
+            exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v4.6" >/dev/null 2>&1; then
+            echo 'Tag v4.6 already exists. Refusing to reuse a tag without an explicit source audit.' >&2
+            exit 1
+          fi
+          gh release create v4.6 release-assets/* --target "$GITHUB_SHA" --draft --title 'Local AI Universal v4.6' --notes-file docs/RELEASE-v4.6.md
+          mkdir published-verification
+          gh release download v4.6 --dir published-verification
+          cd published-verification
+          sha256sum -c SHA256SUMS.txt
+          cd ..
+          python3 -c 'from pathlib import Path; a=Path("release-assets"); b=Path("published-verification"); assert {p.name for p in a.iterdir()}=={p.name for p in b.iterdir()}; assert all(p.read_bytes()==(b/p.name).read_bytes() for p in a.iterdir())'
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/v4.6 --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api repos/$GITHUB_REPOSITORY/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
+          gh release edit v4.6 --draft=false --latest
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v4.6

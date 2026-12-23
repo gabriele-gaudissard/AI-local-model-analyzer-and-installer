@@ -1,0 +1,78 @@
+{
+  "Commit": "b03a763b5bb0d967ca55f371fc2e671c30615855",
+  "Tag": "b13170",
+  "Files": [
+    {
+      "Path": "LICENSE",
+      "SHA256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    {
+      "Path": "cmake/license.cmake",
+      "SHA256": "083515dff8a9b8696e348c7c616934e53941a7db30e1b3f092576632e9a2d1d4"
+    },
+    {
+      "Path": "gguf-py/LICENSE",
+      "SHA256": "ef78c7e6659e34c798194f0d344e807c722de70cbca1359ef54772661e11ca38"
+    },
+    {
+      "Path": "licenses/LICENSE-jsonhpp",
+      "SHA256": "c0d068392ea65358b798b8c165103560f06e9e3b38c4ab4e2d8810a7b931af86"
+    },
+    {
+      "Path": "ui/apps/chat/LICENSE",
+      "SHA256": "abef0b580843b8a63e72da5463cb38008d9689ca3cb29936045db6e56129dd65"
+    },
+    {
+      "Path": "ui/apps/chat/alias/LICENSE",
+      "SHA256": "abef0b580843b8a63e72da5463cb38008d9689ca3cb29936045db6e56129dd65"
+    },
+    {
+      "Path": "ui/apps/chat/src/lib/vendors/big-integer/LICENSE",
+      "SHA256": "e9b0e94f628e00b5ed98046cfa041696ff89eebbbdd54108ee350625bc6d0363"
+    },
+    {
+      "Path": "ui/apps/chat/src/lib/vendors/nerdamer-prime/LICENSE",
+      "SHA256": "c9f52548869a0a2e63a7100055c54cebf36b9327c8fc2da7cf9ca8dddc2f1cca"
+    },
+    {
+      "Path": "ui/lib/demo/LICENSE",
+      "SHA256": "abef0b580843b8a63e72da5463cb38008d9689ca3cb29936045db6e56129dd65"
+    },
+    {
+      "Path": "ui/lib/harness/LICENSE",
+      "SHA256": "abef0b580843b8a63e72da5463cb38008d9689ca3cb29936045db6e56129dd65"
+    },
+    {
+      "Path": "ui/lib/huggingface/LICENSE",
+      "SHA256": "abef0b580843b8a63e72da5463cb38008d9689ca3cb29936045db6e56129dd65"
+    },
+    {
+      "Path": "ui/lib/mcp/LICENSE",
+      "SHA256": "abef0b580843b8a63e72da5463cb38008d9689ca3cb29936045db6e56129dd65"
+    },
+    {
+      "Path": "ui/lib/ui/LICENSE",
+      "SHA256": "abef0b580843b8a63e72da5463cb38008d9689ca3cb29936045db6e56129dd65"
+    },
+    {
+      "Path": "ui/lib/voice/LICENSE",
+      "SHA256": "abef0b580843b8a63e72da5463cb38008d9689ca3cb29936045db6e56129dd65"
+    },
+    {
+      "Path": "vendor/cpp-httplib/LICENSE",
+      "SHA256": "4b45cbe16d7b71b89ae6127e26e0d90a029198ca5e958ad8e3d0b8bbed364d8b"
+    },
+    {
+      "Path": "vendor/hash/rotate-bits/LICENSE.md",
+      "SHA256": "ca0b44aec101afb6b46f4c39b23369fa06a64fb9c0add37c2689d702156fee55"
+    },
+    {
+      "Path": "vendor/hash/sha256/LICENSE",
+      "SHA256": "b81d0022ca6367918c67b57e9647d3513ee58809fd4b0ef0b3492f1356bced25"
+    },
+    {
+      "Path": "vendor/hash/xxhash/LICENSE",
+      "SHA256": "6ffedbc0f7878612d2b23589f1ff2ab15633e1df7963a5d9fc750ec5500c7e7a"
+    }
+  ]
+}

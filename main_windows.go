@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+ "bytes"
 	"fmt"
 	"io"
 	"net/http"
@@ -194,9 +195,11 @@ func hidden(name string, args ...string) *exec.Cmd {
 func ps(script string, vars ...string) (string, error) {
 	p := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
 	c := hidden(p, "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "+script)
-	c.Env = append(os.Environ(), vars...)
-	b, e := c.CombinedOutput()
-	return strings.TrimSpace(string(b)), e
+ c.Env=append(os.Environ(),vars...)
+ if isolatedStorageRoot()!=""{overrides:=map[string]string{};for _,v:=range vars{key,value,ok:=strings.Cut(v,"=");if ok{overrides[key]=value}};var e error;c.Env,e=portableSubprocessEnv(overrides);if e!=nil{return "",e}}
+
+ var output bytes.Buffer;c.Stdout=&output;c.Stderr=&output
+ if e:=c.Start();e!=nil{return "",e};tree,e:=ownProcess(c);if e!=nil{c.Process.Kill();c.Wait();return "",e};e=c.Wait();tree.closeAfterExit();return strings.TrimSpace(output.String()),e
 }
 func findOllama() string {
 	if x, e := exec.LookPath("ollama.exe"); e == nil {
@@ -215,33 +218,7 @@ func findOllama() string {
 	}
 	return ""
 }
-func ensureOllama(ctx context.Context) error {
-	if ready() {
-		return nil
-	}
-	exe := findOllama()
-	if exe == "" {
-		return fmt.Errorf("Ollama non è stato trovato. Riapri il programma di installazione.")
-	}
-	c := hidden(exe, "serve")
-	c.Env = append(os.Environ(), "OLLAMA_HOST=127.0.0.1:11434")
-	if e := c.Start(); e != nil {
-		return e
-	}
-	go func() { _ = c.Wait() }()
-	deadline := time.Now().Add(60 * time.Second)
-	for time.Now().Before(deadline) {
-		if ready() {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second):
-		}
-	}
-	return fmt.Errorf("Ollama non risponde sulla porta locale 11434. Riavvia Windows e riprova.")
-}
+func ensureOllama(ctx context.Context)error{return startStandardRuntime(ctx)}
 func diskFree(path string) uint64 {
 	var avail uint64
 	p, _ := syscall.UTF16PtrFromString(path)
@@ -346,6 +323,13 @@ func shortcut(target string) error {
 	return nil
 }
 func setup(ctx context.Context) error {
+ if universal(){q,cancel:=context.WithTimeout(ctx,3*time.Second);lock,e:=lockStorage(q,filepath.Join(appDir(),"mutation.lock"));cancel();if e!=nil{return fmt.Errorf("Another operation is running.")};defer lock.Close()}
+ if universal()&&backendName()=="llama.cpp"{
+  var meter transferMeter
+  e:=installLlamaCandidate(ctx,selectedCandidate,selectedConfig,func(v any){
+   if m,ok:=v.(map[string]any);ok{phase,_:=m["status"].(string);detail,_:=m["detail"].(string);progress,_:=m["percent"].(int);done,_:=m["completed"].(int64);total,_:=m["total"].(int64);if total>0{meter.sample(time.Now(),done,total);setTransfer(progress,progress,true,phase,detail,meter)}else{setSetup(progress,progress,m["percent"]!=nil,phase,detail)}}
+  });if e==nil{setupExe,_=ensureChatBinary()};return e
+ }
 	if e := os.MkdirAll(appDir(), 0755); e != nil {
 		return e
 	}
@@ -722,6 +706,7 @@ func tick() {
 		}
 	}
 }
+var moveNativeMemory = syscall.NewLazyDLL("kernel32.dll").NewProc("RtlMoveMemory")
 func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	switch msg {
 	case wmSize:
@@ -729,7 +714,8 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		return 0
 	case 0x24: // WM_GETMINMAXINFO
 		if l != 0 {
-			p := (*[10]int32)(unsafe.Pointer(l))
+			var p [10]int32
+			moveNativeMemory.Call(uintptr(unsafe.Pointer(&p[0])), l, unsafe.Sizeof(p))
 			if wizardMode {
 				p[6] = 820
 				p[7] = 720
@@ -740,6 +726,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				p[6] = 620
 				p[7] = 475
 			}
+			moveNativeMemory.Call(l, uintptr(unsafe.Pointer(&p[0])), unsafe.Sizeof(p))
 		}
 		return 0
 	case wmTimer:
@@ -766,7 +753,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				if done {
 					c := hidden(setupExe, "--chat")
 					if e := c.Start(); e != nil {
-						dialog(e.Error(), 0x10)
+						dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(), 0x10)
 					} else {
 						destroy.Call(h)
 					}
@@ -795,8 +782,8 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		}
 		return 0
 	case wmClose:
-		if wizardMode {
-			destroy.Call(h)
+        if wizardMode {
+            destroy.Call(h)
 			return 0
 		}
 		if !modeChat {
@@ -823,9 +810,15 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	return r
 }
 func main() {
-	if handleUpdateHelper(){return}
+ if handleLayoutMigration(){return};if handlePortableShell(){return}
+ if handleRuntimeGuardian(){return};if handlePortableModelInstall(){return}
+ detectBootstrap();if e:=initPortable();e!=nil{if portableConsentCancelled(e){return};dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
+	if handlePortableUpdate(){return};if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return}
+ defer stopPortableRuntime();defer stopLlama()
+ if e:=initializeBackendUnlessTrial();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
 	loadLanguage()
-	if universal()&&(chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
+	if universal()&&(isPortable()||chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
+	if universal(){cleanup,ok:=nativeAnalyzerInstance();if !ok{return};defer cleanup()}
 	runtime.LockOSThread()
 	modeChat = len(os.Args) > 1 && os.Args[1] == "--chat"
 	wizardMode = universal() && !modeChat
@@ -847,7 +840,7 @@ func main() {
 	title := "Local AI | Installazione guidata"
 	width, height := 690, 475
 	if wizardMode {
-		title = "Local AI Analyzer | Model advisor"
+		title = "Local AI Analyzer | Standard Edition"
 		width, height = 960, 760
 	} else if modeChat {
 		title = "Local AI | Chat privata"

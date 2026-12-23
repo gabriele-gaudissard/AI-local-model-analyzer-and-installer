@@ -93,6 +93,8 @@ var models = []Model{
 }
 
 type Hardware struct {
+ OS,Architecture,GPUDriver string
+ VRAMAvailable *float64 `json:",omitempty"`
 	CPU, GPU        string
 	RAM, VRAM, Disk float64
 	Cores           int

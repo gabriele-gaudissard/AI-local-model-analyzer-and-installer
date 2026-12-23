@@ -221,10 +221,11 @@ var dictionaries,translationTables=buildDictionaries()
 func buildDictionaries()([]map[string]string,[]*strings.Replacer){
  maps:=make([]map[string]string,len(languageCodes));tables:=make([]*strings.Replacer,len(languageCodes))
  for i:=range maps{maps[i]=map[string]string{}}
- for _,line:=range strings.Split(localeRowsA+"\n"+localeRowsB+"\n"+localeRowsC+"\n"+localeRowsD+"\n"+localeRowsE,"\n"){
+ for _,line:=range strings.Split(localeRowsA+"\n"+localeRowsB+"\n"+localeRowsC+"\n"+localeRowsD+"\n"+localeRowsE+"\n"+localeRowsF,"\n"){
   f:=strings.Split(line,"|");if len(f)!=len(maps){panic("invalid locale row")}
   for i:=range maps{maps[i][f[0]]=f[i]}
  }
+ for key,translations:=range extraUI{for i,code:=range languageCodes{if value:=translations[code];value!=""{maps[i][key]=value}}}
  for i,m:=range maps{keys:=make([]string,0,len(m));for k:=range m{keys=append(keys,k)}
   sort.Slice(keys,func(a,b int)bool{if len(keys[a])==len(keys[b]){return keys[a]<keys[b]};return len(keys[a])>len(keys[b])})
   pairs:=make([]string,0,len(keys)*2);for _,k:=range keys{pairs=append(pairs,k,m[k])};tables[i]=strings.NewReplacer(pairs...)

@@ -1,0 +1,97 @@
+name: Package Local AI v4.6 candidates
+on:
+  workflow_call:
+  push:
+    branches: ['development/v4.6']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build explicit application targets
+        run: |
+          mkdir -p binaries
+          for target in windows/amd64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            flags="-X main.edition=universal -X main.buildCommit=$GITHUB_SHA"
+            if [ "$target" = windows/amd64 ]; then flags="$flags -H windowsgui"; fi
+            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -trimpath -ldflags "$flags" -o "binaries/LocalAI-${target/\//-}" .
+          done
+      - name: Assemble verified runtime packages
+        run: python3 scripts/package-v46.py --binaries binaries --out dist --version 4.6.0
+      - name: Check release manifests and every advertised artifact
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          python3 -c 'import json,pathlib,hashlib; m=json.loads(pathlib.Path("UPDATE-MANIFEST.json").read_text()); [(lambda p,a: (p.stat().st_size==a["Size"] and hashlib.sha256(p.read_bytes()).hexdigest()==a["Hash"]) or (_ for _ in ()).throw(RuntimeError(p)))(pathlib.Path(a["Asset"]),a) for a in m["Assets"].values()]'
+      - name: Audit package data boundaries
+        run: |
+          python3 scripts/test-license-audit.py
+          python3 scripts/audit-packages.py dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v46-release-candidate-packages
+          path: |
+            dist/*.zip
+            dist/LocalAI-Windows-x64.exe
+            dist/LocalAI-Linux-*
+            dist/LocalAI-macOS-*
+            dist/SHA256SUMS.txt
+            dist/UPDATE-MANIFEST.json
+          if-no-files-found: error
+
+  package-acceptance:
+    needs: packages
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Linux-x64
+          - os: windows-latest
+            label: Windows-x64
+          - os: ubuntu-24.04-arm
+            label: Linux-arm64
+          - os: macos-15
+            label: macOS-Apple-Silicon
+          - os: macos-15-intel
+            label: macOS-Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify native package runner OS and process architecture
+        run: node scripts/verify-native-runner.cjs "${{ matrix.os }}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: v46-release-candidate-packages
+          path: candidate
+      - name: Extract the exact platform package
+        shell: bash
+        env:
+          PACKAGE_LABEL: ${{ matrix.label }}
+        run: |
+          python3 -c 'import os,zipfile; z=zipfile.ZipFile("candidate/LocalAI-Portable-"+os.environ["PACKAGE_LABEL"]+".zip"); z.extractall("extracted"); [(os.chmod("extracted/"+i.filename,(i.external_attr>>16)&0o777)) for i in z.infolist()]'
+      - name: Actual packaged runtime and offline inference
+        shell: bash
+        run: node scripts/test-packaged-portable.cjs "extracted/LocalAI-Portable-${{ matrix.label }}"
+      - name: Extract the exact platform bootstrap package
+        shell: bash
+        env:
+          PACKAGE_LABEL: ${{ matrix.label }}
+        run: |
+          python3 -c 'import os,zipfile; z=zipfile.ZipFile("candidate/LocalAI-Portable-Bootstrap-"+os.environ["PACKAGE_LABEL"]+".zip"); z.extractall("bootstrap-extracted"); [(os.chmod("bootstrap-extracted/"+i.filename,(i.external_attr>>16)&0o777)) for i in z.infolist()]'
+      - name: Actual packaged bootstrap and direct portable model inference
+        shell: bash
+        env:
+          PACKAGE_LABEL: ${{ matrix.label }}
+        run: |
+          suffix=""; if [ "$RUNNER_OS" = Windows ]; then suffix=.exe; fi
+          node scripts/test-portable-llama-bootstrap.cjs "bootstrap-extracted/LocalAI-Portable-Bootstrap-$PACKAGE_LABEL/LocalAI-Portable-Bootstrap$suffix" --expect-packaged-bootstrap

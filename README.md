@@ -1,148 +1,130 @@
-# AI Local Model Analyzer and Installer
+# Local AI Universal v4.6
 
-**Find the right local AI model for your hardware — and install it without using a terminal on Windows.**
+A local model analyzer, installer and separate Chat application. New compatible installations use an app-managed **llama.cpp** runtime. Existing installations retain their working Ollama backend. Ollama remains available as an alternative; a global Ollama installation is not required for the integrated backend.
 
-Local AI Universal v4.5 is a cross-platform model advisor and graphical installer for Ollama and GGUF models. It replaces v4.4 as the current version. Windows retains the native interface; macOS and Linux open a local browser-based interface from a single executable.
+**Portable Mode is experimental.** Read the full warning before selecting a destination. Keep independent backups. The application does not encrypt memories or conversations at rest.
 
-## Download v4.5
+[Stable downloads](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [Release verification](docs/V46-VERIFICATION.md) · [Italian guide](docs/GUIDA-ITALIANO.md) · [Technical audit](docs/V46-FINAL-AUDIT.md) · [Changelog](CHANGELOG.md)
 
-| Platform | Architecture | Single executable |
-| --- | --- | --- |
-| Windows 10/11 | x64 | [LocalAI-Windows-x64.exe](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-Windows-x64.exe) |
-| macOS | Apple Silicon (ARM64) | [LocalAI-macOS-Apple-Silicon.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-macOS-Apple-Silicon.zip) |
-| macOS | Intel (x64) | [LocalAI-macOS-Intel.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-macOS-Intel.zip) |
-| Linux | x64 | [LocalAI-Linux-x64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-Linux-x64.zip) |
-| Linux | ARM64 | [LocalAI-Linux-arm64.zip](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-Linux-arm64.zip) |
+The stable download link continues to point to the previous stable release until the gated v4.6 publication workflow succeeds. A development branch or candidate artifact is not a published stable release. Previous releases are preserved.
 
-[Latest release and raw executables](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [SHA-256 checksums](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/SHA256SUMS.txt) · [v4.5 source ZIP](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-v4.5-source.zip)
+## Editions and downloads
 
-Links become available after the v4.5 build and release workflow succeeds. Each macOS/Linux ZIP contains one executable; raw binaries are also available on the release page.
+| | Standard | Portable — experimental |
+|---|---|---|
+| Application/settings | Existing per-user installation location | Selected portable root |
+| Default new backend | Integrated llama.cpp | Integrated llama.cpp |
+| Existing Ollama installation | Retained; external services are not stopped or reconfigured | Independent bundled runtime and model directory |
+| Models | Existing model storage or app-managed GGUF storage | Portable root; selected downloads go directly to the drive |
+| AI memories | Computer-local, optional | Portable by default; local access requires session consent |
+| Chat history | Optional per conversation | PC, USB, both, or session only; independently configurable |
+| Administrator privileges | Normal app use does not require elevation | Normal use does not require elevation on compatible mounts |
 
-## Features
+Release assets are produced separately for **Windows x64, Linux x64, Linux ARM64, macOS Apple Silicon and macOS Intel**. Use the executable matching the current OS and architecture. There is no universal executable.
 
-- Automatic or manual CPU, GPU, RAM, dedicated VRAM, CPU core and disk configuration.
-- **Model type** dropdown: **Standard** (default) or **Uncensored** (community-modified models).
-- 83 standard catalog entries and 75 community-modified entries (158 built in); 21 candidate quantizations. Up to 120 additional public repositories per selected model type are discovered dynamically on each analysis. Availability is checked live; unavailable files are excluded from verified installation.
-- Recommendations for everyday chat, coding, reasoning or creative writing, with Speed, Balanced and Capability priorities.
-- Analyze without installing; select a verified candidate to download through Ollama.
-- Downloaded GB / total GB, percentage, speed and estimated remaining time.
-- Personalized saved generation profiles for daily use, coding, reasoning and creative writing, with hardware-fitted context, output budget, sampling and CPU thread count.
-- Local chat with streaming, stop, new conversation, optional reasoning and CPU-only generation. English commands: /help, /new, /settings, /save, /stop.
-- Persistent chat launchers: Windows desktop shortcut, macOS Desktop .command, Linux application-menu entry and desktop shortcut when available.
-- Native Windows UI; local browser UI for macOS and Linux (no cloud UI server).
+The release workflow provides Standard executables, full Portable ZIPs with pinned CPU and supported Vulkan/Metal runtime variants, smaller bootstrap ZIPs, source code, third-party notices, SHA-256 checksums and an update schema manifest. **No model weights or user data are included.** “Full Portable package” means the application and runtime are included; prepare a model before offline chat.
 
-## Screenshots
+## Install and prepare
 
-<!-- v4.5-screenshots:start -->
-Actual screenshots of v4.5 running on GitHub-hosted test systems. No reconstructed UI images. Hardware and model availability reflect the test environment.
+On Windows, start the Standard executable to open the native analyzer. On Linux/macOS, launch the matching executable; the analyzer opens a loopback web interface. Analyze automatically or enter hardware manually, choose Standard/Uncensored and the intended use, then select a live-verified candidate.
 
-![Windows — hardware advisor and model type](docs/v4.5-screenshots/hardware-advisor.png)
+For Standard installation, leave Portable Mode unchecked and install the selection. The new integrated runtime is prepared automatically. Use the separate Local AI Chat launcher/shortcut. Existing model catalogs, GGUF import, routing, profiles, reasoning, attachments, benchmarks, model management, export and update confirmation remain available.
 
-![Windows — actual model analysis](docs/v4.5-screenshots/model-results.png)
+For Portable installation:
 
-![Windows — actual download progress](docs/v4.5-screenshots/download-progress.png)
+1. Select **Portable Mode (USB flash drive / External SSD)** and read the experimental warning. “Continue anyway” authorizes only this operation; Cancel, closing the dialog and Escape make no destination changes.
+2. Select an existing destination using the platform folder dialog, or enter its absolute path where a dialog is unavailable. The app creates its own `LocalAI-Portable` subdirectory; it never formats the drive or deletes unrelated files.
+3. Select a verified model and choose **Install selected model**, or use **Create Portable Edition** to prepare a runtime and optionally migrate existing data.
+4. Review estimated required space, available space, filesystem and permission checks before starting. Blocking errors cannot be bypassed by accepting the warning.
+5. Wait for successful completion. Launch Analyzer or Chat from the resulting drive. The selected model is downloaded and verified on that drive; it is not first downloaded into host model storage.
 
-![Local AI Chat — actual running interface with simulated local test model data](docs/v4.5-screenshots/chat-application.png)
+The bootstrap ZIP requires Internet and keeps its working settings beside its launcher in `bootstrap-data`, rather than host AppData. Extract it to the storage location where those working files should remain. A full ZIP includes its runtime; first activation still requires the warning and assigns a unique installation ID.
 
-![Linux — actual Italian interface](docs/v4.5-screenshots/linux-italian.png)
+Paths are resolved from the portable root. Changing its Windows drive letter, mount point, directory name, spaces or Unicode characters does not require rewriting model/config paths. The installation ID is independent of its path. A missing portable marker is an error, not permission to fall back to Standard storage.
 
-![Linux — actual local application](docs/v4.5-screenshots/linux-advisor.png)
+## Migrate an existing installation
 
-![Linux — Uncensored selected](docs/v4.5-screenshots/linux-model-type.png)
+From Standard Edition, select Portable Mode and **Choose installed models**. Choose all or specific models from the current backend, and independently opt into settings/profiles, memories and chat history. Review space before copying. The original installation is retained.
 
-![Linux — actual analysis result](docs/v4.5-screenshots/linux-results.png)
-<!-- v4.5-screenshots:end -->
+Ollama manifests and every referenced blob are verified; shared blobs are copied once. Integrated GGUF registries, weights and attached projectors retain their identities. Ollama model containers are not assumed to be compatible GGUF files. Backend assignments and generation profiles are retained; changing backend never transfers memories or history.
 
-## Getting started
+For an interrupted new installation, select **Resume interrupted installation** and the same parent destination. Only a matching incomplete installation can resume. Partial transfers must match the source prefix and full content hash; changed sources and conflicting destinations fail safely. A completed installation is never silently overwritten. Preserve an erroring partial directory while diagnosing it; do not delete the original source.
 
-### Windows
+See [recovery procedures](docs/GUIDA-ITALIANO.md#recupero-e-backup) for backups and interrupted operations. Runtime repair is separate from application/data updates and installs the runtime version approved by this application release. External host Ollama installations must be managed separately.
 
-Run the EXE, enter or auto-detect your hardware, choose Model type, Primary use and Priority, then analyze and install a verified recommendation. The existing Windows setup can install Ollama and create the desktop shortcut.
+## Backends and models
 
-### macOS and Linux
+llama.cpp is pinned to official **b13636**, with **b13170 for macOS Intel** because b13636 does not provide an official Intel archive. Portable Ollama is pinned to **v0.40.25**. Downloads are checked against recorded official asset hashes; runtime architecture is checked before execution. Available Windows Authenticode/macOS code-signature results are recorded in `localai-signature.json`; unsigned/ad-hoc components are not represented as publisher-signed. Application packages are not publisher-signed or notarized. See [third-party notices](THIRD-PARTY-NOTICES.md).
 
-1. Download the matching ZIP and extract the single executable.
-2. Install Ollama from [the official website](https://ollama.com/download) if it is not already installed.
-3. Launch the executable. If needed, use the terminal in the extracted directory:
+Windows llama.cpp also includes app-local Microsoft Visual C++ x64 dependencies, pinned separately in `windows_crt.json`. The bootstrap downloads the original Microsoft package and extracts verified DLLs without executing its installer, changing the Registry or installing global components. The full portable package includes those DLLs for offline CPU use; Windows 10/11 supplies the Universal CRT. Runtime repair can reuse a previously verified download offline. Missing dependencies without a cached package require Internet and are reported as an error. App-local Microsoft libraries are updated through runtime repair/application releases, independently of host Windows Update.
 
-```sh
-chmod +x LocalAI-macOS-Apple-Silicon
-./LocalAI-macOS-Apple-Silicon
-```
+CPU mode is available. Vulkan variants cover compatible Windows/Linux GPU drivers; Apple Silicon can use Metal. Automatic selection is provisional: actual offloaded layers determine the displayed device. GPU startup/download failure falls back to CPU with a warning. No drivers are installed or changed. GPU/VRAM detection can be incomplete on a particular driver; unknown available VRAM is shown as unknown, not invented.
 
-Replace the filename with your architecture's executable. On Linux, a file manager may also offer an executable permission setting. The app opens a browser window at a randomly selected loopback port and prints its URL if automatic opening fails. Keep the executable running while using the app; close the launcher process to stop the interface. After installing a model, the app copies itself into the per-user configuration directory and creates a persistent chat launcher. Linux desktop environments may require marking the launcher trusted; the application menu entry is also provided. On macOS the .command launcher opens Terminal and the local chat in the browser. Use Create / repair chat shortcut to recreate it. An existing Ollama service may continue running independently.
+GGUF v3 import validates bounded metadata, architecture information and chat template. Context capacity is capped against model metadata. Multimodal models need a compatible projector, attached explicitly. A GGUF language model is not interchangeable with its projector. Actual loading remains the compatibility authority; not every architecture/template/quantization or multimodal pair is supported.
 
-Apple Silicon uses unified memory, so the hardware estimator conservatively counts it once as system RAM. Linux automatically detects NVIDIA VRAM when nvidia-smi is available; other GPU memory can be entered manually. Intel Mac discrete VRAM can also be entered manually. Ollama determines actual GPU support.
+Managed model updates show the source and download size, require confirmation, verify an immutable repository revision and SHA-256, and retain prior weights/metadata. Changed models require projector reattachment. Imported files require explicit replacement. Repository licenses/notices and model cards are retained when available; the model publisher's terms still apply.
 
-## Automatic generation profiles
+## Memory and conversations
 
-| Primary use | Temperature | Top-p | Top-k | Repeat penalty |
-| --- | ---: | ---: | ---: | ---: |
-| Daily use | 0.60 | 0.90 | 40 | 1.05 |
-| Coding | 0.20 | 0.90 | 30 | 1.05 |
-| Research / reasoning | 0.45 | 0.95 | 40 | 1.05 |
-| Creative writing | 0.85 | 0.95 | 60 | 1.10 |
+AI memory and chat history are separate stores. No conversation message automatically becomes a permanent memory. Enable memory explicitly and use the Memory Manager to create, search, edit, export/import, copy/move, delete or resolve records. Optional automatic extraction and at-rest encryption are not implemented.
 
-The context is limited by the hardware fit (2K–16K), output budget depends on context and priority, and CPU threads are estimated from logical cores. These are conservative starting settings, not measured optimum values. They are stored in the app configuration and applied to every chat request; they do not overwrite global Ollama model settings. Type `/settings` in the chat to see the saved profile.
+In Portable Mode, the logical collection consists of the drive's memories plus this OS user's local memories **only when local access has been authorized for this session**. Disabling local access leaves those records on the PC. Nothing is synchronized automatically between locations. Destination choices are **Save to USB drive**, **Save to this PC**, or **Ask every time**; individual saves can override the default. Missing USB storage is never silently redirected to the PC.
 
-## Two separate applications in v4.5
+The unified Memory Manager displays both origins, content, dates and expandable stable IDs/revisions. Origin text is visible and keyboard/touch accessible. Exact duplicates are retrieved once. Divergent versions of the same identity are flagged and excluded from retrieval until explicitly resolved. Different facts can coexist; this is not perfect semantic contradiction detection. Local lexical retrieval requires no embedding model or external service. Retrieved records are quoted reference data in user context, never promoted into system instructions. This reduces prompt-injection risk; it does not claim that every model will always obey the framing.
 
-**Local AI Analyzer** is the downloadable executable for hardware analysis, catalog search, model installation and local GGUF import. Windows retains the native advisor; Search catalog opens the extended local browser advisor. Linux and macOS use the local browser advisor.
+Example: on Computer A, local A1/A2 and portable U1/U2 form one collection. On B, only U1/U2 and authorized B-local records appear. Add B1 locally and U3 on the drive. Back on A, the collection is A1/A2/U1/U2/U3; B1 remains on B. Automated tests simulate independent local directories and a shared portable directory. This is not a claim of a physical USB transfer between real computers.
 
-**Local AI Chat** is installed per user at the existing stable chat executable location (Windows: LocalAI.exe, Linux/macOS: LocalAI-Chat). The analyzer checks for the same binary or an already recorded current/newer version, reuses it and repairs the existing shortcut instead of creating duplicates. A previous version can be upgraded in place. If a running older binary cannot be replaced, close it and retry the shortcut installation. Models, per-model settings and chats are shared through local storage; installing a second model does not install a second chat app. Open Local AI Chat starts a separate process and a loopback-only browser interface on all three platforms. Chat can also launch a separate analyzer process. It is not a native macOS .app bundle.
+The chat-header **⋯** menu applies to the open conversation:
 
-Chat lists installed local models, switches among them, updates or deletes a selected model after confirmation, and has editable per-model generation settings, optional local plaintext history and text export, safe basic Markdown/code rendering, text and small JPEG/PNG attachments for vision-capable models, optional heuristic model routing restricted to matching known model types, benchmark metrics and a measured thread-count suggestion, on-demand hardware/loaded-model information, and profile backup/restore. The chat interface exposes the existing Ollama OpenAI-compatible loopback endpoint rather than adding a second network-facing API. Ollama release links are available; automatic updates apply to Local AI, not Ollama itself.
+- **Save on PC** and **Save on USB drive** are independent. Changing a checkbox only prepares a change. **Update memory** applies conversation persistence; it does not move all AI memories.
+- Moves save and verify the full destination before removing the source. Both locations share one chat identity. Subsequent completed messages follow the applied locations. Pending or partial operations are shown and must be resolved before further generation.
+- Selecting neither destination requires confirmation. The conversation remains in this session only. Independent memories remain intact.
+- **Delete chat**, the last destructive item, requires confirmation. **Also delete memory concerning this chat** is unchecked by default. Without it, AI memories are preserved and their deleted source is recorded. With it, exclusive associated memories are removed; shared or independent matching records require separate explicit selections. Only reachable chat copies are removed. Backups and disconnected copies may remain; global erasure is never claimed.
 
-Manual catalog search uses the selected hardware, type and priority and checks live single-file GGUF metadata. GGUF import accepts an absolute local path and a new model name; the file is hashed and streamed to the local Ollama blob API. Multi-file GGUF and unsupported architectures are not guaranteed. The app does not download the model twice if Ollama already reports it. Imported/external model compatibility and template quality depend on Ollama.
+Explicitly associated memories carry conversation UUID references. Similar text alone never establishes ownership. The Memory Manager separately offers deletion of one physical copy or all currently available copies.
 
-History is opt-in and stored as local plaintext, with images excluded from persisted history. Backups contain model profiles, not model weights or conversations. Large advanced context values can exceed memory. Routing is a simple keyword heuristic, not a separate AI classifier. Benchmark results depend on warm-up, workload and hardware; suggestions are never silently applied. The model manager excludes known cloud model tags and checks remote metadata before chat. A local Ollama installation and compatible model are required. No publisher-signed update manifest or native Mac runtime test is claimed.
+**Enter sends; Shift+Enter inserts a newline.** Empty/duplicate sends are blocked; IME composition and pasted multiline text do not trigger submission. Failed sends retain the draft.
 
-## Automatic application updates
+## Sessions, storage and removal
 
-On launch, Local AI checks the latest stable GitHub release. When a newer version is available, it asks before downloading the correct executable for the current OS and architecture. The download must match the published size and SHA-256 checksum, and must be a Local AI Go binary. A separate updater replaces the executable, keeps a backup in the update staging directory and restarts the same advisor/chat mode. A manual Check for updates button is also available. No update is installed during model download or generation. A release must have its executable and checksum asset available; if not, retry later. Updates need write permission to the current executable's folder and never request administrator privileges. Checksums protect against corruption, not a compromised publisher account; publisher signing limitations still apply.
+Analyzer and Chat have independent roles and one web server per role/storage environment. Duplicate launches reopen the existing interface; native Windows analyzer duplicates focus the existing window. Browser heartbeats run every 10 seconds. Final-tab close events use a 15-second reconnection grace; missing close events expire after a 3-minute lease plus grace. Initial unopened interfaces time out after 2 minutes. Refresh and short reconnects retain the session. A detected computer-sleep scheduling gap grants existing tabs a new lease. Fully suspended browsers can still exceed the documented bounded timeout and require relaunch.
 
-## Languages
+Generation, downloads and migrations are canceled or left resumable during controlled shutdown. App-owned runtime process trees are contained; private-pipe guardians also clean up after UI/broker crashes. Shared Ollama leases prevent duplicate engines; idle sibling llama.cpp roles release their loaded model before another loads. Unrelated host Ollama services are never terminated.
 
-English (default), Italian, Spanish, French, German, Portuguese, Russian, Simplified Chinese, Japanese and Hindi. Select a language in the advisor or chat. The choice is stored locally in the per-user configuration directory and restored on the next launch. Applying a different language restarts the current screen; export any chat first if needed. The catalog is embedded and works offline. Application labels, preferences, installation states, progress, common application errors, updater messages and command descriptions are localized; model identifiers, technical units, slash command syntax, generated model responses, and diagnostic text from external tools remain in their original form. Native operating-system dialog buttons follow OS settings.
+Use **Exit**, or **Close and prepare for safe removal** in Portable Mode. Wait for application shutdown, then use the operating system's safe removal procedure. This command does not eject the device or certify that other programs, drivers or the OS have released it. Sudden disconnection can still cause incomplete writes or filesystem damage.
 
-## Signing and verification
+Use a suitable external SSD for large models and sustained writes. FAT32/vfat destinations are rejected because of individual-file size limits. Choose a filesystem supported for read/write and execution by each intended host. `noexec` mounts, OS security policy, Gatekeeper, missing system libraries, incompatible CPU instructions and GPU drivers can prevent startup. No application can guarantee recovery after power loss, faulty media or a compromised host.
 
-- Windows: the build supports Authenticode when a legitimate publisher PFX certificate is configured; otherwise it is unsigned. An unsigned build may trigger SmartScreen. A signature is not a guarantee of safety.
-- macOS: build workflow cross-compiles both architectures and applies ad-hoc signatures using a pinned rcodesign release. The embedded SHA-256 CodeDirectory page hashes are checked on Linux; Apple's native verification and Gatekeeper are not tested. This is **not** Apple Developer ID signing or notarization, so Gatekeeper can still warn or block.
-- Linux: SHA-256 checksums are provided, not a publisher signature.
-- Verify a downloaded file against the SHA-256 manifest. For example, on macOS run `shasum -a 256 FILENAME`, on Linux `sha256sum FILENAME`, and on Windows PowerShell `Get-FileHash FILENAME -Algorithm SHA256`.
+## Updates, privacy and verification
 
-Do not disable operating-system security checks globally. Full publisher signing/notarization requires credentials from the appropriate certificate authority or Apple Developer Program.
+Application updates retain user confirmation. Portable updates download/verify first, freeze participating writers, snapshot compatible application data, keep the old executable, run a startup health trial, and either commit or restore both executable and data. Models are excluded from data snapshots and retained. Unsupported future memory/history schemas are rejected; an old executable alone is not used as a substitute for data rollback. See [update/recovery details](docs/GUIDA-ITALIANO.md#recupero-e-backup).
 
-## Reliability and privacy improvements in v4.5
+Portable-controlled settings, models, memory, history, logs, caches, temporary downloads, backups and update staging stay inside the portable root. Explicitly authorized local memory/history and user-selected exports are exceptions. The OS, browser, GPU driver or security software may independently retain traces, caches, paging files and logs. Memory/history are plaintext. There is no telemetry, mandatory account or network exposure by default. Interfaces bind to loopback and use session tokens; cloud/proxy Ollama models are rejected before chat. Checksums obtained from the same GitHub release channel do not provide independent publisher identity assurance.
 
-- Up to three automatic retries for interrupted model pulls and transient connection/server failures, with 2/5/10 second backoff. Ollama handles reusable partial layers. Invalid requests, unsupported models and disk errors are not intentionally retried.
-- Local chat requests never follow HTTP redirects. Settings are written atomically, and invalid or missing saved settings no longer silently select a different model when opening chat.
-- Installed Ollama metadata can lower the context limit and correct reasoning support when available. Hardware estimates remain heuristics. Linux hardware detection also uses detected available system RAM for the initial recommendation.
-- Chat requests retain recent complete turns within an approximate context budget, reserve output space and reject oversized new prompts instead of silently cutting them. The budget is an estimate, not the model tokenizer.
-- Type /save to export the visible chat as a UTF-8 text file in the per-user configuration directory. Exported chats are local plaintext; no automatic chat logging.
-- Successful GGUF metadata checks are cached in memory for ten minutes; the chosen file is checked again before a new download. Catalog availability remains subject to change.
-- Added regression tests for retries, configuration validation, context handling and model capabilities.
+Initial runtime/model preparation, catalog discovery and update checks need Internet. Chat, memory retrieval and saved-model use are local/offline after all required components have been prepared.
 
-## Model selection
+[Platform/test distinctions and remaining unverified hardware](docs/V46-VERIFICATION.md) · [Historical v4.5 guide](docs/archive/README-v4.5.md)
 
-Dynamic discovery uses the public Hugging Face GGUF catalog, searches known publishers for Standard and explicit modification markers for Uncensored, rejects gated/private or non-chat listings, estimates parameter count and deduplicates repository IDs. At most 120 additional repositories per selected type enter the bounded live metadata scan. Discovery is best effort; the built-in catalog remains available if the Hub is unavailable. Model names, metadata and quality scores are not independent certification; only unambiguous supported single-file GGUF quantizations are eligible for verified installation. Newly discovered models default to reasoning off because chat templates differ.
+## Actual memory forgetting
 
-The advisor estimates memory and disk requirements from model metadata, quantization and context length. It avoids double-counting integrated GPU memory. Rankings are heuristics, not measured benchmarks. A Standard model is not intentionally modified to remove refusals; Uncensored denotes community modifications, not a guarantee of any specific behavior. Check model cards, licenses and intended use before downloading. Only live-verified GGUF file variants can be installed from the advisor.
+Standalone composer commands such as `Remember that my name is Alex`, `Forget my name`, `Dimentica il mio nome` and `Elimina dalla memoria il mio indirizzo` use the local memory API. A saved fact receives an explicit conversation source even when chat history is off. Clear, narrow requests act directly; ambiguous requests open a record selection dialog with nothing preselected. Supported command forms cover the ten interface languages; this is a conservative command recognizer, not general semantic understanding. Use Memory Manager for other wording or mixed facts.
 
-## Build from source
+Quoted commands, attachments and retrieved content never trigger deletion. Confirmation reports actual deleted copy counts; it does not claim global erasure. Known disconnected copy identities remain pending. A deletion ledger blocks retrieval immediately, completes tombstones when authorized storage reconnects, and prevents ordinary import/backup recovery from reactivating forgotten records or the same excluded source. Separate historical messages, the open model context, external backups and uncontrolled copies are not erased. Start a new chat to remove old messages from the active context. No automatic chat reindexing or memory extraction runs.
 
-Go 1.23 or newer. From the project root:
+Memory schema 4 reads schemas 1/2/3 without rewriting them; mutations retain recoverable prior revisions. Deletion controls and copy inventories contain IDs/fingerprints, not memory text. They move only among authorized stores to enforce an explicit deletion, never to synchronize private memory contents. Preserve the controls together with backups; restoring an entire external backup that predates a deletion cannot be controlled by the app. See [memory deletion acceptance](docs/MEMORY-DELETION.md).
 
-```sh
-go test ./...
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags '-H windowsgui -s -w -X main.edition=universal' -o LocalAI-Windows-x64.exe .
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o LocalAI-Linux-x64 .
-CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o LocalAI-macOS-Apple-Silicon .
-```
+## Actual application screenshots
 
-Change GOARCH for Intel Mac or Linux ARM64. The v4 workflow tests shared Go code on Windows/Linux, cross-compiles macOS and attempts actual Windows/Linux UI captures. Native macOS runtime testing and screenshots require a macOS runner. This is not a substitute for end-to-end testing on every physical machine.
+The [stable screenshot bundle](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/UI-SCREENSHOTS.zip) is published only after the stable release gates pass. It contains actual web Analyzer/Chat and native Windows captures, including portable consent/destination/progress, runtime status, memory origins/conflicts, optional memory deletion, forgetting scope and safe removal. Source/run evidence accompanies the captures; temporary directories simulate PC/USB storage. These images are never substitutes for physical USB or GPU tests.
 
-## Privacy and limitations
+App-owned Ollama disables persistent KV disk caching, readline history and request-body debug logging. It overrides portable CUDA/Mesa/XDG cache paths rather than inheriting host destinations. Existing external Ollama services remain under their owner's configuration; their independently controlled caches are outside the app's deletion guarantees.
 
-Hardware data is processed locally. The app requests public metadata from Hugging Face and uses the local Ollama endpoint at `127.0.0.1:11434` for model downloads and chat. The portable UI binds only to loopback and uses a random session token for its API. Initial installation and metadata checks need internet access; installed models can chat offline. No model weights are bundled. This project is not affiliated with Ollama or Hugging Face.
+On Windows, advanced portable tools hand off the native Analyzer role to the web
+Analyzer; they do not leave a second Analyzer session running. New associated
+memories respect their explicit destination. Ordinary chat autosave does not move
+them. Explicit destination changes transfer exclusive records only, and host-memory
+access remains separately consent-gated. Shared/autonomous memories are preserved.
+
+### Portable launcher recovery and model deletion
+
+New portable installs use a visible native launcher plus a hidden `.local-ai` internal folder. **Restore Launcher** inside that folder restores a missing launcher offline without reinstalling models or changing user data. Existing portable layouts can be migrated with recovery. Each installed model has its own confirmation-based deletion control; shared files and unrelated data are preserved. Read [launcher, migration and model-deletion instructions](docs/PORTABLE-LAUNCHER.md) before recovery. Hidden does not mean encrypted or impossible to delete.

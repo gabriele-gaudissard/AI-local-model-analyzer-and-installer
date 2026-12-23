@@ -17,13 +17,14 @@ import (
 )
 
 func chatExecutable() string {
+ if isPortable(){return portableExecutable(portableRoot)}
  name:="LocalAI-Chat";if runtime.GOOS=="windows"{name="LocalAI.exe"}
  return filepath.Join(appDir(),name)
 }
 func chatLaunchMode() bool {
  for _,a:=range os.Args[1:]{if a=="--advisor"||a=="--web-advisor"{return false}}
  for _,a:=range os.Args[1:]{if a=="--chat"{return true}}
- if p,e:=os.Executable();e==nil{ return strings.EqualFold(filepath.Clean(p),filepath.Clean(chatExecutable())) }
+ if isPortable(){return false};if p,e:=os.Executable();e==nil{ return strings.EqualFold(filepath.Clean(p),filepath.Clean(chatExecutable())) }
  return false
 }
 func ensureChatBinary() (string,error){
@@ -65,38 +66,42 @@ func engineHas(ctx context.Context,name string)bool{
  for _,r:=range rows{if r.Name==name{return true}};return false
 }
 func profilePath(name string)string{return filepath.Join(appDir(),"profiles",digest([]byte(name))+".json")}
-func storeProfile(c Config)error{b,e:=json.Marshal(c);if e!=nil{return e};return atomicWrite(profilePath(c.Model),b)}
+func storeProfile(c Config)error{return writeVersionedProfile(profilePath(c.Model),c)}
 func validOptions(o Options)bool{
  return o.NumCtx>=512&&o.NumCtx<=131072&&o.NumPredict>=1&&o.NumPredict<o.NumCtx&&o.NumThread>=0&&o.NumThread<=1024&&o.Temperature>=0&&o.Temperature<=2&&o.TopP>=0&&o.TopP<=1&&o.TopK>=0&&o.TopK<=1024&&o.RepeatPenalty>=0&&o.RepeatPenalty<=3&&(o.NumGPU==nil||(*o.NumGPU>=0&&*o.NumGPU<=1024))
 }
 func savedProfile(name string)(Config,bool){
  b,e:=os.ReadFile(profilePath(name));if e!=nil{return Config{},false}
- var c Config;if json.Unmarshal(b,&c)!=nil||c.Model!=name||!validOptions(c.Options){return Config{},false};return c,true
+ var c Config;if json.Unmarshal(b,&c)!=nil||c.Schema>profileSchema||c.Model!=name||!validOptions(c.Options){return Config{},false};return c,true
 }
 func chooseProfile(ctx context.Context,name string)Config{
  if c,ok:=savedProfile(name);ok{return inspectInstalled(ctx,c)}
  if c,e:=readSavedConfig();e==nil&&c.Model==name{return inspectInstalled(ctx,c)}
  c:=defaults();c.Model=name;c.Think=false;return inspectInstalled(ctx,c)
 }
-type conversation struct { ID string; Title string; Model string; Messages []Message; Updated time.Time }
+type conversation struct { Revision string; Schema int; ID string; Title string; Model string; Messages []Message; Updated time.Time }
 var conversationID=regexp.MustCompile(`^[a-f0-9]{32}$`)
 func newConversationID()(string,error){var b [16]byte;_,e:=rand.Read(b[:]);return hex.EncodeToString(b[:]),e}
-func historyPath(id string)(string,error){if !conversationID.MatchString(id){return "",fmt.Errorf("Invalid conversation.")};return filepath.Join(appDir(),"history",id+".json"),nil}
-func saveConversation(c conversation)(conversation,error){
+func historyPath(id string)(string,error){return historyPathIn(appDir(),id)}
+func historyPathIn(dir,id string)(string,error){if !conversationID.MatchString(id){return "",fmt.Errorf("Invalid conversation.")};return filepath.Join(dir,"history",id+".json"),nil}
+func saveConversation(c conversation)(conversation,error){return saveConversationIn(appDir(),c)}
+func saveConversationIn(dir string,c conversation)(conversation,error){
  if c.ID==""{id,e:=newConversationID();if e!=nil{return c,e};c.ID=id}
- p,e:=historyPath(c.ID);if e!=nil{return c,e}
+ p,e:=historyPathIn(dir,c.ID);if e!=nil{return c,e}
  if len(c.Messages)>1000||len(c.Title)>512||len(c.Model)>512{return c,fmt.Errorf("Invalid conversation.")}
  for _,m:=range c.Messages{if m.Role!="user"&&m.Role!="assistant"{return c,fmt.Errorf("Invalid role.")}}
  c.Updated=time.Now().UTC();b,e:=json.Marshal(c);if e!=nil{return c,e};if len(b)>2<<20{return c,fmt.Errorf("Conversation exceeds size limit.")};return c,atomicWrite(p,b)
 }
-func readConversation(id string)(conversation,error){
- p,e:=historyPath(id);if e!=nil{return conversation{},e}
+func readConversation(id string)(conversation,error){return readConversationIn(appDir(),id)}
+func readConversationIn(dir,id string)(conversation,error){
+ p,e:=historyPathIn(dir,id);if e!=nil{return conversation{},e}
  b,e:=os.ReadFile(p);if e!=nil{return conversation{},e}
  var c conversation;if len(b)>2<<20||json.Unmarshal(b,&c)!=nil||c.ID!=id{return c,fmt.Errorf("Invalid conversation.")};return c,nil
 }
-func listConversations()[]conversation{
- out:=[]conversation{};entries,_:=os.ReadDir(filepath.Join(appDir(),"history"))
- for _,f:=range entries{if f.IsDir(){continue};id:=strings.TrimSuffix(f.Name(),".json");if c,e:=readConversation(id);e==nil{c.Messages=nil;out=append(out,c)};if len(out)>=1000{break}}
+func listConversations()[]conversation{return listConversationsIn(appDir())}
+func listConversationsIn(dir string)[]conversation{
+ out:=[]conversation{};entries,_:=os.ReadDir(filepath.Join(dir,"history"))
+ for _,f:=range entries{if f.IsDir(){continue};id:=strings.TrimSuffix(f.Name(),".json");if c,e:=readConversationIn(dir,id);e==nil{c.Messages=nil;out=append(out,c)};if len(out)>=1000{break}}
  return out
 }
 func modelOperation(ctx context.Context,method,path string,payload any)error{
@@ -130,10 +135,10 @@ func checkLocalModel(ctx context.Context,name string)error{
  if v.RemoteHost!=""||v.RemoteModel!=""{return fmt.Errorf("Cloud models are not supported.")}
  return nil
 }
-func startAnalyzer()error{p,e:=os.Executable();if e!=nil{return e};if raw,x:=os.ReadFile(filepath.Join(appDir(),"analyzer-path.txt"));x==nil&&len(raw)<4096&&filepath.IsAbs(string(raw))&&isAppBinary(string(raw)){p=string(raw)};c:=exec.Command(p,"--advisor");configureUpdateProcess(c);if e=c.Start();e!=nil{return e};return c.Process.Release()}
+func startAnalyzer()error{p,e:=os.Executable();if e!=nil{return e};if raw,x:=os.ReadFile(filepath.Join(appDir(),"analyzer-path.txt"));!isPortable()&&x==nil&&len(raw)<4096&&filepath.IsAbs(string(raw))&&isAppBinary(string(raw)){p=string(raw)};c:=exec.Command(p,"--advisor");configureUpdateProcess(c);if e=c.Start();e!=nil{return e};return c.Process.Release()}
 
 func recommendedPath(name string)string{return filepath.Join(appDir(),"recommended",digest([]byte(name))+".json")}
-func storeRecommended(c Config)error{b,e:=json.Marshal(c);if e!=nil{return e};return atomicWrite(recommendedPath(c.Model),b)}
+func storeRecommended(c Config)error{return writeVersionedProfile(recommendedPath(c.Model),c)}
 func recommendedProfile(name string)Config{
  b,e:=os.ReadFile(recommendedPath(name));var c Config
  if e==nil&&json.Unmarshal(b,&c)==nil&&c.Model==name&&validOptions(c.Options){return c}

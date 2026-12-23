@@ -13,12 +13,17 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+ "sync/atomic"
 	"time"
 )
 
 var modelName = "hf.co/mradermacher/Qwen3.5-9B-ultra-uncensored-heretic-v2-GGUF:Q5_K_M"
 
 const baseURL = "http://127.0.0.1:11434"
+var portableEndpoint atomic.Value
+func setEngineURL(s string){portableEndpoint.Store(s)}
+func engineURL()string{if v:=portableEndpoint.Load();v!=nil&&v.(string)!=""{return v.(string)};if isolatedStorageRoot()==""{return baseURL};return ""}
+
 const installerURL = "https://ollama.com/download/OllamaSetup.exe"
 
 type Options struct {
@@ -32,6 +37,7 @@ type Options struct {
 	NumGPU        *int    `json:"num_gpu,omitempty"`
 }
 type Config struct {
+ Schema int `json:"schema,omitempty"`
 	Model   string  `json:"model"`
 	Use string `json:"use,omitempty"`
 	Priority string `json:"priority,omitempty"`
@@ -43,13 +49,18 @@ type Config struct {
 }
 
 func defaults() Config {
-	return Config{Model: modelName, Options: Options{NumCtx: 4096, NumPredict: 2048, Temperature: 0.6, TopP: 0.95, TopK: 40, RepeatPenalty: 1.05}}
+	return Config{Schema:profileSchema,Model: modelName, Options: Options{NumCtx: 4096, NumPredict: 2048, Temperature: 0.6, TopP: 0.95, TopK: 40, RepeatPenalty: 1.05}}
 }
 
 var edition = "laptop"
 
 func universal() bool { return edition == "universal" }
 func appDir() string {
+ if bootstrapRoot!=""{return bootstrapRoot}
+ if isPortable(){return filepath.Join(portableRoot,"data")}
+ return hostAppDir()
+}
+func hostAppDir() string {
 	name := "LocalAI-Laptop"
 	if universal() {
 		name = "LocalAI-Universal"
@@ -65,17 +76,18 @@ func loadConfig() Config {
 	if c,e:=readSavedConfig();e==nil{return c};return defaults()
 }
 func saveConfig(c Config) error {
-	b, e := json.MarshalIndent(c, "", "  ")
-	if e != nil {
-		return e
-	}
-	if e:=storeRecommended(c);e!=nil{return e};if e:=storeProfile(c);e!=nil{return e};return atomicWrite(configPath(), b)
+ c.Schema=profileSchema
+	if e:=storeRecommended(c);e!=nil{return e};if e:=storeProfile(c);e!=nil{return e};return writeVersionedProfile(configPath(),c)
 }
 
 var localClient = &http.Client{CheckRedirect:func(req *http.Request, via []*http.Request)error{return http.ErrUseLastResponse},Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext, ResponseHeaderTimeout: 2 * time.Minute, IdleConnTimeout: 90 * time.Second}}
 
 func api(ctx context.Context, method, path string, payload any) (*http.Response, error) {
-	var body io.Reader
+	if isPortable(){if e:=verifyPortablePresence();e!=nil{return nil,e}}
+ if backendName()=="llama.cpp"{return llamaAPI(ctx,method,path,payload)}
+ if isPortable()&&engineURL()==""{return nil,fmt.Errorf("Portable runtime is not responding")}
+ if e:=checkPortableLease(ctx);e!=nil{return nil,e}
+ var body io.Reader
 	if payload != nil {
 		b, e := json.Marshal(payload)
 		if e != nil {
@@ -83,7 +95,7 @@ func api(ctx context.Context, method, path string, payload any) (*http.Response,
 		}
 		body = bytes.NewReader(b)
 	}
-	req, e := http.NewRequestWithContext(ctx, method, baseURL+path, body)
+	req, e := http.NewRequestWithContext(ctx, method, engineURL()+path, body)
 	if e != nil {
 		return nil, e
 	}
@@ -162,6 +174,7 @@ type Message struct {
 	Images []string `json:"images,omitempty"`
 }
 type ChatEvent struct {
+ Warning string `json:"warning,omitempty"`
 	Message      Message `json:"message"`
 	Done         bool    `json:"done"`
 	Error        string  `json:"error"`
@@ -170,7 +183,7 @@ type ChatEvent struct {
 }
 
 func chat(ctx context.Context, c Config, m []Message, onEvent func(ChatEvent)) error {
-	prepared,e:=prepareMessages(c,m);if e!=nil{return e}
+	prepared,e:=prepareMessages(c,m);if e!=nil{return e};if backendName()=="llama.cpp"{return llamaChat(ctx,c,prepared,onEvent)}
 	payload := map[string]any{"model": c.Model, "messages": prepared, "stream": true, "options": c.Options, "keep_alive": "5m"}
 	if supportsThinking(c) {
 		payload["think"] = c.Think

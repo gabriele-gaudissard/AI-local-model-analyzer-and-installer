@@ -1,0 +1,9 @@
+Microsoft Visual C++ v14 runtime 14.52.37029.0 x64.
+Official installer and individual DLL digests: windows_crt.json.
+License original DOCX: https://visualstudio.microsoft.com/wp-content/uploads/2026/07/Visual-C-V14-License-Redistributable_and_Runtime_ENU-2-1.docx
+Original DOCX SHA-256: 08651651a7602fc7c0e2763de0fde1ff9f868df2780597cd1775ee9d6441c783
+License text is extracted from that document without substantive changes.
+Deployment: https://learn.microsoft.com/cpp/windows/deployment-in-visual-cpp
+Redistribution terms: https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
+Redistribution requires the applicable Microsoft Visual Studio distributable-code license; these files retain their Microsoft terms and are not licensed under this application MIT license.
+The application downloads the original Microsoft package directly for end-user bootstrap; it never executes the installer or performs a system installation. App-local DLLs are serviced through verified application runtime repair/update. Windows 10/11 Universal CRT remains an operating-system dependency.

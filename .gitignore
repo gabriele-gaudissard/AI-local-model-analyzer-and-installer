@@ -1,3 +1,7 @@
 *.test
 /localai
 /localai.exe
+
+__pycache__/
+/dist/
+/binaries/

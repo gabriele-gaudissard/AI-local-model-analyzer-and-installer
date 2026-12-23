@@ -20,6 +20,7 @@ var importName=regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}(?::[a-zA-Z0-
 type cancelReader struct{ctx context.Context;r io.Reader}
 func(c cancelReader)Read(b []byte)(int,error){if e:=c.ctx.Err();e!=nil{return 0,e};return c.r.Read(b)}
 func importGGUF(ctx context.Context,path,name string,report func(string))error{
+ if backendName()=="llama.cpp"{return importLlama(ctx,path,name,report)}
  if !filepath.IsAbs(path)||!strings.EqualFold(filepath.Ext(path),".gguf")||!importName.MatchString(name){return fmt.Errorf("Invalid GGUF path or model name.")}
  if !strings.Contains(name,":"){name+=":latest"}
  if engineHas(ctx,name){return fmt.Errorf("Model already installed")}
@@ -32,7 +33,7 @@ func importGGUF(ctx context.Context,path,name string,report func(string))error{
  digest:="sha256:"+hex.EncodeToString(h.Sum(nil))
  if _,e=f.Seek(0,0);e!=nil{return e}
  report("Importing GGUF...")
- req,e:=http.NewRequestWithContext(ctx,"POST",baseURL+"/api/blobs/"+digest,f);if e!=nil{return e};req.ContentLength=st.Size();req.Header.Set("Content-Type","application/octet-stream")
+ if e:=checkPortableLease(ctx);e!=nil{return e};req,e:=http.NewRequestWithContext(ctx,"POST",engineURL()+"/api/blobs/"+digest,f);if e!=nil{return e};req.ContentLength=st.Size();req.Header.Set("Content-Type","application/octet-stream")
  r,e:=localClient.Do(req);if e!=nil{return e}
  r.Body.Close();if r.StatusCode>=300{return fmt.Errorf("Ollama HTTP %d: blob upload",r.StatusCode)}
  if engineHas(ctx,name){return fmt.Errorf("Model already installed")}
@@ -73,13 +74,13 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second);defer cancel()
   if e:=portableOllama(ctx);e!=nil{problem(w,e);return}
   rows,e:=listEngine(ctx,"/api/tags");if e!=nil{problem(w,e);return}
-  s.Lock();selected:=s.cfg.Model;s.Unlock()
+  s.Lock();selected:=s.cfg.Model;s.Unlock();if preferred:=preferredBackendModel();preferred!=""{selected=preferred}
   jsonOut(w,map[string]any{"models":rows,"selected":selected})
  })
  mux.HandleFunc("/api/system",func(w http.ResponseWriter,r *http.Request){
   ctx,cancel:=context.WithTimeout(r.Context(),12*time.Second);defer cancel()
   version,_:=engineVersion(ctx);rows,_:=listEngine(ctx,"/api/ps")
-  jsonOut(w,map[string]any{"hardware":portableHardware(),"loaded":rows,"engine":version,"api":baseURL+"/v1"})
+  jsonOut(w,map[string]any{"hardware":portableHardware(),"loaded":rows,"engine":version,"api":map[bool]string{true:"Application-managed authenticated loopback API",false:engineURL()+"/v1"}[backendName()=="llama.cpp"],"backend":backendName(),"runtime":integratedStatus()})
  })
  mux.HandleFunc("/api/model/select",func(w http.ResponseWriter,r *http.Request){
   if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
@@ -89,7 +90,7 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   if e:=checkLocalModel(ctx,a.Name);e!=nil{problem(w,e);return}
   c:=chooseProfile(ctx,a.Name)
   s.Lock();s.cfg=c;s.hasConfig=true;s.Unlock()
-  if e:=atomicWrite(filepath.Join(appDir(),"chat-model.txt"),[]byte(c.Model));e!=nil{problem(w,e);return}
+  if e:=storeBackendModel(c.Model);e!=nil{problem(w,e);return};if e:=atomicWrite(filepath.Join(appDir(),"chat-model.txt"),[]byte(c.Model));e!=nil{problem(w,e);return}
   jsonOut(w,c)
  })
  mux.HandleFunc("/api/model/settings",func(w http.ResponseWriter,r *http.Request){
@@ -106,20 +107,12 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   c=inspectInstalled(ctx,c);if e:=storeProfile(c);e!=nil{problem(w,e);return}
   s.Lock();s.cfg=c;s.Unlock();jsonOut(w,c)
  })
- mux.HandleFunc("/api/model/delete",func(w http.ResponseWriter,r *http.Request){
-  if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
-  var a struct{Name,Confirm string};if e:=decode(w,r,&a);e!=nil||a.Name==""||a.Confirm!=a.Name{problem(w,fmt.Errorf("Confirmation required."));return}
-  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
-  if !engineHas(ctx,a.Name){problem(w,fmt.Errorf("Model unavailable"));return}
-  if e:=modelOperation(ctx,"DELETE","/api/delete",map[string]string{"model":a.Name});e!=nil{problem(w,e);return}
-  s.Lock();if s.cfg.Model==a.Name{s.hasConfig=false;s.cfg=Config{}};s.Unlock()
-  jsonOut(w,map[string]bool{"ok":true})
- })
  mux.HandleFunc("/api/model/pull",func(w http.ResponseWriter,r *http.Request){
   if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
-  var a struct{Name string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+  var a struct{Name,Hash string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
   ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
   if !engineHas(ctx,a.Name){problem(w,fmt.Errorf("Model unavailable"));return}
+  if backendName()=="llama.cpp"{send:=stream(w);if e:=updateLlamaModel(ctx,a.Name,a.Hash,send);e!=nil{send(map[string]any{"error":e.Error()});return};send(map[string]any{"done":true,"status":"Download complete."});return}
   modelName=a.Name
   send:=stream(w);e:=pullResilient(ctx,func(p PullEvent){send(map[string]any{"status":p.Status,"percent":pct(p.Completed,p.Total),"detail":bytesText(p.Completed)+" / "+bytesText(p.Total)})})
   if e!=nil{send(map[string]any{"error":e.Error()});return}
@@ -168,13 +161,22 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
  })
  mux.HandleFunc("/api/history",func(w http.ResponseWriter,r *http.Request){
   if !chatOnly{problem(w,fmt.Errorf("Open chat only"));return}
-  var a struct{Action,ID string;Conversation conversation}
+  var a struct{Action,ID,Origin,Destination string;Conversation conversation;HostAllowed bool}
   if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
+  s.Lock();defer s.Unlock()
+  if a.Action=="preferences"{jsonOut(w,map[string]any{"Destination":s.historyDestination,"HostAllowed":s.historyHostAllowed,"Portable":isPortable()});return}
+  if a.Action=="set-preferences"{
+ if isPortable(){problem(w,fmt.Errorf("Use the conversation menu to change persistence"));return}
+   if !contains([]string{"local","usb","ask"},a.Destination)||a.Destination=="usb"&&!isPortable()||isPortable()&&a.Destination=="local"&&!a.HostAllowed{problem(w,fmt.Errorf("History storage unavailable or not authorized"));return}
+   if e:=atomicWrite(filepath.Join(appDir(),"history-destination.txt"),[]byte(a.Destination));e!=nil{problem(w,e);return};s.historyDestination=a.Destination;s.historyHostAllowed=!isPortable()||a.HostAllowed;jsonOut(w,map[string]bool{"ok":true});return
+  }
+  origin:=a.Origin;if origin==""{if isPortable(){origin="usb"}else{origin="local"}}
+  dir:=appDir();if origin=="local"&&s.historyHostAllowed{dir=hostAppDir()}else if origin=="usb"&&isPortable(){if e:=verifyPortablePresence();e!=nil{problem(w,e);return}}else{problem(w,fmt.Errorf("History storage unavailable or not authorized"));return}
   switch a.Action{
-  case "list":jsonOut(w,listConversations())
-  case "load":c,e:=readConversation(a.ID);if e!=nil{problem(w,e);return};jsonOut(w,c)
-  case "save":c,e:=saveConversation(a.Conversation);if e!=nil{problem(w,e);return};jsonOut(w,c)
-  case "delete":p,e:=historyPath(a.ID);if e==nil{e=os.Remove(p)};if e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
+  case "list":jsonOut(w,listConversationsIn(dir))
+  case "load":c,e:=readConversationIn(dir,a.ID);if e!=nil{problem(w,e);return};jsonOut(w,c)
+  case "save":if isPortable(){problem(w,fmt.Errorf("Use the conversation API for portable chats"));return};if a.Conversation.ID!=""{if _,e:=os.Stat(conversationPersistencePath(dir,a.Conversation.ID));e==nil{problem(w,fmt.Errorf("Use the conversation API for revision-protected chats"));return}};c,e:=saveConversationIn(dir,a.Conversation);if e!=nil{problem(w,e);return};jsonOut(w,c)
+  case "delete":if isPortable(){problem(w,fmt.Errorf("Use the conversation API for portable chats"));return};if _,e:=os.Stat(conversationPersistencePath(dir,a.ID));e==nil{problem(w,fmt.Errorf("Use the conversation API for revision-protected chats"));return};p,e:=historyPathIn(dir,a.ID);if e==nil{e=os.Remove(p)};if e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
   default:problem(w,fmt.Errorf("Invalid conversation."))
   }
  })
@@ -192,8 +194,5 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   }
   out:=[]Config{};files,_:=os.ReadDir(filepath.Join(appDir(),"profiles"));for _,f:=range files{if f.IsDir(){continue};b,e:=os.ReadFile(filepath.Join(appDir(),"profiles",f.Name()));if e!=nil||len(b)>65536{continue};var c Config;if json.Unmarshal(b,&c)==nil&&validOptions(c.Options)&&filepath.Base(profilePath(c.Model))==f.Name(){out=append(out,c)};if len(out)>=200{break}}
   jsonOut(w,map[string]any{"Profiles":out})
- })
- mux.HandleFunc("/api/quit",func(w http.ResponseWriter,r *http.Request){
-  s.Lock();busy:=s.busy;s.Unlock();if busy{problem(w,fmt.Errorf("Another operation is running."));return};jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()};go func(){time.Sleep(500*time.Millisecond);os.Exit(0)}()
  })
 }

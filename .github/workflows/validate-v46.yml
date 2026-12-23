@@ -1,0 +1,187 @@
+name: Validate v4.6 development
+on:
+  workflow_call:
+  push:
+    branches: ['development/v4.6']
+  pull_request:
+    branches: [main]
+concurrency:
+  group: ${{ github.workflow }}-v46-validation-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  native-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify native runner OS and process architecture
+        run: node scripts/verify-native-runner.cjs "${{ matrix.os }}" --go
+      - run: go test -v ./...
+      - name: Real Microsoft app-local runtime provisioning and offline recovery
+        if: runner.os == 'Windows'
+        env:
+          LOCALAI_TEST_WINDOWS_CRT: '1'
+        run: go test -v -run '^TestWindowsCRTProvisionAndRecovery$' .
+      - name: Native portable update success and rollback
+        env:
+          LOCALAI_UPDATE_INTEGRATION: '1'
+        run: go test -v -run 'TestPortableUpdateNativeRoundTrip|TestPackagedActivationNativeConsent|TestPortableShellNativeRestoreAndMove|TestPortableLayoutMigration' .
+      - run: go vet ./...
+      - name: Data race detector
+        run: go test -race ./...
+      - run: go build .
+      - name: Simulated lifecycle integration (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          go build -ldflags '-X main.edition=universal' -o /tmp/localai-v46 .
+          node scripts/test-v46-lifecycle.cjs /tmp/localai-v46
+      - name: Existing browser regression suite (synthetic Ollama)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          npm install --no-save playwright
+          npx playwright install chrome
+          node scripts/test-suite.cjs /tmp/localai-v46 "$RUNNER_TEMP/screenshots"
+          node scripts/capture-v46-real.cjs /tmp/localai-v46 "$RUNNER_TEMP/real-screenshots"
+      - name: Native Windows portable UI and single-instance capture
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          go build -ldflags '-X main.edition=universal -H windowsgui' -o localai-native.exe .
+          ./scripts/capture-v46-native.ps1 ./localai-native.exe "$env:RUNNER_TEMP/native-screenshots"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: v46-native-windows-screenshots
+          path: ${{ runner.temp }}/native-screenshots/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: v46-mocked-ui-screenshots
+          path: |
+            ${{ runner.temp }}/screenshots/
+            ${{ runner.temp }}/real-screenshots/
+          if-no-files-found: ignore
+  dependency-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  cross-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Cross compile five target binaries
+        shell: bash
+        run: |
+          mkdir -p dist
+          for target in windows/amd64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -trimpath -ldflags '-X main.edition=universal' -o "dist/LocalAI-${target/\//-}" .
+          done
+          sha256sum dist/* > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v46-development-cross-builds
+          path: dist/
+
+  real-ollama-smoke:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Stage verified official Linux runtime (manual staging, not installer validation)
+        shell: bash
+        run: |
+          root="$RUNNER_TEMP/LocalAI-Portable"
+          mkdir -p "$root/runtime/ollama/linux-amd64" "$root/launchers/linux-amd64"
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/ollama.tar.zst" https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-linux-amd64.tar.zst
+          echo "48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99  $RUNNER_TEMP/ollama.tar.zst" | sha256sum -c
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$root/runtime/ollama/linux-amd64"
+          rm "$RUNNER_TEMP/ollama.tar.zst"
+          go build -ldflags '-X main.edition=universal' -o "$root/launchers/linux-amd64/LocalAI-Portable" .
+          echo '{"Schema":1,"ID":"1234567890abcdef1234567890abcdef"}' > "$root/localai-portable.json"
+          node scripts/test-v46-real-runtime.cjs "$root"
+          cp "$root moved-é/launchers/linux-amd64/LocalAI-Portable" "$RUNNER_TEMP/standard-localai"
+          node scripts/test-standard-owned.cjs "$RUNNER_TEMP/standard-localai" "$root moved-é/runtime/ollama/linux-amd64/bin"
+
+  real-windows-bootstrap:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify native runner OS and process architecture
+        run: node scripts/verify-native-runner.cjs "${{ matrix.os }}" --go
+      - name: Real native portable Ollama bootstrap and CPU inference
+        shell: bash
+        run: |
+          go build -ldflags '-X main.edition=universal' -o localai-ci.exe .
+          node scripts/test-v46-windows-bootstrap.cjs localai-ci.exe
+
+  real-llama:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify native runner OS and process architecture
+        run: node scripts/verify-native-runner.cjs "${{ matrix.os }}" --go
+      - shell: bash
+        run: |
+          go build -ldflags '-X main.edition=universal' -o localai-ci.exe .
+          node scripts/test-llama-real.cjs localai-ci.exe
+          node scripts/test-portable-llama-bootstrap.cjs localai-ci.exe
+
+  real-multimodal:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          go build -ldflags '-X main.edition=universal' -o localai-ci .
+          node scripts/test-multimodal-real.cjs localai-ci

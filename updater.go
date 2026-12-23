@@ -19,7 +19,8 @@ import (
  "time"
 )
 
-const appVersion="4.5.0"
+var appVersion="4.6.0"
+var buildCommit="development"
 const updateRepo="gabriele-gaudissard/AI-local-model-analyzer-and-installer"
 const maxUpdateSize int64=100<<20
 var versionPattern=regexp.MustCompile(`^v?([0-9]{1,6})\.([0-9]{1,6})(?:\.([0-9]{1,6}))?$`)
@@ -29,6 +30,7 @@ type releaseInfo struct{ Tag string `json:"tag_name"`; Draft,Prerelease bool; As
 func parseVersion(s string)([3]int,bool){
  var v [3]int;m:=versionPattern.FindStringSubmatch(s);if m==nil{return v,false};for i:=0;i<3;i++{v[i],_=strconv.Atoi(m[i+1])};return v,true
 }
+func canonicalVersion(s string)string{v,ok:=parseVersion(s);if !ok{return ""};return fmt.Sprintf("%d.%d.%d",v[0],v[1],v[2])}
 func newer(a,b string)bool{ x,ok:=parseVersion(a);y,ok2:=parseVersion(b);if !ok||!ok2{return false};for i:=range x{if x[i]!=y[i]{return x[i]>y[i]}};return false }
 func updateAsset()string{
  switch runtime.GOOS+"/"+runtime.GOARCH{
@@ -76,6 +78,7 @@ func fileDigest(path string)(string,error){f,e:=os.Open(path);if e!=nil{return "
 func isAppBinary(path string)bool{b,e:=buildinfo.ReadFile(path);if e!=nil||b.Path!="localai"{return false};var goos,arch string;for _,s:=range b.Settings{if s.Key=="GOOS"{goos=s.Value};if s.Key=="GOARCH"{arch=s.Value}};return goos==runtime.GOOS&&arch==runtime.GOARCH}
 type applyRequest struct{ Target, OldHash, NewHash, Version string; Size int64; Chat bool }
 func stageUpdate(ctx context.Context,u *updateInfo,chat bool)error{
+ if isPortable(){return stagePortableUpdate(ctx,u,chat)}
  if u==nil||!newer(u.Tag,appVersion)||u.Asset!=updateAsset()||u.Size<1||u.Size>maxUpdateSize||!hashPattern.MatchString(u.Hash){return fmt.Errorf("Invalid update metadata")}
  target,e:=os.Executable();if e!=nil{return e};target,e=filepath.EvalSymlinks(target);if e!=nil{return e}
  if !isAppBinary(target){return fmt.Errorf("Invalid update destination")}

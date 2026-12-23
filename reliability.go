@@ -67,14 +67,14 @@ func atomicWrite(path string,b []byte)error{
  defer os.Remove(f.Name())
  if e=f.Chmod(0600);e==nil{_,e=f.Write(b)}
  if e==nil{e=f.Sync()};ce:=f.Close();if e==nil{e=ce};if e!=nil{return e}
- return os.Rename(f.Name(),path)
+ if e=os.Rename(f.Name(),path);e!=nil{return e};return syncStorageDirectory(filepath.Dir(path))
 }
 func readSavedConfig()(Config,error){
  b,e:=os.ReadFile(configPath());if e!=nil{return Config{},e}
  var v Config
  if e=json.Unmarshal(b,&v);e!=nil{return Config{},e}
  if v.Model!=modelName&&(!universal()||(!validModelTag(v.Model)&&!importName.MatchString(v.Model))){return Config{},fmt.Errorf("Invalid saved model tag")}
- if !validOptions(v.Options){return Config{},fmt.Errorf("Invalid saved generation settings")}
+ if v.Schema>profileSchema||!validOptions(v.Options){return Config{},fmt.Errorf("Invalid saved generation settings")}
  return v,nil
 }
 func validModelTag(tag string)bool{

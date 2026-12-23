@@ -18,7 +18,7 @@ type HFFile struct {
 	Type string `json:"type"`
 }
 
-var hfClient = &http.Client{Timeout: 12 * time.Second}
+var hfClient = &http.Client{Timeout: 12 * time.Second,CheckRedirect:func(r *http.Request,via []*http.Request)error{if r.URL.Scheme!="https"||len(via)>8{return fmt.Errorf("Unsafe model metadata redirect")};return nil}}
 
 type sizeCacheEntry struct{ sizes map[string]float64; at time.Time }
 var sizeCache=struct{sync.Mutex; entries map[string]sizeCacheEntry}{entries:map[string]sizeCacheEntry{}}
