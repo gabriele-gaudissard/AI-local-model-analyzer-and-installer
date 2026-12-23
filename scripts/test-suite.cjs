@@ -36,7 +36,7 @@ const [binary,out]=process.argv.slice(2);
   await api(advisor,'shortcut');let b=fs.statSync(installed);
   if(a.ino!==b.ino||a.mtimeMs!==b.mtimeMs)throw Error('Chat executable copied twice');
   const chat=await launch(installed);if(!chat.includes('?chat=1'))throw Error('Installed app did not open directly in chat mode');
-  browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
+  browser=await chromium.launch({...(process.env.LOCALAI_TEST_BROWSER?{executablePath:process.env.LOCALAI_TEST_BROWSER}:{channel:'chrome'}),headless:true,args:['--no-sandbox']});
   let page=await browser.newPage({viewport:{width:1200,height:950},deviceScaleFactor:1});
   await page.goto(advisor);
   await page.locator('#portableMode').check();

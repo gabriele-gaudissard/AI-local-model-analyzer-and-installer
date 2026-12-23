@@ -30,3 +30,6 @@ func claimInstance(chatOnly bool)(*os.File,string,error){
  for i:=0;i<30;i++{ctx,cancel:=context.WithTimeout(context.Background(),100*time.Millisecond);f,e:=lockStorage(ctx,p+".lock");cancel();if e==nil{return f,p+".json",nil};if existingInstance(p+".json",chatOnly){return nil,"",nil};time.Sleep(100*time.Millisecond)}
  return nil,"",fmt.Errorf("Could not acquire application session")
 }
+
+// Called only by the real server ticker after an observed scheduling gap.
+func(l *webLifecycle)resumeAfterPause(now time.Time){l.mu.Lock();defer l.mu.Unlock();if l.closing{return};for id:=range l.tabs{l.tabs[id]=now};if len(l.tabs)>0{l.emptySince=time.Time{}}}

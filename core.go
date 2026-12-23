@@ -37,6 +37,7 @@ type Options struct {
 	NumGPU        *int    `json:"num_gpu,omitempty"`
 }
 type Config struct {
+ Schema int `json:"schema,omitempty"`
 	Model   string  `json:"model"`
 	Use string `json:"use,omitempty"`
 	Priority string `json:"priority,omitempty"`
@@ -48,7 +49,7 @@ type Config struct {
 }
 
 func defaults() Config {
-	return Config{Model: modelName, Options: Options{NumCtx: 4096, NumPredict: 2048, Temperature: 0.6, TopP: 0.95, TopK: 40, RepeatPenalty: 1.05}}
+	return Config{Schema:profileSchema,Model: modelName, Options: Options{NumCtx: 4096, NumPredict: 2048, Temperature: 0.6, TopP: 0.95, TopK: 40, RepeatPenalty: 1.05}}
 }
 
 var edition = "laptop"
@@ -75,11 +76,8 @@ func loadConfig() Config {
 	if c,e:=readSavedConfig();e==nil{return c};return defaults()
 }
 func saveConfig(c Config) error {
-	b, e := json.MarshalIndent(c, "", "  ")
-	if e != nil {
-		return e
-	}
-	if e:=storeRecommended(c);e!=nil{return e};if e:=storeProfile(c);e!=nil{return e};return atomicWrite(configPath(), b)
+ c.Schema=profileSchema
+	if e:=storeRecommended(c);e!=nil{return e};if e:=storeProfile(c);e!=nil{return e};return writeVersionedProfile(configPath(),c)
 }
 
 var localClient = &http.Client{CheckRedirect:func(req *http.Request, via []*http.Request)error{return http.ErrUseLastResponse},Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext, ResponseHeaderTimeout: 2 * time.Minute, IdleConnTimeout: 90 * time.Second}}

@@ -1,3 +1,5 @@
+> Historical audit: superseded by [the current comprehensive audit](docs/V46-FINAL-AUDIT.md). Its old missing-feature/status statements are not the current release claim.
+
 # v4.6 continuation: implementation and remaining release gate
 
 This audit supplements V46-AUDIT.md. Main stable remains v4.5; version has not

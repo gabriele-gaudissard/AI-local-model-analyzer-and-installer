@@ -1,12 +1,12 @@
 package main
 import("context";"encoding/json";"fmt";"os";"path/filepath";"sort";"strings";"time";"unicode")
-type memoryRecord struct{ConversationIDs []string;Autonomous bool;ID,Revision,Parent,Content,Category,Fingerprint string;Created,Modified time.Time;Deleted bool;Schema int}
+type memoryRecord struct{ConversationIDs,DeletedConversationIDs []string;Autonomous bool;ID,Revision,Parent,Content,Category,Fingerprint string;Created,Modified time.Time;Deleted bool;Schema int}
 type memoryStore struct{Dir,Origin string;Check func()error}
 type memoryCopy struct{Origin string;Record memoryRecord}
 type memoryEntry struct{ID string;Copies []memoryCopy;Conflict bool;Origin string}
-type memoryView struct{Entries []memoryEntry;Errors []string}
+type memoryView struct{Entries []memoryEntry;Errors []string;Technical []string}
 func memoryFingerprint(content,category string)string{return digest([]byte(strings.TrimSpace(content)+"\x00"+strings.TrimSpace(category)))}
-func validMemory(r memoryRecord)bool{if len(r.ConversationIDs)>100{return false};seen:=map[string]bool{};for _,id:=range r.ConversationIDs{if !conversationID.MatchString(id)||seen[id]{return false};seen[id]=true};return (r.Schema==1||r.Schema==2)&&conversationID.MatchString(r.ID)&&conversationID.MatchString(r.Revision)&&(r.Parent==""||conversationID.MatchString(r.Parent))&&len(r.Content)<=8192&&len(r.Category)<=128&&r.Fingerprint==memoryFingerprint(r.Content,r.Category)&&(!r.Deleted||r.Content=="")}
+func validMemory(r memoryRecord)bool{if len(r.DeletedConversationIDs)>100{return false};for _,id:=range r.DeletedConversationIDs{if !conversationID.MatchString(id){return false}};if len(r.ConversationIDs)>100{return false};seen:=map[string]bool{};for _,id:=range r.ConversationIDs{if !conversationID.MatchString(id)||seen[id]{return false};seen[id]=true};return (r.Schema==1||r.Schema==2||r.Schema==3)&&conversationID.MatchString(r.ID)&&conversationID.MatchString(r.Revision)&&(r.Parent==""||conversationID.MatchString(r.Parent))&&len(r.Content)<=8192&&len(r.Category)<=128&&r.Fingerprint==memoryFingerprint(r.Content,r.Category)&&(!r.Deleted||r.Content=="")}
 func(s memoryStore)check()error{if s.Check!=nil{return s.Check()};return nil}
 func(s memoryStore)path(id string)string{return filepath.Join(s.Dir,id+".json")}
 func(s memoryStore)read(id string)(memoryRecord,error){
@@ -27,19 +27,20 @@ func(s memoryStore)write(r memoryRecord,expected string)error{
 }
 func(s memoryStore)writeLocked(r memoryRecord,expected string)error{
  if !validMemory(r){return fmt.Errorf("Invalid memory record")};if e:=s.check();e!=nil{return e}
+ if !r.Deleted {blocked,e:=s.forgotten(r);if e!=nil{return e};if blocked{return fmt.Errorf("This memory is excluded by a deletion record")}}
  old,e:=s.read(r.ID);if e==nil{if old.Revision!=expected{return fmt.Errorf("Memory changed; refresh and try again")};raw,_:=json.Marshal(old);if e=atomicWrite(filepath.Join(s.Dir,"backups",old.ID+"-"+old.Revision+".json"),raw);e!=nil{return e}}else if !os.IsNotExist(e)||expected!=""{return fmt.Errorf("Memory changed or cannot be read: %w",e)}
  raw,e:=json.Marshal(r);if e!=nil{return e};if e=atomicWrite(s.path(r.ID),raw);e!=nil{return e}
  verified,e:=s.read(r.ID);if e!=nil{return e};if verified.Revision!=r.Revision||verified.Fingerprint!=r.Fingerprint{return fmt.Errorf("Memory verification failed")};return nil
 }
 func newMemory(content,category string)(memoryRecord,error){
- id,e:=newConversationID();if e!=nil{return memoryRecord{},e};rev,e:=newConversationID();if e!=nil{return memoryRecord{},e};now:=time.Now().UTC();r:=memoryRecord{ID:id,Revision:rev,Content:strings.TrimSpace(content),Category:strings.TrimSpace(category),Created:now,Modified:now,Schema:2};r.Fingerprint=memoryFingerprint(r.Content,r.Category);if r.Content==""||!validMemory(r){return r,fmt.Errorf("Invalid memory record")};return r,nil
+ id,e:=newConversationID();if e!=nil{return memoryRecord{},e};rev,e:=newConversationID();if e!=nil{return memoryRecord{},e};now:=time.Now().UTC();r:=memoryRecord{ID:id,Revision:rev,Content:strings.TrimSpace(content),Category:strings.TrimSpace(category),Created:now,Modified:now,Schema:3};r.Fingerprint=memoryFingerprint(r.Content,r.Category);if r.Content==""||!validMemory(r){return r,fmt.Errorf("Invalid memory record")};return r,nil
 }
 func reviseMemory(r memoryRecord,content,category string,deleted bool)(memoryRecord,error){
- rev,e:=newConversationID();if e!=nil{return r,e};r.Schema=2;r.Parent=r.Revision;r.Revision=rev;r.Modified=time.Now().UTC();r.Deleted=deleted;r.Content=strings.TrimSpace(content);r.Category=strings.TrimSpace(category);if deleted{r.Content=""};r.Fingerprint=memoryFingerprint(r.Content,r.Category);if !validMemory(r)||(!deleted&&r.Content==""){return r,fmt.Errorf("Invalid memory record")};return r,nil
+ rev,e:=newConversationID();if e!=nil{return r,e};r.Schema=3;r.Parent=r.Revision;r.Revision=rev;r.Modified=time.Now().UTC();r.Deleted=deleted;r.Content=strings.TrimSpace(content);r.Category=strings.TrimSpace(category);if deleted{r.Content=""};r.Fingerprint=memoryFingerprint(r.Content,r.Category);if !validMemory(r)||(!deleted&&r.Content==""){return r,fmt.Errorf("Invalid memory record")};return r,nil
 }
 func mergeMemory(stores []memoryStore)memoryView{
  v:=memoryView{Entries:[]memoryEntry{},Errors:[]string{}};byID:=map[string][]memoryCopy{}
- for _,s:=range stores{rows,errors:=s.list();v.Errors=append(v.Errors,errors...);for _,r:=range rows{if !r.Deleted{byID[r.ID]=append(byID[r.ID],memoryCopy{s.Origin,r})}}}
+ for _,s:=range stores{rows,errors:=s.list();v.Errors=append(v.Errors,errors...);for _,r:=range rows{if !r.Deleted{blocked,e:=s.forgotten(r);if e!=nil{v.Errors=append(v.Errors,e.Error());continue};if blocked{continue};byID[r.ID]=append(byID[r.ID],memoryCopy{s.Origin,r})}}}
  // Identical content with unrelated identifiers remains separately editable,
  // but is deduplicated at retrieval. Same identity with divergent edits is a conflict.
  for id,copies:=range byID{entry:=memoryEntry{ID:id,Copies:copies,Origin:copies[0].Origin};if len(copies)>1{entry.Origin="both";for _,c:=range copies[1:]{if c.Record.Fingerprint!=copies[0].Record.Fingerprint{entry.Conflict=true}}};v.Entries=append(v.Entries,entry)}
@@ -56,6 +57,8 @@ func transferMemory(src,dst memoryStore,id,revision string,move bool)error{
  for _,dir:=range dirs{f,e:=lockStorage(ctx,filepath.Join(dir,"write.lock"));if e!=nil{return e};held=append(held,f)}
 
  r,e:=src.read(id);if e!=nil{return e};if r.Deleted{if move&&r.Parent==revision{if target,e:=dst.read(id);e==nil&&!target.Deleted&&target.Revision==revision{return nil}};return fmt.Errorf("Memory changed; refresh and try again")};if r.Revision!=revision{return fmt.Errorf("Memory changed; refresh and try again")}
+ if blocked,e:=src.forgotten(r);e!=nil{return e}else if blocked{return fmt.Errorf("This memory is excluded by a deletion record")}
+ if e=rememberCopyLocations(src,dst,&r);e!=nil{return e}
  current,e:=dst.read(id);if e==nil{if current.Deleted||current.Fingerprint!=r.Fingerprint{return fmt.Errorf("Memory conflict; resolve before copying")}}else if os.IsNotExist(e){if e=dst.writeLocked(r,"");e!=nil{return e}}else{return e}
  verified,e:=dst.read(id);if e!=nil||verified.Deleted||verified.Fingerprint!=r.Fingerprint{return fmt.Errorf("Memory verification failed")}
  if move{t,e:=reviseMemory(r,"",r.Category,true);if e!=nil{return e};return src.writeLocked(t,r.Revision)};return nil

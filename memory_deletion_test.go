@@ -1,0 +1,262 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func deletionManager(t *testing.T) *memoryManager {
+	t.Helper()
+	return &memoryManager{hostAllowed: true, local: memoryStore{Dir: t.TempDir(), Origin: "local"}, usb: memoryStore{Dir: t.TempDir(), Origin: "usb"}}
+}
+func putAssociated(t *testing.T, s memoryStore, text string, ids ...string) memoryRecord {
+	t.Helper()
+	r, e := newMemory(text, "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	r.ConversationIDs = ids
+	if e = s.write(r, ""); e != nil {
+		t.Fatal(e)
+	}
+	return r
+}
+func TestChatDeletionMemoryOptIn(t *testing.T) {
+	for _, remove := range []bool{false, true} {
+		t.Run(fmt.Sprint(remove), func(t *testing.T) {
+			m := deletionManager(t)
+			chat, _ := newConversationID()
+			other, _ := newConversationID()
+			exclusive := putAssociated(t, m.local, "mi chiamo Gabbo", chat)
+			shared := putAssociated(t, m.local, "shared", chat, other)
+			independent := putAssociated(t, m.usb, "unrelated")
+			result, e := m.deleteChatMemory(context.Background(), chat, remove, nil)
+			if e != nil {
+				t.Fatal(e)
+			}
+			r, _ := m.local.read(exclusive.ID)
+			if r.Deleted != remove {
+				t.Fatal("wrong exclusive state", r, result)
+			}
+			r, _ = m.local.read(shared.ID)
+			if r.Deleted || memoryHasChat(r, chat) || !memoryHasChat(r, other) {
+				t.Fatal("shared deleted", r)
+			}
+			r, _ = m.usb.read(independent.ID)
+			if r.Deleted {
+				t.Fatal("independent deleted")
+			}
+			if !remove && len(r.DeletedConversationIDs) != 0 {
+				t.Fatal("unrelated provenance changed")
+			}
+		})
+	}
+}
+func TestChatDeletionSharedExplicitSelection(t *testing.T) {
+	m := deletionManager(t)
+	chat, _ := newConversationID()
+	other, _ := newConversationID()
+	r := putAssociated(t, m.local, "shared", chat, other)
+	result, e := m.deleteChatMemory(context.Background(), chat, true, []memoryTarget{{"local", r.ID, r.Revision}})
+	if e != nil || result.Deleted != 1 {
+		t.Fatal(result, e)
+	}
+	r, _ = m.local.read(r.ID)
+	if !r.Deleted {
+		t.Fatal("shared explicit selection retained")
+	}
+}
+func TestSharedCopyNeverDeletedImplicitly(t *testing.T) {
+	m := deletionManager(t)
+	chat, _ := newConversationID()
+	other, _ := newConversationID()
+	r := putAssociated(t, m.local, "same identity", chat)
+	shared := r
+	shared.ConversationIDs = append(shared.ConversationIDs, other)
+	if e := m.usb.write(shared, ""); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := m.deleteChatMemory(context.Background(), chat, true, nil); e != nil {
+		t.Fatal(e)
+	}
+	for _, store := range m.stores() {
+		got, _ := store.read(r.ID)
+		if got.Deleted {
+			t.Fatal("shared copy was included without explicit selection")
+		}
+	}
+}
+func TestForgetSurvivesReconnectionRestartAndBackup(t *testing.T) {
+	m := deletionManager(t)
+	chat, _ := newConversationID()
+	r := putAssociated(t, m.local, "mi chiamo Gabbo", chat)
+	if e := transferMemory(m.local, m.usb, r.ID, r.Revision, false); e != nil {
+		t.Fatal(e)
+	}
+	oldUSB := m.usb
+	disconnected := true
+	m.usb.Check = func() error {
+		if disconnected {
+			return fmt.Errorf("Drive disconnected")
+		}
+		return nil
+	}
+	result, e := m.forget(context.Background(), []memoryTarget{{"local", r.ID, r.Revision}})
+	if e != nil || len(result.Pending) != 1 {
+		t.Fatal(result, e)
+	}
+	if result.Deleted != 1 {
+		t.Fatal(result)
+	}
+	disconnected = false
+	restarted := &memoryManager{hostAllowed: true, local: m.local, usb: oldUSB}
+	if e = reconcileMemoryDeletions(restarted.stores()); e != nil {
+		t.Fatal(e)
+	}
+	for _, s := range restarted.stores() {
+		got, e := s.read(r.ID)
+		if e != nil || !got.Deleted {
+			t.Fatal(got, e)
+		}
+		if e = s.recover(r.ID, r.Revision); e == nil {
+			t.Fatal("backup resurrected forgotten data")
+		}
+		if e = s.write(r, got.Revision); e == nil {
+			t.Fatal("old import resurrected forgotten data")
+		}
+	}
+	copied := r
+	copied.ID, _ = newConversationID()
+	if e = m.local.write(copied, ""); e == nil {
+		t.Fatal("old source recreated forgotten memory")
+	}
+	independent := copied
+	independent.ConversationIDs = nil
+	if e = m.local.write(independent, ""); e != nil {
+		t.Fatal("unrelated explicit source should not be inferred", e)
+	}
+}
+func TestForgetScopeAndConcurrentRevision(t *testing.T) {
+	m := deletionManager(t)
+	r := putAssociated(t, m.local, "my name is Alex")
+	unrelated := putAssociated(t, m.local, "my address is Via A")
+	if e := m.usb.write(r, ""); e != nil {
+		t.Fatal(e)
+	}
+	edit, e := reviseMemory(r, "my name is other", "", false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = m.usb.write(edit, r.Revision); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = m.forget(context.Background(), []memoryTarget{{"local", r.ID, r.Revision}}); e == nil {
+		t.Fatal("silent conflicting deletion")
+	}
+	if _, e = m.forget(context.Background(), []memoryTarget{{"local", r.ID, r.Revision}, {"usb", r.ID, edit.Revision}}); e != nil {
+		t.Fatal(e)
+	}
+	got, _ := m.local.read(unrelated.ID)
+	if got.Deleted {
+		t.Fatal("unrelated memory lost")
+	}
+}
+func TestMalformedDeletionFailsClosed(t *testing.T) {
+	s := memoryStore{Dir: t.TempDir()}
+	r := putAssociated(t, s, "fact")
+	id, _ := newConversationID()
+	if e := atomicWrite(filepath.Join(s.Dir, "forgotten", id+".json"), []byte("{bad")); e != nil {
+		t.Fatal(e)
+	}
+	if v := mergeMemory([]memoryStore{s}); len(v.Entries) != 0 || len(v.Errors) == 0 {
+		t.Fatal("corrupt deletion control ignored", v)
+	}
+	if _, e := s.forgotten(r); e == nil {
+		t.Fatal("corruption ignored")
+	}
+}
+func TestMemoryCommandIntentBoundary(t *testing.T) {
+	for _, s := range []string{"Dimentica il mio nome", "Forget my name", "Elimina dalla memoria il mio indirizzo", "Non ricordare più questa informazione", "Cancella dalla memoria quello che ti ho detto sul mio lavoro"} {
+		if parseMemoryIntent(s).Action != "forget" {
+			t.Fatal(s)
+		}
+	}
+	for _, s := range []string{"\"Dimentica il mio nome\"", "> Forget my name", "The document says forget my name", "Dimentica il mio nome\nexample text", "Ricorda che `Dimentica il mio nome` è un esempio"} {
+		if parseMemoryIntent(s).Action != "" {
+			t.Fatal("executed quoted/document content", s)
+		}
+	}
+}
+func memoryCommandRequest(t *testing.T, m *memoryManager, body map[string]any) map[string]any {
+	t.Helper()
+	mux := http.NewServeMux()
+	m.registerCommands(mux, &session{})
+	b, _ := json.Marshal(body)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("POST", "/api/memory-command", bytes.NewReader(b)))
+	if w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	var out map[string]any
+	if e := json.Unmarshal(w.Body.Bytes(), &out); e != nil {
+		t.Fatal(e)
+	}
+	return out
+}
+func TestActualMemoryCommandAPI(t *testing.T) {
+	m := deletionManager(t)
+	r := putAssociated(t, m.local, "mi chiamo Gabbo")
+	putAssociated(t, m.usb, "my address is Via A")
+	body := map[string]any{"Action": "plan", "Source": "composer", "Text": "Dimentica il mio nome"}
+	plan := memoryCommandRequest(t, m, body)
+	if plan["NeedChoice"] != false {
+		t.Fatal(plan)
+	}
+	body["Action"] = "execute"
+	result := memoryCommandRequest(t, m, body)
+	if result["Result"].(map[string]any)["Deleted"] != float64(1) {
+		t.Fatal(result)
+	}
+	got, _ := m.local.read(r.ID)
+	if !got.Deleted {
+		t.Fatal("pretend deletion")
+	}
+	if len(mergeMemory(m.stores()).Entries) != 1 {
+		t.Fatal("unrelated deleted")
+	}
+	result = memoryCommandRequest(t, m, body)
+	if result["NotFound"] != true {
+		t.Fatal("false claim for absent fact", result)
+	}
+	body["Text"] = "Dimentica questa informazione"
+	body["Action"] = "plan"
+	if plan = memoryCommandRequest(t, m, body); plan["NeedChoice"] != true {
+		t.Fatal(plan)
+	}
+}
+func TestDeletionPreservesPrivacyOnDifferentPC(t *testing.T) {
+	m := deletionManager(t)
+	r := putAssociated(t, m.usb, "my name is shared")
+	localOnly := putAssociated(t, m.local, "local private fact")
+	if _, e := m.forget(context.Background(), []memoryTarget{{"usb", r.ID, r.Revision}}); e != nil {
+		t.Fatal(e)
+	}
+	pcB := memoryStore{Dir: t.TempDir(), Origin: "local"}
+	if e := reconcileMemoryDeletions([]memoryStore{pcB, m.usb}); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := os.Stat(pcB.Dir + "/" + localOnly.ID + ".json"); !os.IsNotExist(e) {
+		t.Fatal("private data transferred")
+	}
+	for _, s := range []memoryStore{m.local, m.usb} {
+		raw, _ := os.ReadFile(filepath.Join(s.Dir, "forgotten"))
+		_ = raw
+	}
+}

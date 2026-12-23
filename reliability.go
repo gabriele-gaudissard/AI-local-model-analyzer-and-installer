@@ -74,7 +74,7 @@ func readSavedConfig()(Config,error){
  var v Config
  if e=json.Unmarshal(b,&v);e!=nil{return Config{},e}
  if v.Model!=modelName&&(!universal()||(!validModelTag(v.Model)&&!importName.MatchString(v.Model))){return Config{},fmt.Errorf("Invalid saved model tag")}
- if !validOptions(v.Options){return Config{},fmt.Errorf("Invalid saved generation settings")}
+ if v.Schema>profileSchema||!validOptions(v.Options){return Config{},fmt.Errorf("Invalid saved generation settings")}
  return v,nil
 }
 func validModelTag(tag string)bool{

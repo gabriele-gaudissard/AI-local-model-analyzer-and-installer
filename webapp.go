@@ -52,7 +52,7 @@ func validInput(a analysisInput)bool{
 func contains(a []string,v string)bool{for _,x:=range a{if x==v{return true}};return false}
 func (s *session) acquire() (context.Context,context.CancelFunc,bool) {
 	s.Lock();defer s.Unlock()
-	if s.busy||s.closing{return nil,nil,false}
+	if s.busy||s.closing{return nil,nil,false};if isPortable(){if e:=verifyPortablePresence();e!=nil{return nil,nil,false}}
 	ctx,cancel:=context.WithCancel(context.Background())
  var mutation *os.File
  root:=appDir();if isPortable(){root=portableRoot};q,stop:=context.WithTimeout(ctx,150*time.Millisecond);f,e:=lockStorage(q,filepath.Join(root,"mutation.lock"));stop();if e!=nil{cancel();return nil,nil,false};mutation=f
@@ -72,24 +72,24 @@ func webMain(chatOnly bool){
 	ln,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{panic(e)}
 	host:=ln.Addr().String()
 	s:=&session{historyHostAllowed:!isPortable(),historyDestination:"local"};if isPortable(){s.historyDestination="usb"};if b,e:=os.ReadFile(filepath.Join(appDir(),"history-destination.txt"));e==nil{p:=strings.TrimSpace(string(b));if contains([]string{"local","usb","ask"},p){s.historyDestination=p}}
-	if cfg,e:=readSavedConfig();e==nil{s.cfg=cfg;s.hasConfig=true};if chatOnly{if raw,e:=os.ReadFile(filepath.Join(appDir(),"chat-model.txt"));e==nil&&len(raw)<512{if c,ok:=savedProfile(string(raw));ok{s.cfg=c;s.hasConfig=true}}}
+	if cfg,e:=readSavedConfig();e==nil{s.cfg=cfg;s.hasConfig=true};if chatOnly{if name:=preferredBackendModel();name!=""{if c,ok:=savedProfile(name);ok{s.cfg=c;s.hasConfig=true}}}
 	mux:=http.NewServeMux()
  mux.HandleFunc("/api/runtime/release",func(w http.ResponseWriter,r *http.Request){s.Lock();defer s.Unlock();if s.busy{problem(w,fmt.Errorf("Another operation is running."));return};stopLlama();jsonOut(w,map[string]bool{"ok":true})})
  mux.HandleFunc("/api/instance",func(w http.ResponseWriter,r *http.Request){jsonOut(w,map[string]bool{"ok":true})})
- mux.HandleFunc("/api/heartbeat",func(w http.ResponseWriter,r *http.Request){var a struct{Tab string; Closed bool};if e:=decode(w,r,&a);e!=nil||!lifecycle.touch(a.Tab,a.Closed,time.Now()){http.Error(w,"Invalid session",400);return};jsonOut(w,map[string]bool{"ok":true})})
+ mux.HandleFunc("/api/heartbeat",func(w http.ResponseWriter,r *http.Request){var a struct{Tab string; Closed bool};if e:=decode(w,r,&a);e!=nil||!lifecycle.touch(a.Tab,a.Closed,time.Now()){http.Error(w,"Invalid session",400);return};jsonOut(w,map[string]any{"ok":true,"backend":backendName()})})
  mux.HandleFunc("/api/prepare-removal",func(w http.ResponseWriter,r *http.Request){
  if !isPortable(){problem(w,fmt.Errorf("Portable Edition required"));return}
- s.Lock();busy:=s.busy;if !busy{s.closing=true};s.Unlock();if busy{problem(w,fmt.Errorf("Another operation is running."));return}
+ var a struct{CancelActive bool};if e:=decode(w,r,&a);e!=nil{problem(w,e);return};if e:=settleSession(r.Context(),s,a.CancelActive);e!=nil{problem(w,e);return}
  if e:=portablePeerRequest(chatOnly,"quit");e!=nil{s.Lock();s.closing=false;s.Unlock();problem(w,e);return}
  jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()};requestExit()
  })
- mux.HandleFunc("/api/quit",func(w http.ResponseWriter,r *http.Request){s.Lock();busy:=s.busy;s.Unlock();if busy{problem(w,fmt.Errorf("Another operation is running."));return};jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()};requestExit()})
+ mux.HandleFunc("/api/quit",func(w http.ResponseWriter,r *http.Request){var a struct{CancelActive bool};if r.ContentLength!=0{if e:=decode(w,r,&a);e!=nil{problem(w,e);return}};if e:=settleSession(r.Context(),s,a.CancelActive);e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()};requestExit()})
 	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){
 		if r.URL.Path!="/"||r.Method!="GET"{http.NotFound(w,r);return}
 		w.Header().Set("Content-Type","text/html; charset=utf-8");if chatOnly{_,_=io.WriteString(w,chatPage)}else{_,_=io.WriteString(w,page)}
 	})
 	mux.HandleFunc("/api/preferences",func(w http.ResponseWriter,r *http.Request){
-		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"autoUpdate":!skipAutoUpdate(),"chatOnly":chatOnly,"bootstrap":bootstrapRoot!="","portable":isPortable(),"portableSetup":contains(os.Args,"--portable-setup"),"portableInfo":contains(os.Args,"--portable-info"),"portableNotice":portableNoticeFor(languageID())})
+		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"commit":buildCommit,"autoUpdate":!skipAutoUpdate(),"chatOnly":chatOnly,"bootstrap":bootstrapRoot!="","portable":isPortable(),"portableSetup":contains(os.Args,"--portable-setup"),"portableInfo":contains(os.Args,"--portable-info"),"portableNotice":portableNoticeFor(languageID())})
 	})
 	mux.HandleFunc("/api/language",func(w http.ResponseWriter,r *http.Request){
 		var a struct{Language string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
@@ -127,7 +127,7 @@ func webMain(chatOnly bool){
  if !a.AcceptedExperimental{send(map[string]any{"error":"Portable experimental notice must be accepted"});return};var selected *portableModelRequest;if a.InstallSelected{s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();send(map[string]any{"error":"Select a live-verified candidate."});return};candidate:=s.candidates[a.Index];selected=&portableModelRequest{candidate,personalizedConfig(candidate,s.use,s.priority,s.hardware)};s.Unlock()};root,e:=installPortableWithModel(ctx,a.Destination,a.Migration,selected,func(v map[string]any){send(v)});if e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};if e=launchPortable(root);e!=nil{send(map[string]any{"error":e.Error(),"path":root});return};send(map[string]any{"done":true,"path":root,"status":"Portable Edition created"})
  })
  }
- var memories *memoryManager;if chatOnly{memories=newMemoryManager();memories.register(mux,s);registerConversations(mux,s)}
+ var memories *memoryManager;if chatOnly{memories=newMemoryManager();memories.register(mux,s);registerConversations(mux,s,memories);memories.registerCommands(mux,s)}
 	mux.HandleFunc("/api/hardware",func(w http.ResponseWriter,r *http.Request){jsonOut(w,portableHardware())})
 	mux.HandleFunc("/api/config",func(w http.ResponseWriter,r *http.Request){s.Lock();defer s.Unlock();jsonOut(w,map[string]any{"configured":s.hasConfig,"model":s.cfg.Model,"think":s.cfg.Think,"supportsThink":supportsThinking(s.cfg),"profile":profileText(s.cfg)})})
 	mux.HandleFunc("/api/analyze",func(w http.ResponseWriter,r *http.Request){
@@ -208,7 +208,7 @@ func webMain(chatOnly bool){
 		var a struct{Text string};if e:=decode(w,r,&a);e!=nil||strings.TrimSpace(a.Text)==""{problem(w,fmt.Errorf("No chat to export."));return}
 		path,e:=saveTranscript(a.Text);if e!=nil{problem(w,e);return};jsonOut(w,map[string]string{"path":path})
 	})
-	mux.HandleFunc("/api/stop",func(w http.ResponseWriter,r *http.Request){s.Lock();if s.cancel!=nil{s.cancel()};s.Unlock();jsonOut(w,map[string]bool{"ok":true})})
+	mux.HandleFunc("/api/stop",func(w http.ResponseWriter,r *http.Request){s.Lock();canceled:=s.cancel!=nil;if s.cancel!=nil{s.cancel()};s.Unlock();jsonOut(w,map[string]bool{"ok":true,"Canceled":canceled})})
 	server:=&http.Server{ReadHeaderTimeout:5*time.Second,IdleTimeout:30*time.Second,Handler:http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
 		w.Header().Set("Cache-Control","no-store");w.Header().Set("Referrer-Policy","no-referrer");w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 		if r.Host!=host{http.Error(w,"Forbidden",403);return}
@@ -229,7 +229,7 @@ func webMain(chatOnly bool){
 	if !contains(os.Args,"--no-browser"){
 		_ = launchBrowser(url)
 	}
-	go func(){ticker:=time.NewTicker(time.Second);defer ticker.Stop();for {select{case <-exit:return;case now:=<-ticker.C:if lifecycle.scheduleClose(now){requestExit();return}}}}()
+	go func(){ticker:=time.NewTicker(time.Second);defer ticker.Stop();lastTick:=time.Now();for {select{case <-exit:return;case <-ticker.C:now:=time.Now();if now.Sub(lastTick)>30*time.Second{lifecycle.resumeAfterPause(now)};lastTick=now;if isPortable()&&verifyPortablePresence()!=nil{requestExit();return};if lifecycle.scheduleClose(now){requestExit();return}}}}()
  shutdownDone:=make(chan struct{})
  go func(){defer close(shutdownDone);<-exit;s.Lock();s.closing=true;if s.cancel!=nil{s.cancel()};s.Unlock();ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second);defer cancel();_ = server.Shutdown(ctx);_ = server.Close()}()
  if e:=server.Serve(ln);e!=nil&&e!=http.ErrServerClosed{fmt.Fprintln(os.Stderr,e);requestExit()}

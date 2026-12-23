@@ -10,6 +10,7 @@ func resolveHubFile(ctx context.Context,repo,file string)(hubFileVersion,error){
  return result,fmt.Errorf("Remote model file has no verified integrity metadata")
 }
 func updateLlamaModel(ctx context.Context,name,expectedHash string,send func(any))error{
+ if e:=releasePeerLlama(ctx);e!=nil{return e}
  m,e:=findLlamaModel(name);if e!=nil{return e};if m.SourceRepo==""||m.SourceFile==""{return fmt.Errorf("Imported local models require an explicit replacement import")}
  remote,e:=resolveHubFile(ctx,m.SourceRepo,m.SourceFile);if e!=nil{return e};if remote.Hash!=expectedHash{return fmt.Errorf("Model update changed; check and confirm the new version again")}
  if remote.Hash==m.Hash{return nil};free,_,spaceError:=portableDisk(appDir());if spaceError!=nil||free<uint64(remote.Size)+(64<<20){return fmt.Errorf("Insufficient space for model update; original model retained")};dest:=filepath.Join(appDir(),"gguf",remote.Hash+".gguf")
@@ -19,5 +20,5 @@ func updateLlamaModel(ctx context.Context,name,expectedHash string,send func(any
  m.Hash=remote.Hash;m.File=remote.Hash+".gguf";m.Size=remote.Size;m.SourceRevision=remote.Revision;m.Architecture=meta.Architecture;m.Template=meta.Template;m.Context=meta.Context;m.Quant=meta.Quant;m.Embedding=meta.Embedding
  // Preserve the previous projector on disk, but require explicit reattachment
  // rather than assuming it is compatible with changed language weights.
- m.ProjectorFile="";m.ProjectorHash="";stopLlama();return saveLlamaModel(m)
+ m.ProjectorFile="";m.ProjectorHash="";if e=saveModelNotices(ctx,m.SourceRepo,remote.Revision,m.Hash);e!=nil{return e};stopLlama();return saveLlamaModel(m)
 }

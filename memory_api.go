@@ -10,14 +10,14 @@ func newMemoryManager()*memoryManager{
 }
 func(m *memoryManager)stores()[]memoryStore{var out []memoryStore;if m.hostAllowed{out=append(out,m.local)};if m.usb.Dir!=""{out=append(out,m.usb)};return out}
 func(m *memoryManager)store(origin string)(memoryStore,error){if origin=="local"&&m.hostAllowed{return m.local,nil};if origin=="usb"&&m.usb.Dir!=""{return m.usb,nil};return memoryStore{},fmt.Errorf("Memory storage unavailable or not authorized")}
-func(m *memoryManager)context(query string,budget int)string{m.mu.Lock();defer m.mu.Unlock();if !m.prefs.Enabled{return ""};return retrieveMemory(mergeMemory(m.stores()),query,budget)}
+func(m *memoryManager)context(query string,budget int)string{m.mu.Lock();defer m.mu.Unlock();if !m.prefs.Enabled{return ""};if e:=reconcileMemoryDeletions(m.stores());e!=nil{return ""};return retrieveMemory(mergeMemory(m.stores()),query,budget)}
 func(m *memoryManager)register(mux *http.ServeMux,s *session){
  mux.HandleFunc("/api/memory",func(w http.ResponseWriter,r *http.Request){
   var a struct{Action,Origin,Destination,ID,Revision,TargetRevision,Content,Category,ConversationID,CreateID string;Enabled,HostAllowed bool;Records []memoryRecord}
   if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
   m.mu.Lock();defer m.mu.Unlock()
-  view:=func(){jsonOut(w,map[string]any{"View":mergeMemory(m.stores()),"Preferences":m.prefs,"HostAllowed":m.hostAllowed,"Portable":m.usb.Dir!=""})}
-  if a.Action=="list"{view();return}
+  view:=func(){v:=mergeMemory(m.stores());v.Technical=append([]string{},v.Errors...);for i,issue:=range v.Errors{v.Errors[i]=localizedError(issue)};jsonOut(w,map[string]any{"View":v,"Preferences":m.prefs,"HostAllowed":m.hostAllowed,"Portable":m.usb.Dir!=""})}
+  if a.Action=="list"{if e:=reconcileMemoryDeletions(m.stores());e!=nil{problem(w,e);return};view();return}
   ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
   fail:=func(e error)bool{if e!=nil{problem(w,e);return true};return false}
   if a.Action=="preferences"{
@@ -61,5 +61,5 @@ func injectMemory(c Config,messages []Message,manager *memoryManager)[]Message{
  remaining:=c.Options.NumCtx-c.Options.NumPredict-192
  for _,m:=range prepared{remaining-=(len(m.Content)+2)/3+24+len(m.Images)*1024}
  budget:=min(4096,remaining-48);if budget<100{return prepared}
- query:=strings.TrimSpace(prepared[len(prepared)-1].Content);if text:=manager.context(query,budget);text!=""{return append([]Message{{Role:"system",Content:text}},prepared...)};return prepared
+ query:=strings.TrimSpace(prepared[len(prepared)-1].Content);if text:=manager.context(query,budget);text!=""{out:=append([]Message{},prepared...);out[len(out)-1].Content=text+"\nCurrent user request:\n"+out[len(out)-1].Content;return out};return prepared
 }

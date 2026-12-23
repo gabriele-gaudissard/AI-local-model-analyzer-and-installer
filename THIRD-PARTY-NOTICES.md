@@ -1,6 +1,6 @@
 # Third-party components
 
-llama.cpp runtime is pinned to official release **b13636**. CPU, Vulkan and Metal
+llama.cpp runtime is pinned to official release **b13636**, with **b13170 for macOS Intel**. CPU, Vulkan and Metal
 archive names, sizes and GitHub-published SHA-256 digests are recorded in
 llama_backend.go, llama_acceleration.go and scripts/package-v46.py. These checks
 establish integrity against upstream release metadata; they are not publisher
@@ -27,3 +27,12 @@ private history, memories, settings or credentials.
 
 The application currently stores user memory/history as plaintext. It does not claim
 at-rest encryption, anonymity, protection from a compromised host or zero host traces.
+
+The Intel pin's source notices are retained separately in
+licenses/llama.cpp-b13170/, with source commit and local file hashes. The application
+is built with Go 1.27.5 (BSD license retained) and uses klauspost/compress v1.20.2
+for bounded Zstandard decoding (license retained). Runtime archive notices are
+preserved. Where available, Windows Authenticode and macOS code-signature checks
+are recorded separately from archive hashes. Unsigned/ad-hoc components remain
+identified as such; Apple notarization and independent publisher signing of the
+application are not claimed.

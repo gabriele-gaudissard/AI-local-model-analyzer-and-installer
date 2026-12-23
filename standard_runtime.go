@@ -6,7 +6,7 @@ func startStandardRuntime(ctx context.Context)error{
  if engineURL()==baseURL&&ready(){return nil}
  return startPortableRuntime(ctx)
 }
-func ownRuntimeExecutable()string{if isPortable(){return bundledOllama()};return standardOllamaExecutable()}
+func ownRuntimeExecutable()string{if isPortable(){return bundledOllama()};return standardRuntimeExecutable()}
 func ownedRuntimeEnv(addr string)[]string{
  if !isPortable(){overrides:=map[string]string{"OLLAMA_HOST":addr,"OLLAMA_NO_CLOUD":"1"};if p:=os.Getenv("OLLAMA_MODELS");p!=""{overrides["OLLAMA_MODELS"]=p};return childEnv(overrides)}
  root:=managedRuntimeRoot();home:=filepath.Join(root,"runtime-home");temp:=filepath.Join(root,"temp");cache:=filepath.Join(root,"cache")

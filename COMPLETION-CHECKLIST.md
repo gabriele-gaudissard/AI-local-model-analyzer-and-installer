@@ -1,43 +1,35 @@
-# Completion checklist
+# Persistent v4.6 completion checklist
 
-Baseline: source 013e0d1; evidence 9c4cd1d. development/v4.6 and PR #1 reused.
-Prior run 51164815102: Windows/Linux unit/runtime checks passed, macOS jobs
-were CANCELLED, not passed. No repository AGENTS.md exists in the source tree.
-Full completion specification: docs/specifications/v46-completion.md.
+Current continuation: 23 December 2026. Version 4.6.0 development, existing branch
+`development/v4.6`, existing draft PR #1. Stable remains v4.5 until gated publication.
+No repository AGENTS.md was found. All original local files were backed up outside
+the repository before consolidation; no reset, clean or force push was used.
 
-| Requirement | Implementation | Verification / source | Next action |
-|---|---|---|---|
-| Concurrent chat modifications | CAS tokens for both physical copies; stable operation IDs and idempotent retry; tombstones | New test pending CI | Verify stale write, delete resurrection, retries, generation |
-| Portable app/data update rollback | Implemented candidate: schema manifest, drive-local snapshot, maintenance lease, trial startup and rollback | Native tests pending CI | Verify successful/failed restart and interrupted recovery |
-| Interrupted model migration | Resumable verified copy, source fingerprints, explicit installation resume | New tests pending CI | Verify interruption, modified source and existing destination |
-| Associated memory | Schema 2 optional explicit chat references; associated copy-before-delete; shared/autonomous preservation | New tests pending CI | Verify chat moves, exclusive deletion, shared references and retry |
-| llama.cpp/Ollama | Integrated CPU and owned Standard broker | Baseline runtime tests; new tests must run final source | Complete model/GPU/multimodal capabilities |
-| Localization | Partial | Baseline only | Translate full notice/errors in ten languages |
-| Packaging/licenses | CI development artifacts only | Baseline only | Produce supported platform packages and manifests |
-| Release | Not published; stable remains v4.5 | Current repository metadata | Only merge/publish after required acceptance checks |
-| Physical GPU/USB/power-loss | Not performed | No hardware available in workspace | Record exact unverified categories; use fault injection where applicable |
+Remote ancestry was verified: `f44f8c2` -> `0fa0d92` -> `29dee0e` -> `af25b7`.
+The current source incorporates the privacy and bounded guardian corrections,
+recovered unpublished implementation, schema/profile fixes, offline CPU preparation
+and the new memory deletion rules. Historical checks are not claimed for new code.
 
-No item is complete merely because it is documented. This checklist must be updated
-after each verification group; never label the task finished before stable publication.
+| Requirement | Actual implementation | Current verification / impediment |
+|---|---|---|
+| Workspace recovery | Same repository contents and synthetic checkpoint history accessible; full recovery archive, staged/unstaged/untracked inventory saved privately | Archive validated; old VM alias unavailable, no VM restart claimed |
+| Integrated llama.cpp / Ollama | Pinned CPU + optional Vulkan/Metal; isolated Standard/portable ownership; bootstrap; GGUF/projectors/provenance | Real Linux x64 llama CPU/save/forget inference passed locally; new five-native CI required |
+| Portable install/migration | Consent first, target checks, direct model download, selective verified copy/resume, platform launchers | Existing unit tests passed; new native/package/bootstrap gates required |
+| Offline CPU | CPU provisioned before optional acceleration; preparation-cache reuse; bounded optional GPU attempts and CPU fallback | Source tests passed; extracted-package test now forces missing GPU with blocked network |
+| Windows portable privacy | Reconciled f44f8c2; full subprocess HOME/AppData/cache/temp redirection including PowerShell probes/signature helpers | Prior Windows package passed; final package must repeat |
+| Profiles/schema | Flat schema-0 compatibility, original-byte backups, schema 1 and strict unsupported-schema rejection | Local Go regression tests passed; native update/trial tests in progress |
+| App/data update rollback | Verified stage, schema manifest, maintenance locks, snapshot, native trial, paired data/executable rollback and interrupted recovery | Current native Linux integration and fresh five-native CI required |
+| Hybrid memory / manager | Separate stores, explicit local consent, unified lexical retrieval, UUID/CAS/dedup/conflict UI, backup/quarantine/schema recovery | A→B→A simulated store tests and local regression suite passed; physical computers/USB unavailable |
+| Chat memory deletion | Unchecked opt-in; preserve by default; exclusive association removal only with opt-in; shared versions explicit; deleted-source metadata | New unit/API tests and actual llama.cpp API acceptance passed locally; browser gate pending |
+| Forget via composer | Anchored ten-language command forms, real local mutation, ambiguous record selection, no execution of quotes/attachments/retrieved data | API/parser tests and real llama.cpp acceptance passed; UI and other native targets pending |
+| Reconnection/restore suppression | Durable deletion controls saved before tombstones; known-copy IDs; authorized reconnection; old-ID/source import/recovery suppression | Fault/restart/reconnection tests passed; unknown copies/external full-backup rollback cannot be controlled |
+| Conversation destinations | Per-copy CAS/idempotency, copy+verify before source removal, pending operations, no silent fallback | Regression tests passed; final browser and disconnected-destination behavior still under audit |
+| Lifecycle/processes | Per-role/environment singleton, leases/grace/sleep recovery, cancellation/exit, owned child guardians | Local Go/race tests passed; final native/runtime/package tests pending |
+| Localization/UI | Ten languages; full risk notice, menu, memory choices and confirmations; failed drafts/IME | Catalog completeness and JavaScript syntax passed; actual screenshot/browser rendering pending |
+| Packaging/notices | Five target Standard/full/bootstrap/source ZIPs, common notices, checksums/schema/source manifests, no weights/user data | Fresh packaged native/offline/Unicode/privacy acceptance required |
+| Stable release | Gated main workflow checks exact source, runs native/runtime/package gates, draft upload and download byte/hash verification, refuses existing release overwrite | Not published or merged; cannot mark complete until all mandatory gates succeed |
+| Physical GPU/USB/power-loss | Not performed; no claim of verification | Hardware unavailable; distinguish from directory simulation, native CPU and compilation |
 
-Update candidate cb545fd: native update/health-failure rollback passed on Windows and macOS (run 51182219093). Newer schema-2 association and resume changes still require a fresh CI run.
-
-Backend completion group now has bounded GGUF metadata parsing, compatible template/context
-inspection, shared-file deletion, verified model update provenance, projector attachment,
-OpenAI image content, streaming timings and optional pinned Vulkan/Metal runtime variants.
-These are implemented candidates, not claimed hardware validation. New source must pass
-native/runtime tests. Physical GPU offload and multimodal model-pair tests remain open.
-
-Localization group: portable risk notice is now supplied for all ten languages,
-including exact Italian buttons. Native Windows portable controls display the
-experimental label, explanation and risk-information action. Primary error summaries
-are localized by actionable category; exact upstream/OS diagnostics remain available
-as technical details. Additional menu/backend/association labels are catalogued.
-Full rendering and remaining dynamic status strings still require verification.
-
-Packaging candidate: explicit four-platform Standard executables, complete portable
-CPU+Vulkan/Metal packages, smaller bootstrap ZIPs, source archive, SHA-256 manifest
-and update schema manifest are generated by scripts/package-v46.py. No user-data
-directories are included. Packaged portable activation prompts before assigning a
-per-installation UUID or writing extracted data. Intel macOS integrated runtime and
-final artifact end-to-end checks remain open. No stable publication is enabled yet.
+Use the source SHA attached to each Actions run for all later results. The final main
+commit must pass the release workflow itself. See docs/V46-VERIFICATION.md and
+MEMORY-DELETION.md for contracts and the distinction between tests and hardware.

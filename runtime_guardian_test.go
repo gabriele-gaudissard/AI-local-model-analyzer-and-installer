@@ -17,11 +17,7 @@ func TestGuardedRuntimeStopsOnPipeLoss(t *testing.T){
  var address string;deadline:=time.Now().Add(5*time.Second);for time.Now().Before(deadline){if raw,e:=os.ReadFile(addressFile);e==nil{address=string(raw);break};time.Sleep(10*time.Millisecond)};if address==""{pipe.Close();t.Fatal("guarded runtime did not start")}
  conn,e:=net.DialTimeout("tcp4",address,time.Second);if e!=nil{pipe.Close();t.Fatal(e)};conn.Close();pipe.Close()
  done:=make(chan error,1);go func(){done<-cmd.Wait()}();select{case <-done:case <-time.After(5*time.Second):t.Fatal("guardian did not exit on pipe loss")}
- // Reaping the guardian can precede the kernel closing its killed child's socket.
- // Require bounded release, rather than assuming signal delivery is synchronous.
- deadline=time.Now().Add(5*time.Second)
- for time.Now().Before(deadline){conn,e:=net.DialTimeout("tcp4",address,100*time.Millisecond);if e!=nil{return};conn.Close();time.Sleep(10*time.Millisecond)}
- t.Fatal("runtime survived loss of owner pipe beyond the shutdown deadline")
+ deadline=time.Now().Add(5*time.Second);for time.Now().Before(deadline){conn,e:=net.DialTimeout("tcp4",address,100*time.Millisecond);if e!=nil{return};conn.Close();time.Sleep(10*time.Millisecond)};t.Fatal("runtime survived loss of owner pipe beyond the shutdown deadline")
 }
 func TestMemoryMoveHoldsDestinationLock(t *testing.T){
  src:=memoryStore{Dir:t.TempDir()};dst:=memoryStore{Dir:t.TempDir()};r,_:=newMemory("protected source","");if e:=src.write(r,"");e!=nil{t.Fatal(e)}

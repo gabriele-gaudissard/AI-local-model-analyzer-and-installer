@@ -74,7 +74,7 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second);defer cancel()
   if e:=portableOllama(ctx);e!=nil{problem(w,e);return}
   rows,e:=listEngine(ctx,"/api/tags");if e!=nil{problem(w,e);return}
-  s.Lock();selected:=s.cfg.Model;s.Unlock()
+  s.Lock();selected:=s.cfg.Model;s.Unlock();if preferred:=preferredBackendModel();preferred!=""{selected=preferred}
   jsonOut(w,map[string]any{"models":rows,"selected":selected})
  })
  mux.HandleFunc("/api/system",func(w http.ResponseWriter,r *http.Request){
@@ -90,7 +90,7 @@ func registerSuite(mux *http.ServeMux,s *session,chatOnly bool){
   if e:=checkLocalModel(ctx,a.Name);e!=nil{problem(w,e);return}
   c:=chooseProfile(ctx,a.Name)
   s.Lock();s.cfg=c;s.hasConfig=true;s.Unlock()
-  if e:=atomicWrite(filepath.Join(appDir(),"chat-model.txt"),[]byte(c.Model));e!=nil{problem(w,e);return}
+  if e:=storeBackendModel(c.Model);e!=nil{problem(w,e);return};if e:=atomicWrite(filepath.Join(appDir(),"chat-model.txt"),[]byte(c.Model));e!=nil{problem(w,e);return}
   jsonOut(w,c)
  })
  mux.HandleFunc("/api/model/settings",func(w http.ResponseWriter,r *http.Request){

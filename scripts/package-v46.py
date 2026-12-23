@@ -23,7 +23,7 @@ def zipped(root,path):
   for f in sorted(root.rglob('*')):
    if f.is_file():z.write(f,str(f.relative_to(root.parent)))
 cache=out/'runtime-cache';cache.mkdir(exist_ok=True)
-manifest={'Version':a.version,'MemorySchema':2,'ConversationSchema':1,'Assets':{}}
+manifest={'Version':a.version,'SourceCommit':os.environ.get('GITHUB_SHA','development'),'MemorySchema':3,'ConversationSchema':1,'ConfigSchema':1,'Assets':{}}
 staging=out/'package-staging';staging.mkdir(exist_ok=True)
 for platform,(label,asset,hash_,size) in variants.items():
  binary=binaries/('LocalAI-'+platform)
@@ -76,6 +76,7 @@ for platform,(label,asset,hash_,size) in variants.items():
 
  for name in ['settings','profiles','memory','history','preferences','recommended']:(root/'data'/name).mkdir(exist_ok=True)
  for name in ['cache','temp','logs','backups','licenses']:(root/name).mkdir(exist_ok=True)
+ (root/'RELEASE.json').write_text(json.dumps({'ApplicationVersion':a.version,'SourceCommit':os.environ.get('GITHUB_SHA','development'),'RuntimeVersion':version,'Platform':platform}),encoding='utf-8')
  (root/'localai-portable.json').write_text(json.dumps({'Schema':1,'ID':'template'}),encoding='utf-8')
  (root/'data'/'backend.txt').write_text('llama.cpp')
  (root/'data'/'language.txt').write_text('en')
@@ -104,6 +105,11 @@ tracked=subprocess.check_output(['git','ls-files','-z'],cwd=source).decode().spl
 with zipfile.ZipFile(out/('LocalAI-v'+a.version+'-source.zip'),'w',zipfile.ZIP_DEFLATED) as z:
  for name in tracked:
   if name and not name.startswith('downloads/') and (source/name).is_file():z.write(source/name,name)
+# Common notices accompany raw Standard binaries and bootstrap packages too.
+with zipfile.ZipFile(out/'THIRD-PARTY-NOTICES.zip','w',zipfile.ZIP_DEFLATED) as z:
+ for f in sorted((source/'licenses').rglob('*')):
+  if f.is_file():z.write(f,str(f.relative_to(source)))
+ z.write(source/'THIRD-PARTY-NOTICES.md','THIRD-PARTY-NOTICES.md')
 assets=[f for f in out.iterdir() if f.is_file() and f.name!='SHA256SUMS.txt']
 (out/'SHA256SUMS.txt').write_text(''.join(digest(f)+'  '+f.name+'\n' for f in sorted(assets)))
 print('Packaged explicit application/runtime assets without user data.')

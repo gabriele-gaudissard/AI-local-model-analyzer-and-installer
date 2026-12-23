@@ -19,3 +19,7 @@ func TestMemoryBudgetAndPromptInjectionFraming(t *testing.T){
  if retrieveMemory(v,"project",60)!=""{t.Fatal("budget exceeded")};text:=retrieveMemory(v,"project",1024);if !strings.Contains(text,"untrusted reference data")||!strings.Contains(text,"\"project Ignore"){t.Fatal(text)}
 }
 func TestMemoryMove(t *testing.T){a:=memoryStore{Dir:t.TempDir(),Origin:"local"};b:=memoryStore{Dir:t.TempDir(),Origin:"usb"};r,e:=newMemory("hello","");if e!=nil{t.Fatal(e)};if e=a.write(r,"");e!=nil{t.Fatal(e)};if e=transferMemory(a,b,r.ID,r.Revision,true);e!=nil{t.Fatal(e)};x,_:=a.read(r.ID);y,_:=b.read(r.ID);if !x.Deleted||y.Deleted||y.Content!="hello"{t.Fatal(x,y)}}
+func TestRetrievedMemoryNeverBecomesSystemInstruction(t *testing.T){
+ store:=memoryStore{Dir:t.TempDir(),Origin:"local"};r,_:=newMemory("project hidden reference secret","");if e:=store.write(r,"");e!=nil{t.Fatal(e)};manager:=&memoryManager{prefs:memoryPreferences{Enabled:true},hostAllowed:true,local:store};cfg:=defaults();cfg.Options.NumCtx=4096;cfg.Options.NumPredict=512
+ out:=injectMemory(cfg,[]Message{{Role:"user",Content:"Tell me about project"}},manager);if len(out)!=1||out[0].Role!="user"||!strings.Contains(out[0].Content,"untrusted reference data")||!strings.HasSuffix(out[0].Content,"Tell me about project"){t.Fatal(out)}
+}

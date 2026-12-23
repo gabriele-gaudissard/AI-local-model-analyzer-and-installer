@@ -3,6 +3,7 @@ import("context";"encoding/json";"fmt";"net/http";"os";"path/filepath")
 func findLlamaModel(name string)(ggufModel,error){for _,m:=range llamaModels(){if m.Name==name{return m,nil}};return ggufModel{},fmt.Errorf("Model unavailable")}
 func saveLlamaModel(m ggufModel)error{raw,_:=json.Marshal(m);return atomicWrite(filepath.Join(appDir(),"gguf",digest([]byte(m.Name))+".json"),raw)}
 func deleteLlamaModel(ctx context.Context,name string)error{
+ if e:=releasePeerLlama(ctx);e!=nil{return e}
  llamaMu.Lock();defer llamaMu.Unlock();m,e:=findLlamaModel(name);if e!=nil{return e};if llamaLoaded==name{stopLlamaLocked()}
  metadata:=filepath.Join(appDir(),"gguf",digest([]byte(name))+".json");if e=atomicWrite(filepath.Join(appDir(),"model-backups",digest([]byte(name))+".json"),mustJSON(m));e!=nil{return e};if e=os.Remove(metadata);e!=nil{return e}
  for _,candidate:=range []string{m.File,m.ProjectorFile}{if candidate==""{continue};shared:=false;for _,other:=range llamaModels(){if other.File==candidate||other.ProjectorFile==candidate{shared=true}};if !shared{if e=os.Remove(filepath.Join(appDir(),"gguf",candidate));e!=nil&&!os.IsNotExist(e){return fmt.Errorf("Model metadata removed but unshared weights could not be deleted: %w",e)}}}

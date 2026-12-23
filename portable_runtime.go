@@ -1,5 +1,5 @@
 package main
-import("context";"fmt";"net";"os";"os/exec";"path/filepath";"sync";"time")
+import("context";"fmt";"net";"os";"os/exec";"path/filepath";"sync";"strings";"time")
 // Process ownership is restricted to the broker; the UI processes use leases.
 var runtimeMu sync.Mutex
 var runtimeProcess *exec.Cmd
@@ -13,7 +13,7 @@ func startOwnedRuntime(ctx context.Context)error{
  q,cancel:=context.WithTimeout(ctx,750*time.Millisecond);defer cancel()
  lock,e:=lockStorage(q,filepath.Join(managedRuntimeRoot(),"runtime","engine.lock"));if e!=nil{return fmt.Errorf("Portable runtime is in use by another application")}
  exe:=ownRuntimeExecutable();if st,e:=os.Stat(exe);e!=nil||!st.Mode().IsRegular(){lock.Close();return fmt.Errorf("Bundled Ollama runtime is missing for %s",platformKey())}
- if e=runtimeBinaryCompatible(exe);e!=nil{lock.Close();return e}
+ if isPortable()||strings.HasPrefix(exe,filepath.Join(appDir(),"runtime")+string(os.PathSeparator)){if e=runtimeBinaryCompatible(exe);e!=nil{lock.Close();return e}}
  for _,d:=range []string{"models","cache","temp","logs","runtime-home"}{if e:=os.MkdirAll(filepath.Join(managedRuntimeRoot(),d),0700);e!=nil{lock.Close();return e}}
  ln,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{lock.Close();return e};addr:=ln.Addr().String();ln.Close()
  c:=exec.Command(exe,"serve");configureOwnedProcess(c);c.Dir=filepath.Dir(exe);c.Env=ownedRuntimeEnv(addr)

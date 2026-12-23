@@ -1,11 +1,12 @@
 name: Validate v4.6 development
 on:
+  workflow_call:
   push:
     branches: ['development/v4.6']
   pull_request:
     branches: [main]
 concurrency:
-  group: v46-validation-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-v46-validation-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -14,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel, ubuntu-24.04-arm]
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -43,11 +44,26 @@ jobs:
           npm install --no-save playwright
           npx playwright install chrome
           node scripts/test-suite.cjs /tmp/localai-v46 "$RUNNER_TEMP/screenshots"
+          node scripts/capture-v46-real.cjs /tmp/localai-v46 "$RUNNER_TEMP/real-screenshots"
+      - name: Native Windows portable UI and single-instance capture
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          go build -ldflags '-X main.edition=universal -H windowsgui' -o localai-native.exe .
+          ./scripts/capture-v46-native.ps1 ./localai-native.exe "$env:RUNNER_TEMP/native-screenshots"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: v46-native-windows-screenshots
+          path: ${{ runner.temp }}/native-screenshots/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:
           name: v46-mocked-ui-screenshots
-          path: ${{ runner.temp }}/screenshots/
+          path: |
+            ${{ runner.temp }}/screenshots/
+            ${{ runner.temp }}/real-screenshots/
           if-no-files-found: ignore
   dependency-security:
     runs-on: ubuntu-latest
@@ -81,7 +97,7 @@ jobs:
           path: dist/
 
   real-ollama-smoke:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -109,8 +125,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel, ubuntu-24.04-arm]
-    if: github.event_name == 'push'
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
+    if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -126,11 +142,11 @@ jobs:
           node scripts/test-v46-windows-bootstrap.cjs localai-ci.exe
 
   real-llama:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel, ubuntu-24.04-arm]
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -146,7 +162,7 @@ jobs:
           node scripts/test-portable-llama-bootstrap.cjs localai-ci.exe
 
   real-multimodal:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

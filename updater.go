@@ -20,6 +20,7 @@ import (
 )
 
 var appVersion="4.6.0"
+var buildCommit="development"
 const updateRepo="gabriele-gaudissard/AI-local-model-analyzer-and-installer"
 const maxUpdateSize int64=100<<20
 var versionPattern=regexp.MustCompile(`^v?([0-9]{1,6})\.([0-9]{1,6})(?:\.([0-9]{1,6}))?$`)
@@ -29,6 +30,7 @@ type releaseInfo struct{ Tag string `json:"tag_name"`; Draft,Prerelease bool; As
 func parseVersion(s string)([3]int,bool){
  var v [3]int;m:=versionPattern.FindStringSubmatch(s);if m==nil{return v,false};for i:=0;i<3;i++{v[i],_=strconv.Atoi(m[i+1])};return v,true
 }
+func canonicalVersion(s string)string{v,ok:=parseVersion(s);if !ok{return ""};return fmt.Sprintf("%d.%d.%d",v[0],v[1],v[2])}
 func newer(a,b string)bool{ x,ok:=parseVersion(a);y,ok2:=parseVersion(b);if !ok||!ok2{return false};for i:=range x{if x[i]!=y[i]{return x[i]>y[i]}};return false }
 func updateAsset()string{
  switch runtime.GOOS+"/"+runtime.GOARCH{

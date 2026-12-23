@@ -1,8 +1,8 @@
 name: Package Local AI v4.6 candidates
 on:
+  workflow_call:
   push:
     branches: ['development/v4.6']
-    paths: ['scripts/package-v46.py', '.github/workflows/package-v46.yml', '**.go', '*.json', '*.html', 'licenses/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,9 @@ jobs:
         run: |
           mkdir -p binaries
           for target in windows/amd64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
-            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -trimpath -ldflags '-X main.edition=universal' -o "binaries/LocalAI-${target/\//-}" .
+            flags="-X main.edition=universal -X main.buildCommit=$GITHUB_SHA"
+            if [ "$target" = windows/amd64 ]; then flags="$flags -H windowsgui"; fi
+            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -trimpath -ldflags "$flags" -o "binaries/LocalAI-${target/\//-}" .
           done
       - name: Assemble verified runtime packages
         run: python3 scripts/package-v46.py --binaries binaries --out dist --version 4.6.0
@@ -29,6 +31,8 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS.txt
           python3 -c 'import json,pathlib,hashlib; m=json.loads(pathlib.Path("UPDATE-MANIFEST.json").read_text()); [(lambda p,a: (p.stat().st_size==a["Size"] and hashlib.sha256(p.read_bytes()).hexdigest()==a["Hash"]) or (_ for _ in ()).throw(RuntimeError(p)))(pathlib.Path(a["Asset"]),a) for a in m["Assets"].values()]'
+      - name: Audit package data boundaries
+        run: python3 scripts/audit-packages.py dist
       - uses: actions/upload-artifact@v4
         with:
           name: v46-release-candidate-packages
@@ -53,7 +57,7 @@ jobs:
             label: Windows-x64
           - os: ubuntu-24.04-arm
             label: Linux-arm64
-          - os: macos-latest
+          - os: macos-15
             label: macOS-Apple-Silicon
           - os: macos-15-intel
             label: macOS-Intel

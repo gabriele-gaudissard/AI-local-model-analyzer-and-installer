@@ -18,3 +18,8 @@ func TestPortableManifestSchemas(t *testing.T){
 }
 func TestInsufficientDestinationSpace(t *testing.T){parent:=t.TempDir();if _,e:=validatePortableTarget(parent,1<<62);e==nil{t.Fatal("insufficient space accepted")};if _,e:=os.Stat(filepath.Join(parent,"LocalAI-Portable"));!os.IsNotExist(e){t.Fatal("failed preparation left destination")}}
 func TestReplacementFailurePreservesTarget(t *testing.T){root:=t.TempDir();target:=filepath.Join(root,"app");original:=[]byte("original application");if e:=os.WriteFile(target,original,0700);e!=nil{t.Fatal(e)};ctx,cancel:=context.WithCancel(context.Background());cancel();if e:=replaceUpdateFile(ctx,filepath.Join(root,"missing"),target,digest(original));e==nil{t.Fatal("replacement failure hidden")};if b,e:=os.ReadFile(target);e!=nil||string(b)!=string(original){t.Fatal("target lost",e)}}
+
+func TestPortableManifestReleaseTagNormalization(t *testing.T){
+ m:=portableUpdateManifest{Version:"4.6.0",MemorySchema:memorySchema,ConversationSchema:conversationSchema};m.Assets=map[string]struct{Asset,Hash string;Size int64}{platformKey():{updateAsset(),digest([]byte("asset")),5}};raw,_:=json.Marshal(m)
+ if _,e:=checkPortableUpdateCompatibility(raw,"v4.6");e!=nil{t.Fatal("stable tag rejected",e)};if _,e:=checkPortableUpdateCompatibility(raw,"v4.7");e==nil{t.Fatal("different version accepted")}
+}

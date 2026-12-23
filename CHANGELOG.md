@@ -13,3 +13,11 @@
 - Retained v4.5 stable assets; archival workflows cannot overwrite that release.
 
 See COMPLETION-CHECKLIST.md for implementation and verification status.
+
+### Memory deletion continuation
+
+- Chat deletion now preserves AI memory by default. An unchecked opt-in removes exclusive associations; shared/independent related records require explicit selection.
+- Standalone local composer commands save and forget real memory records, with conservative intent parsing and clarification.
+- Schema 3 preserves deleted-source provenance. Durable ID/fingerprint deletion controls prevent ordinary restore/import resurrection; known disconnected copies reconcile on authorized reconnection.
+- CPU runtime is provisioned before optional acceleration, and cached official runtime archives can be reused during portable creation.
+- Extended portable subprocess isolation to PowerShell hardware/signature helpers and all integrated runtime user/cache paths.

@@ -1,5 +1,7 @@
 package main
 import("fmt";"os";"path/filepath";"regexp";"runtime";"strconv";"strings";"sync";"sync/atomic")
+var failedAcceleration sync.Map
+func resetAccelerationAttempts(){failedAcceleration.Range(func(key,value any)bool{failedAcceleration.Delete(key);return true})}
 type llamaStatus struct{Device,Model,Warning string;OffloadedLayers int}
 var llamaStatusValue atomic.Value
 func integratedStatus()llamaStatus{if v:=llamaStatusValue.Load();v!=nil{return v.(llamaStatus)};return llamaStatus{Device:"CPU"}}

@@ -32,12 +32,12 @@ func portableHardware() Hardware {
 			n,v,ok:=strings.Cut(l,",");if ok&&num(v)/1024>h.VRAM{h.GPU=strings.TrimSpace(n);h.VRAM=num(v)/1024;h.Integrated=false}
 		}
 	}
-	return h
+	return completeHardware(h)
 }
 func portableOllama(ctx context.Context)error{
  if backendName()=="llama.cpp"{return nil}
  if isPortable(){return startPortableRuntime(ctx)}
- return startStandardRuntime(ctx)
+ return prepareStandardRuntime(ctx,func(map[string]any){})
 }
 
 func launchBrowser(url string)error{name:="xdg-open";if runtime.GOOS=="darwin"{name="open"};c:=exec.Command(name,url);if e:=c.Start();e!=nil{return e};go func(){_ = c.Wait()}();return nil}

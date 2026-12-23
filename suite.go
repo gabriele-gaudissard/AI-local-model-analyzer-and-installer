@@ -66,13 +66,13 @@ func engineHas(ctx context.Context,name string)bool{
  for _,r:=range rows{if r.Name==name{return true}};return false
 }
 func profilePath(name string)string{return filepath.Join(appDir(),"profiles",digest([]byte(name))+".json")}
-func storeProfile(c Config)error{b,e:=json.Marshal(c);if e!=nil{return e};return atomicWrite(profilePath(c.Model),b)}
+func storeProfile(c Config)error{return writeVersionedProfile(profilePath(c.Model),c)}
 func validOptions(o Options)bool{
  return o.NumCtx>=512&&o.NumCtx<=131072&&o.NumPredict>=1&&o.NumPredict<o.NumCtx&&o.NumThread>=0&&o.NumThread<=1024&&o.Temperature>=0&&o.Temperature<=2&&o.TopP>=0&&o.TopP<=1&&o.TopK>=0&&o.TopK<=1024&&o.RepeatPenalty>=0&&o.RepeatPenalty<=3&&(o.NumGPU==nil||(*o.NumGPU>=0&&*o.NumGPU<=1024))
 }
 func savedProfile(name string)(Config,bool){
  b,e:=os.ReadFile(profilePath(name));if e!=nil{return Config{},false}
- var c Config;if json.Unmarshal(b,&c)!=nil||c.Model!=name||!validOptions(c.Options){return Config{},false};return c,true
+ var c Config;if json.Unmarshal(b,&c)!=nil||c.Schema>profileSchema||c.Model!=name||!validOptions(c.Options){return Config{},false};return c,true
 }
 func chooseProfile(ctx context.Context,name string)Config{
  if c,ok:=savedProfile(name);ok{return inspectInstalled(ctx,c)}
@@ -138,7 +138,7 @@ func checkLocalModel(ctx context.Context,name string)error{
 func startAnalyzer()error{p,e:=os.Executable();if e!=nil{return e};if raw,x:=os.ReadFile(filepath.Join(appDir(),"analyzer-path.txt"));!isPortable()&&x==nil&&len(raw)<4096&&filepath.IsAbs(string(raw))&&isAppBinary(string(raw)){p=string(raw)};c:=exec.Command(p,"--advisor");configureUpdateProcess(c);if e=c.Start();e!=nil{return e};return c.Process.Release()}
 
 func recommendedPath(name string)string{return filepath.Join(appDir(),"recommended",digest([]byte(name))+".json")}
-func storeRecommended(c Config)error{b,e:=json.Marshal(c);if e!=nil{return e};return atomicWrite(recommendedPath(c.Model),b)}
+func storeRecommended(c Config)error{return writeVersionedProfile(recommendedPath(c.Model),c)}
 func recommendedProfile(name string)Config{
  b,e:=os.ReadFile(recommendedPath(name));var c Config
  if e==nil&&json.Unmarshal(b,&c)==nil&&c.Model==name&&validOptions(c.Options){return c}

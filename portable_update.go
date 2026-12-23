@@ -4,11 +4,11 @@ import(
  "context";"encoding/json";"fmt";"os";"os/exec";"path/filepath";"strings";"time"
 )
 
-const memorySchema=2
+const memorySchema=3
 const conversationSchema=1
 type portableUpdateManifest struct{
  Version string
- MemorySchema,ConversationSchema int
+ MemorySchema,ConversationSchema,ConfigSchema int
  Assets map[string]struct{Asset,Hash string;Size int64}
 }
 type updateSnapshotFile struct{Path,Hash string;Mode uint32;Size int64}
@@ -54,7 +54,7 @@ func restorePortableData(ctx context.Context,s portableUpdateState)error{
  return nil
 }
 func checkPortableUpdateCompatibility(raw []byte,version string)(portableUpdateManifest,error){
- var m portableUpdateManifest;if json.Unmarshal(raw,&m)!=nil||strings.TrimPrefix(m.Version,"v")!=strings.TrimPrefix(version,"v")||m.MemorySchema!=memorySchema||m.ConversationSchema!=conversationSchema{return m,fmt.Errorf("Update data schemas are incompatible")}
+ var m portableUpdateManifest;if json.Unmarshal(raw,&m)!=nil||canonicalVersion(m.Version)==""||canonicalVersion(m.Version)!=canonicalVersion(version)||m.MemorySchema!=memorySchema||m.ConversationSchema!=conversationSchema||m.ConfigSchema!=0&&m.ConfigSchema!=profileSchema{return m,fmt.Errorf("Update data schemas are incompatible")}
  a,ok:=m.Assets[platformKey()];if !ok||a.Asset!=updateAsset()||!hashPattern.MatchString(a.Hash)||a.Size<1||a.Size>maxUpdateSize{return m,fmt.Errorf("Portable update asset unavailable")};return m,nil
 }
 func stagePortableUpdate(ctx context.Context,u *updateInfo,chat bool)error{
@@ -68,7 +68,7 @@ func stagePortableUpdate(ctx context.Context,u *updateInfo,chat bool)error{
  candidate:=filepath.Join(dir,"candidate");if e=downloadVerified(ctx,updateURL(u.Tag,a.Asset),candidate,a.Hash,a.Size,func(int64,int64){});e!=nil{return e};if !isAppBinary(candidate){return fmt.Errorf("Update is not the expected application")};if e=os.Chmod(candidate,0700);e!=nil{return e}
  helper:=filepath.Join(dir,"updater");if strings.HasSuffix(target,".exe"){helper+=".exe"};if e=copyVerified(ctx,target,helper,func(int64){});e!=nil{return e}
  token,e:=newConversationID();if e!=nil{return e}
- state:=portableUpdateState{Schema:1,ID:id,InstallationID:portableIdentity,Version:strings.TrimPrefix(u.Version,"v"),Target:filepath.ToSlash(relativePortableExecutable()),OldHash:old,NewHash:a.Hash,Phase:"prepared",MemorySchema:memorySchema,ConversationSchema:conversationSchema,Chat:chat,TrialToken:token}
+ state:=portableUpdateState{Schema:1,ID:id,InstallationID:portableIdentity,Version:canonicalVersion(m.Version),Target:filepath.ToSlash(relativePortableExecutable()),OldHash:old,NewHash:a.Hash,Phase:"prepared",MemorySchema:memorySchema,ConversationSchema:conversationSchema,Chat:chat,TrialToken:token}
  if e=savePortableUpdate(state);e!=nil{return e};if e=atomicWrite(filepath.Join(portableRoot,"updates","active.json"),[]byte(id));e!=nil{return e}
  if e=portablePeerRequest(chat,"quit");e!=nil{return e}
  c:=exec.Command(helper,"--portable-apply",id);configureUpdateProcess(c);if e=c.Start();e!=nil{return e};return c.Process.Release()
@@ -78,7 +78,7 @@ func waitUpdateSessions(ctx context.Context)([]*os.File,error){
 }
 func portableUpdateHealthy(ctx context.Context,s portableUpdateState)error{
  raw,e:=os.ReadFile(filepath.Join(portableUpdateDir(s.ID),"healthy.json"));if e!=nil{return e}
- var h struct{Token,Version,Hash string};if json.Unmarshal(raw,&h)!=nil||h.Token!=s.TrialToken||h.Version!=s.Version||h.Hash!=s.NewHash{return fmt.Errorf("Invalid update health acknowledgement")};return nil
+ var h struct{Token,Version,Hash string};if json.Unmarshal(raw,&h)!=nil||h.Token!=s.TrialToken||canonicalVersion(h.Version)!=canonicalVersion(s.Version)||h.Hash!=s.NewHash{return fmt.Errorf("Invalid update health acknowledgement")};return nil
 }
 func replaceUpdateFile(ctx context.Context,source,target,expected string)error{
  for i:=0;i<60;i++{if e:=ctx.Err();e!=nil{return e};if h,e:=fileDigest(target);e==nil&&h!=expected{return fmt.Errorf("Update target changed unexpectedly")}
@@ -122,11 +122,15 @@ func runPortableUpdate(id string,recovery bool)error{
 }
 func portableTrialID()string{for i,a:=range os.Args{if a=="--portable-trial"&&i+1<len(os.Args){return os.Args[i+1]}};return ""}
 func acknowledgePortableTrial()error{
- id:=portableTrialID();if id==""{return nil};s,e:=readPortableUpdate(id);if e!=nil{return e};if s.Phase!="trial"||s.Version!=appVersion{return fmt.Errorf("Invalid portable trial version")}
+ id:=portableTrialID();if id==""{return nil};s,e:=readPortableUpdate(id);if e!=nil{return e};if s.Phase!="trial"||canonicalVersion(s.Version)!=canonicalVersion(appVersion){return fmt.Errorf("Invalid portable trial version")}
  if e=validatePortableData();e!=nil{return e};exe,e:=os.Executable();if e!=nil{return e};hash,e:=fileDigest(exe);if e!=nil||hash!=s.NewHash{return fmt.Errorf("Portable trial executable changed")}
  raw,_:=json.Marshal(map[string]string{"Token":s.TrialToken,"Version":appVersion,"Hash":hash});return atomicWrite(filepath.Join(portableUpdateDir(id),"healthy.json"),raw)
 }
 func validatePortableData()error{
+ for _,sub:=range []string{"profiles","recommended"}{e:=filepath.WalkDir(filepath.Join(appDir(),sub),func(path string,d os.DirEntry,e error)error{if os.IsNotExist(e){return nil};if e!=nil{return e};if d.IsDir(){if d.Name()=="backups"{return filepath.SkipDir};return nil};if !strings.HasSuffix(path,".json"){return nil};raw,e:=os.ReadFile(path);if e!=nil{return e};var c Config;if len(raw)>2<<20||json.Unmarshal(raw,&c)!=nil||c.Schema>profileSchema||!validOptions(c.Options){return fmt.Errorf("Invalid generation profile during update health check")};return nil});if e!=nil{return e}}
+ if _,e:=os.Stat(configPath());e==nil{if _,e=readSavedConfig();e!=nil{return e}}else if !os.IsNotExist(e){return e}
+ if _,e:=readBackendPreferences();e!=nil{return e}
+
  for _,sub:=range []string{"memory","history","history-state"}{root:=filepath.Join(appDir(),sub);e:=filepath.WalkDir(root,func(p string,d os.DirEntry,e error)error{if os.IsNotExist(e){return nil};if e!=nil{return e};if d.IsDir(){if contains([]string{"backups","quarantine"},d.Name()){return filepath.SkipDir};return nil};if !strings.HasSuffix(p,".json"){return nil};raw,e:=os.ReadFile(p);if e!=nil{return e};if len(raw)>2<<20||!json.Valid(raw){return fmt.Errorf("Invalid portable data during update health check")};var v struct{Schema int};if e=json.Unmarshal(raw,&v);e!=nil{return e};limit:=conversationSchema;if sub=="memory"{limit=memorySchema};if v.Schema>limit{return fmt.Errorf("Unsupported portable data schema")};return nil});if e!=nil{return e}};return nil
 }
 func handlePortableUpdate()bool{

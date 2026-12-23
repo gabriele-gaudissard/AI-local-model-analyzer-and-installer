@@ -1,3 +1,5 @@
+> Historical audit: superseded by [the current comprehensive audit](docs/V46-FINAL-AUDIT.md). Its old missing-feature/status statements are not the current release claim.
+
 # v4.6 development candidate — release gate
 
 **Do not publish this branch as stable.** It is an incremental implementation against
