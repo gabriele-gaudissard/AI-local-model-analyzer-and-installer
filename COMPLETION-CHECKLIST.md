@@ -98,3 +98,12 @@ from before start and slows only the actual browser loopback stream. No UI, mode
 or runtime data is fabricated; missing progress and installation errors still fail.
 New exact-source native/browser/runtime/package gates are required. No stable
 publication or merge is claimed.
+
+## Archival publication safety
+
+The final complete workflow audit additionally found v3 asset overwrite/source
+push and automatic screenshot source-commit paths. They are now manual read-only
+artifact jobs, matching the v4 archive. New release-policy tests prevent archival
+publication or source pushes and preserve v4.6 source/gate/hash/no-overwrite guards.
+Current screenshots continue through mandatory validation, not the archival job.
+These remote-only workflow/test/docs changes require fresh exact-head checks.

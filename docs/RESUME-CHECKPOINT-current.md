@@ -112,3 +112,29 @@ them explicitly against the local synthetic mapping after access returns.
 Next: inspect new exact-head Actions results and actual screenshot/package
 artifacts; fix reproducible failures, finish the audit, then ready/merge PR #1 and
 verify exact-main stable publication. No merge/tag/release is claimed here.
+
+## Archival workflow correction
+
+Before merge, two old automatic workflows were found to threaten release
+preservation/source stability: publish-v3.yml could overwrite old assets and push
+generated binaries; capture-screenshots.yml could commit generated images to main
+during exact-source publication. Both are now manual read-only artifact workflows,
+matching the already archived publish-v4.yml. release_policy_test.go guards against
+regression and preserves mandatory current v4.6 publication verification.
+
+This successor changes only those two workflows, the policy test and the three
+audit/checkpoint/checklist documents. Together with 5d93ec0, remote-only changes
+relative to offline local fe11791/e933fc9 are seven files: the two workflows,
+release_policy_test.go, scripts/capture-v46-real.cjs, COMPLETION-CHECKLIST.md,
+docs/V46-FINAL-AUDIT.md and this checkpoint. No local recovery/synchronization
+of these edits is claimed.
+
+5d93ec0 PR validation passed on all five native targets, including corrected real
+browser captures and restore/migration/update. Its push runtime and package gates
+passed on Windows/Linux x64/ARM64/macOS Intel; all five Ollama bootstrap targets
+passed. Remaining push macOS jobs canceled while queued were retried once; real
+Apple Silicon inference started. Apple Silicon package acceptance canceled while
+queued and was retried once. These statuses are historical, not verification of
+this successor. Finish exact-head checks, then ready/merge the existing PR and
+verify the exact-main gated publication. Preserve old releases and the offline
+workspace; do not reset/clean/blind-pull synthetic history.

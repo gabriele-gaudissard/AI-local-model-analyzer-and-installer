@@ -190,3 +190,22 @@ changes only the test and checkpoint/audit documents through a leased GitHub
 fast-forward. It is not claimed to exist in the offline local checkout. Fresh
 source/package gates are required again; no failed, queued or canceled Apple
 Silicon check is counted passed.
+
+## Archival workflow isolation before merge
+
+The complete workflow review found two remaining historical hazards outside the
+v4.6 publisher. publish-v3.yml could overwrite old v3 assets and push rebuilt files
+to main; capture-screenshots.yml could commit generated README/images while the
+exact-main release was being verified. The v4 archival publisher had already been
+made read-only, but these two paths also needed isolation.
+
+All three archival workflows now require manual dispatch, use contents:read and
+save artifacts without publishing or pushing source. Existing release assets are
+preserved. Current screenshots remain mandatory in validate-v46.yml and the stable
+publisher still checks the exact main commit, successful source/package gates,
+new tag/release exclusivity and downloaded asset bytes/hashes. Regression tests
+reject archival write/publish triggers and missing stable publication guards.
+
+This correction is remote-only while the original executor is offline. It changes
+workflows, tests and audit/checkpoint documents, not application functionality.
+Fresh checks must be associated with the successor commit.
