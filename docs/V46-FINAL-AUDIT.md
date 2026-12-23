@@ -270,3 +270,22 @@ architecture assertions. No application/runtime/data format changes are introduc
 Fresh successor and exact-main gates remain required; source 6e package success
 is not reused as successor verification. Async current results belong in PR #1 and
 the final release verification record, avoiding documentation-only source churn.
+
+## Actual final-candidate screenshot review
+
+Candidate source 522d8a8 was downloaded and checked independently: artifact
+17682214027 matched its published SHA-256, all 18 advertised file checksums and
+the five update-manifest entries matched, and all 292 source-archive entries
+matched exact remote Git blobs. Package privacy/notice audit checked 12 ZIPs and
+126 pinned notices. Actual web/native Windows screenshots were downloaded with
+their artifact hashes and inspected; they are test data, not private user data.
+
+That visual review found a stale hardware-monitor prefix: it displayed
+`Ollama: llama.cpp b13636` while the selected backend correctly showed llama.cpp.
+The monitor now uses the existing ten-language Backend label. The actual browser
+acceptance additionally checks the displayed active-engine line before taking its
+runtime screenshot. This is a UI correction, not a backend/runtime/schema change.
+The successor must pass fresh source/browser/runtime/package gates; 522d8a8 results
+remain explicitly historical. Other screenshots confirmed unchecked optional
+memory erasure, separate origins, model-copy confirmation and the native portable
+experimental notice. No physical GPU/USB verification is inferred from images.
