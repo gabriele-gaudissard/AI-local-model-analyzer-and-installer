@@ -1,0 +1,39 @@
+name: Diagnose standard Apple Silicon capacity
+on:
+  push:
+    branches: ['diagnostics/v46-runner-xcode27']
+permissions:
+  contents: read
+jobs:
+  native-capacity:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 209d3b14d6f6a2a89b7c0f7ad4efdcdf6e345a1b
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Assert actual ARM64 process, hardware and checked-out source
+        shell: bash
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const {execFileSync: exec} = require('node:child_process');
+          const command = (name, args) => exec(name, args, {encoding:'utf8'}).trim();
+          assert.equal(process.platform, 'darwin');
+          assert.equal(process.arch, 'arm64');
+          assert.equal(command('uname', ['-m']), 'arm64');
+          assert.equal(command('sysctl', ['-n', 'hw.optional.arm64']), '1');
+          const source = command('git', ['rev-parse', 'HEAD']);
+          assert.equal(source, '209d3b14d6f6a2a89b7c0f7ad4efdcdf6e345a1b');
+          const go = JSON.parse(command('go', ['env', '-json', 'GOHOSTOS', 'GOHOSTARCH', 'GOOS', 'GOARCH']));
+          assert.equal(go.GOHOSTOS, 'darwin'); assert.equal(go.GOOS, 'darwin');
+          assert.equal(go.GOHOSTARCH, 'arm64'); assert.equal(go.GOARCH, 'arm64');
+          console.log(JSON.stringify({requestedRunner:'xcode-27', source, workflowCommit:process.env.GITHUB_SHA, processArch:process.arch, go, runner:process.env.RUNNER_NAME, image:process.env.ImageOS, imageVersion:process.env.ImageVersion}));
+          JS
+      - name: Native source tests on the separately recorded application commit
+        run: go test -v ./...
