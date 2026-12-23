@@ -61,22 +61,39 @@ func (s memoryStore) identity() (string, error) {
 }
 func (s memoryStore) copyLocations(id string) ([]string, error) {
 	b, e := os.ReadFile(filepath.Join(s.Dir, "copies", id+".json"))
-	if os.IsNotExist(e) {
-		return nil, nil
+	var ids []string
+	if e != nil && !os.IsNotExist(e) {
+		return nil, e
 	}
+	if e == nil {
+		if len(b) > 32768 || json.Unmarshal(b, &ids) != nil || len(ids) > 200 {
+			return nil, fmt.Errorf("Invalid memory copy inventory")
+		}
+		for _, id := range ids {
+			if !conversationID.MatchString(id) {
+				return nil, fmt.Errorf("Invalid memory copy inventory")
+			}
+		}
+	}
+	origins, e := s.migrationOrigins()
 	if e != nil {
 		return nil, e
 	}
-	var ids []string
-	if len(b) > 32768 || json.Unmarshal(b, &ids) != nil || len(ids) > 200 {
-		return nil, fmt.Errorf("Invalid memory copy inventory")
-	}
-	for _, id := range ids {
-		if !conversationID.MatchString(id) {
-			return nil, fmt.Errorf("Invalid memory copy inventory")
+	for _, origin := range origins {
+		if origin.ID == id {
+			ids = append(ids, origin.StoreID)
 		}
 	}
-	return ids, nil
+	if raw, e := os.ReadFile(filepath.Join(s.Dir, ".store-id")); e == nil {
+		own := strings.TrimSpace(string(raw))
+		if !conversationID.MatchString(own) {
+			return nil, fmt.Errorf("Invalid memory storage identity")
+		}
+		ids = append(ids, own)
+	} else if !os.IsNotExist(e) {
+		return nil, e
+	}
+	return uniqueIDs(ids), nil
 }
 func uniqueIDs(ids []string) []string {
 	m := map[string]bool{}
@@ -288,8 +305,19 @@ func reconcileMemoryDeletions(stores []memoryStore) error {
 				}
 			}
 		}
+		if len(all) > 0 {
+			id, e := s.identity()
+			if e != nil {
+				return e
+			}
+			for _, d := range all {
+				if e = s.writeDeletionAck(memoryDeletionAck{1, d.ID, id}); e != nil {
+					return e
+				}
+			}
+		}
 	}
-	return nil
+	return exchangeDeletionAcks(available)
 }
 func (m *memoryManager) forget(ctx context.Context, targets []memoryTarget) (memoryDeletionResult, error) {
 	result := memoryDeletionResult{Pending: []string{}, Errors: []string{}}
@@ -358,13 +386,12 @@ func (m *memoryManager) forget(ctx context.Context, targets []memoryTarget) (mem
 			return result, e
 		}
 	}
-	active := map[string]bool{}
 	for _, s := range available {
 		id, e := s.identity()
 		if e != nil {
 			return result, e
 		}
-		active[id] = true
+		errorsBefore := len(result.Errors)
 		rows, issues := s.list()
 		if len(issues) > 0 {
 			result.Errors = append(result.Errors, issues...)
@@ -390,15 +417,20 @@ func (m *memoryManager) forget(ctx context.Context, targets []memoryTarget) (mem
 				result.Deleted++
 			}
 		}
-	}
-	for _, r := range d.Records {
-		for _, id := range r.Stores {
-			if !active[id] {
-				result.Pending = append(result.Pending, id)
+		if errorsBefore == len(result.Errors) {
+			if e = s.writeDeletionAck(memoryDeletionAck{1, d.ID, id}); e != nil {
+				result.Errors = append(result.Errors, e.Error())
 			}
 		}
 	}
-	result.Pending = uniqueIDs(result.Pending)
+	if e = exchangeDeletionAcks(available); e != nil {
+		result.Errors = append(result.Errors, e.Error())
+	}
+	if pending, e := pendingMemoryDeletionStores(available); e != nil {
+		result.Errors = append(result.Errors, e.Error())
+	} else {
+		result.Pending = pending
+	}
 	return result, nil
 }
 func (m *memoryManager) chatMemoryEffects(id string) []memoryEffect {

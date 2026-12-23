@@ -22,7 +22,7 @@ it atomically. Deleted-source references are metadata, not content duplication. 
 memory-copy inventories use stable per-store IDs, not drive letters. Explicit copy/move
 registers both store identities before making a copy. The durable forgetting journal is
 saved before tombstoning; a crash between steps leaves retrieval suppressed. Reconnection
-reconciles controls only among available authorized stores. It does not import local facts.
+reconciles controls and identifier-only completion acknowledgments only among available authorized stores. Pending known copies remain visible across restart, and completed deletions do not become pending merely because a computer disconnects again. It does not import local facts.
 Concurrent conflicting versions require an explicit selection of every conflicting version
 before deleting that identity. Independently created equal facts are displayed in scope;
 semantic similarity alone never establishes conversation ownership.
@@ -38,3 +38,9 @@ Automated coverage: `memory_deletion_test.go`, legacy memory/conflict/recovery t
 `associated_memory_test.go`, and real llama.cpp API acceptance in
 `scripts/test-llama-real.cjs`. These are not physical USB tests. The final source CI and
 package acceptance results must be recorded before stable publication.
+
+Explicit migration registers an already-known source memory store identity only in
+the destination, without modifying original records. Origin sidecars are separate
+from copied files so interrupted/resumed transfer hashes remain stable. Older stores
+without an identity cannot supply a known-copy inventory; unobserved external copies
+are never claimed erased. All newly written stores receive a stable identity.

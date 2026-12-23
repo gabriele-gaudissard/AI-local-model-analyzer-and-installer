@@ -134,6 +134,9 @@ func TestForgetSurvivesReconnectionRestartAndBackup(t *testing.T) {
 			t.Fatal("old import resurrected forgotten data")
 		}
 	}
+	if pending, e := pendingMemoryDeletionStores([]memoryStore{m.local}); e != nil || len(pending) != 0 {
+		t.Fatal("completed deletion became pending after disconnect", pending, e)
+	}
 	copied := r
 	copied.ID, _ = newConversationID()
 	if e = m.local.write(copied, ""); e == nil {
@@ -296,5 +299,87 @@ func TestStaleChatDeletionCannotEraseMemory(t *testing.T) {
 	got, _ := manager.local.read(memory.ID)
 	if got.Deleted {
 		t.Fatal("stale deletion erased memory")
+	}
+}
+
+func TestForgetCommandsAcrossTenLanguages(t *testing.T) {
+	for _, text := range []string{"Forget my name", "Dimentica il mio nome", "Olvida mi nombre", "Oublie mon nom", "Vergiss meinen Namen", "Esqueça meu nome", "Забудь моё имя", "忘记我的名字", "私の名前を忘れて", "मेरा नाम भूल जाओ"} {
+		intent := parseMemoryIntent(text)
+		if intent.Action != "forget" || intent.Subject != "name" {
+			t.Fatal(text, intent)
+		}
+	}
+}
+func TestAssociatedMemoryRegistersPhysicalCopies(t *testing.T) {
+	defer temporaryPortable(t)()
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	c := currentChatStorage()
+	st, e := c.apply(context.Background(), conversation{Title: "both"}, chatLocations{Local: true, USB: true}, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	m := newMemoryManager()
+	m.hostAllowed = true
+	r, _ := newMemory("two locations", "")
+	if e = m.saveAssociated(context.Background(), &session{historyHostAllowed: true}, r, st.ID, "", ""); e != nil {
+		t.Fatal(e)
+	}
+	for _, store := range m.stores() {
+		ids, e := store.copyLocations(r.ID)
+		if e != nil || len(ids) != 2 {
+			t.Fatal("known copy identities missing", ids, e)
+		}
+	}
+}
+
+func TestMemoryRetrievalDeduplicatesAcrossCategories(t *testing.T) {
+	one, _ := newMemory("project identical fact", "preferences")
+	two, _ := newMemory(one.Content, "project")
+	v := memoryView{Entries: []memoryEntry{{Copies: []memoryCopy{{"local", one}}}, {Copies: []memoryCopy{{"usb", two}}}}}
+	if text := retrieveMemory(v, "project", 4096); strings.Count(text, one.Content) != 1 {
+		t.Fatal(text)
+	}
+}
+
+func TestMigrationTracksCopiesWithoutChangingSource(t *testing.T) {
+	source := memoryStore{Dir: filepath.Join(t.TempDir(), "default"), Origin: "local"}
+	r := putAssociated(t, source, "migrated private test fact")
+	before, e := os.ReadFile(source.path(r.ID))
+	if e != nil {
+		t.Fatal(e)
+	}
+	info, _ := os.Stat(source.path(r.ID))
+	root := t.TempDir()
+	relative := filepath.Join("data", "memory", "default", r.ID+".json")
+	files := []migrationFile{{Source: source.path(r.ID), Relative: relative, Size: info.Size(), Hash: digest(before)}}
+	for i := 0; i < 2; i++ {
+		if e = migrateFiles(context.Background(), root, files, func(map[string]any) {}); e != nil {
+			t.Fatal("migration/resumption", e)
+		}
+	}
+	after, _ := os.ReadFile(source.path(r.ID))
+	if !bytes.Equal(before, after) {
+		t.Fatal("migration modified original record")
+	}
+	target := memoryStore{Dir: filepath.Join(root, "data", "memory", "default"), Origin: "usb"}
+	ids, e := target.copyLocations(r.ID)
+	if e != nil || len(ids) != 2 {
+		t.Fatal("migration lost known copy identities", ids, e)
+	}
+	manager := &memoryManager{usb: target}
+	result, e := manager.forget(context.Background(), []memoryTarget{{"usb", r.ID, r.Revision}})
+	if e != nil || len(result.Pending) != 1 {
+		t.Fatal("offline original copy not reported", result, e)
+	}
+	original, _ := source.read(r.ID)
+	if original.Deleted {
+		t.Fatal("unreachable source was modified")
+	}
+	if e = reconcileMemoryDeletions([]memoryStore{source, target}); e != nil {
+		t.Fatal(e)
+	}
+	original, _ = source.read(r.ID)
+	if !original.Deleted {
+		t.Fatal("original reappeared after authorized reconnection")
 	}
 }

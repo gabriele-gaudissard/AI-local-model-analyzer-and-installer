@@ -18,6 +18,18 @@ func parseMemoryIntent(text string) memoryIntent {
 		return memoryIntent{}
 	}
 	lower := strings.ToLower(text)
+	for _, prefix := range []string{"please ", "per favore, ", "per favore "} {
+		if strings.HasPrefix(lower, prefix) {
+			text = strings.TrimSpace(text[len(prefix):])
+			lower = strings.ToLower(text)
+			break
+		}
+	}
+	for _, suffix := range []string{"を忘れて", " भूल जाओ"} {
+		if strings.HasSuffix(lower, suffix) {
+			return memoryIntent{Action: "forget", Subject: memorySubject(strings.TrimSpace(strings.TrimSuffix(lower, suffix)))}
+		}
+	}
 	for _, prefix := range []string{"ricordati che ", "ricorda che ", "remember that ", "recuerda que ", "souviens-toi que ", "merke dir ", "lembre que ", "запомни ", "请记住", "覚えてください", "याद रखो "} {
 		if strings.HasPrefix(lower, prefix) {
 			content := strings.TrimSpace(text[len(prefix):])
@@ -58,7 +70,7 @@ func memoryMatches(r memoryRecord, subject string) bool {
 		return true
 	}
 	text := strings.ToLower(r.Content)
-	patterns := map[string][]string{"name": {"mi chiamo ", "my name is ", "me llamo ", "je m'appelle ", "ich heiße ", "meu nome é ", "меня зовут ", "我的名字是", "私の名前は", "मेरा नाम "}, "address": {"il mio indirizzo è ", "my address is ", "vivo in ", "mi dirección es ", "mon adresse est ", "meine adresse ist ", "meu endereço é ", "мой адрес ", "我的地址是", "私の住所は", "मेरा पता "}, "work": {"il mio lavoro ", "lavoro come ", "i work as ", "my job is ", "trabajo como ", "je travaille ", "ich arbeite ", "trabalho como ", "я работаю ", "我的工作是", "私の仕事は", "मेरा काम "}}
+	patterns := map[string][]string{"name": {"mi chiamo ", "il mio nome è ", "my name is ", "me llamo ", "mi nombre es ", "je m'appelle ", "mon nom est ", "ich heiße ", "meu nome é ", "меня зовут ", "我的名字是", "私の名前は", "मेरा नाम "}, "address": {"il mio indirizzo è ", "my address is ", "vivo in ", "mi dirección es ", "mon adresse est ", "meine adresse ist ", "meu endereço é ", "мой адрес ", "我的地址是", "私の住所は", "मेरा पता "}, "work": {"il mio lavoro ", "lavoro come ", "i work as ", "my job is ", "trabajo como ", "je travaille ", "ich arbeite ", "trabalho como ", "я работаю ", "我的工作是", "私の仕事は", "मेरा काम "}}
 	for _, v := range patterns[subject] {
 		if strings.HasPrefix(text, v) {
 			return true

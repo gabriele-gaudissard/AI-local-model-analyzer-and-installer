@@ -3,6 +3,7 @@ Local AI Universal v4.6 adds an integrated llama.cpp backend, retains Ollama com
 - Portable preparation, selected-model downloads, selective/resumable migration and platform launchers.
 - Unified Memory Manager, explicit destinations, revision conflicts, backup/recovery and bounded local retrieval.
 - Per-conversation ⋯ persistence menu, verified moves, confirmation before deletion and preservation of independent/shared memories.
+- Chat deletion keeps AI memory by default, with an unchecked opt-in and explicit shared-record selection. Standalone save/forget commands perform real local operations, with clarification, durable deletion controls and authorized reconnection.
 - Enter/Shift+Enter editor behavior, controlled web lifecycle, duplicate-instance protection and owned-runtime cleanup.
 - Portable application/data update snapshots, startup health trial, rollback and interrupted recovery.
 - Ten-language risk notice, actions and error summaries; native Windows analyzer retained.

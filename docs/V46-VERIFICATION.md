@@ -27,7 +27,7 @@ actual main commit it tags. It refuses to overwrite an existing v4.6 release.
 
 Native runner targets: Windows x64, Linux x64, Linux ARM64, macOS Intel and macOS
 Apple Silicon. macOS ARM jobs originally queued on `macos-latest`; the workflow
-now requests the explicit `macos-15` image. A queued/canceled job is not passed.
+now requests the explicit current `macos-26` Apple Silicon image; Intel uses `macos-15-intel`. The catalog lists both as supported standard hosted runners. Earlier Apple Silicon macOS-15 jobs remained queued. A queued/canceled job is not passed.
 
 The final release includes a source/run verification record generated from its
 actual GitHub Actions job results. Consult that record and the run logs for the

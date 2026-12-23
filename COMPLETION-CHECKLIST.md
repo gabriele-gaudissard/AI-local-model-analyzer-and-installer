@@ -45,3 +45,12 @@ New source additionally extends browser memory deletion/forgetting checks, valid
 conversation CAS before memory deletion, preserves forgetting through native update
 rollback, and fixes UI labels observed in actual Italian screenshots. These changes
 need fresh CI; no historical result is reused to mark the new source complete.
+
+Source 16589e6 passed Windows native Go/static/race/update/screenshot checks,
+Linux x64/ARM64 native checks, macOS Intel native checks, real llama.cpp CPU
+on those four targets, real Linux multimodal inference and the extended browser
+opt-in/forgetting tests. Apple Silicon macOS-15 jobs remained queued. The next
+source requests the official macOS-26 ARM64 runner to exercise that target,
+while retaining native Intel checks. New deletion completion acknowledgments
+persist known-copy progress without retaining memory text; reconnection and
+later disconnection cannot falsely restore a completed pending status.

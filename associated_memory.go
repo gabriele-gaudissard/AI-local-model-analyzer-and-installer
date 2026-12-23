@@ -41,6 +41,7 @@ func(m *memoryManager)saveAssociated(ctx context.Context,s *session,r memoryReco
  for _,origin:=range []string{"local","usb"}{if !state.Applied.has(origin){continue};if _,e=m.store(origin);e!=nil{return e}}
  memoryDirs:=[]string{};for _,origin:=range []string{"local","usb"}{if state.Applied.has(origin)||sourceOrigin==origin{store,e:=m.store(origin);if e!=nil{return e};memoryDirs=append(memoryDirs,store.Dir)}};sort.Strings(memoryDirs)
  for _,dir:=range memoryDirs{f,e:=lockStorage(ctx,filepath.Join(dir,"write.lock"));if e!=nil{return e};locks=append(locks,f)}
+ if state.Applied.Local&&state.Applied.USB{if e:=rememberCopyLocations(m.local,m.usb,&r);e!=nil{return e}}
  // Write the already-authorized source mutation once, then fill missing copies.
  if sourceOrigin!=""{src,e:=m.store(sourceOrigin);if e!=nil{return e};if e=src.writeLocked(r,expected);e!=nil{return e}}
  for _,origin:=range []string{"local","usb"}{if !state.Applied.has(origin){continue};store,_:=m.store(origin);old,e:=store.read(r.ID)
