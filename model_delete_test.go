@@ -118,3 +118,14 @@ func TestModelDeletionConfirmationAndRevision(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 }
+
+func TestLlamaChatCoexistsWithNativeAnalyzerRole(t *testing.T) {
+	defer temporaryPortable(t)()
+	old := applicationRole
+	applicationRole = "chat"
+	defer func() { applicationRole = old }()
+	atomicWrite(filepath.Join(appDir(), "sessions", "analyzer.json"), mustJSON(instanceInfo{NativePID: 12345}))
+	if e := releasePeerLlama(context.Background()); e != nil {
+		t.Fatal("native Analyzer marker blocked Chat", e)
+	}
+}

@@ -124,3 +124,11 @@ Current Linux native tests exercise actual launcher repair/opening and relocatio
 update success/failure/interruption, and migration/resumption. Physical USB and GPU
 are unavailable. Fresh five-target native/bootstrap/runtime/package/browser checks
 remain mandatory; no source-1c evidence is attributed to these changes.
+
+The follow-up review fixed a Standard Windows interoperability bug: the native
+Analyzer's role record identifies a window/PID rather than an HTTP inference
+server. Chat now treats that installation/analysis-only peer accordingly instead
+of rejecting every llama inference as an invalid session. The real Windows runtime
+job now opens the native Analyzer alongside Chat and performs actual inference.
+A browser assertion was also corrected to inspect the separate technical-error
+field rather than expecting raw upstream diagnostics in the localized summary.
