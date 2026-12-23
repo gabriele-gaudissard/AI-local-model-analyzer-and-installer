@@ -143,3 +143,14 @@ is now reported explicitly. These retries do not modify application downloads or
 the blocked-network offline package test. Local Chrome could be downloaded but
 its required Unix socket was denied by this executor; local browser checks are
 not claimed passed. Hosted native browser gates remain mandatory.
+
+Portable preparation now explains hidden-folder recovery in all ten consent
+notices, before destination changes. Ollama deletion uses available digest revision
+metadata and verifies the alias is absent before reporting success; a successful
+HTTP response that leaves the alias installed is a partial error. Verified runtime,
+model and update transfers now retry transient HTTP/transport interruptions at
+most three times, preserve pinned partial content and honor cancellation; permanent
+permission/integrity errors are not retried. The integration fixture is the same
+public SmolLM2-135M architecture using Q4_0 instead of Q4_K_M after repeated upstream
+HTTP 504 responses for that file. Both were verified against published file hashes;
+this is a test-fixture change, not automatic modification of any user's model.

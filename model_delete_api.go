@@ -45,6 +45,7 @@ func modelDeleteDetails(ctx context.Context, name string) (modelDeletionDetails,
 	for _, model := range rows {
 		if model.Name == name {
 			info.Size = model.Size
+			info.Revision = model.Digest
 			found = true
 		}
 	}
@@ -150,6 +151,18 @@ func registerModelDeletion(mux *http.ServeMux, s *session) {
 			e = deleteLlamaModel(ctx, a.Name)
 		} else {
 			e = modelOperation(ctx, "DELETE", "/api/delete", map[string]string{"model": a.Name})
+			if e == nil {
+				var remaining []localModel
+				remaining, e = listEngine(ctx, "/api/tags")
+				if e == nil {
+					for _, model := range remaining {
+						if model.Name == a.Name {
+							e = fmt.Errorf("Model deletion was not confirmed by the backend")
+							break
+						}
+					}
+				}
+			}
 		}
 		if e != nil {
 			jsonOut(w, map[string]any{"error": localizedError(e.Error()), "technical": e.Error(), "partial": true, "retry": true})

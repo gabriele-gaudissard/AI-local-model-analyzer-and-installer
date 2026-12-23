@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -127,5 +128,59 @@ func TestLlamaChatCoexistsWithNativeAnalyzerRole(t *testing.T) {
 	atomicWrite(filepath.Join(appDir(), "sessions", "analyzer.json"), mustJSON(instanceInfo{NativePID: 12345}))
 	if e := releasePeerLlama(context.Background()); e != nil {
 		t.Fatal("native Analyzer marker blocked Chat", e)
+	}
+}
+
+func TestOllamaDeletionRequiresVerifiedAbsence(t *testing.T) {
+	defer temporaryPortable(t)()
+	oldEndpoint := engineURL()
+	owner := brokerOwner
+	brokerOwner = true
+	defer func() { brokerOwner = owner; setEngineURL(oldEndpoint) }()
+	var present, deleteOn atomic.Bool
+	present.Store(true)
+	var deletes atomic.Int32
+	tag := "selected"
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/tags":
+			rows := []localModel{}
+			if present.Load() {
+				rows = append(rows, localModel{Name: tag, Digest: "revision", Size: 12})
+			}
+			json.NewEncoder(w).Encode(map[string]any{"models": rows})
+		case "/api/ps":
+			w.Write([]byte(`{"models":[]}`))
+		case "/api/delete":
+			deletes.Add(1)
+			if deleteOn.Load() {
+				present.Store(false)
+			}
+			w.Write([]byte(`{}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mock.Close()
+	setEngineURL(mock.URL)
+	s := &session{cfg: Config{Model: tag}, hasConfig: true}
+	mux := http.NewServeMux()
+	registerModelDeletion(mux, s)
+	call := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("POST", "/api/model/delete", strings.NewReader(`{"Name":"selected","Confirm":"selected","Backend":"ollama","Revision":"revision"}`)))
+		return w
+	}
+	w := call()
+	if deletes.Load() != 1 || strings.Contains(w.Body.String(), `"ok":true`) || !strings.Contains(w.Body.String(), `"partial":true`) {
+		t.Fatal("claimed success for retained backend alias", w.Body.String(), deletes.Load())
+	}
+	if !s.hasConfig {
+		t.Fatal("active model cleared without confirmed deletion")
+	}
+	deleteOn.Store(true)
+	w = call()
+	if deletes.Load() != 2 || !strings.Contains(w.Body.String(), `"ok":true`) || s.hasConfig {
+		t.Fatal("confirmed backend deletion not applied", w.Body.String())
 	}
 }
