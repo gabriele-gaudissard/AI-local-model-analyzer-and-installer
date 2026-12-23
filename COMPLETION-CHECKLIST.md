@@ -150,3 +150,9 @@ architecture assertions. No application/runtime/data format changes are introduc
 Fresh successor and exact-main gates remain required; source 6e package success
 is not reused as successor verification. Async current results belong in PR #1 and
 the final release verification record, avoiding documentation-only source churn.
+
+## Windows dependency closure correction after source 209d3b1
+
+Inspecting 103 PE runtime files in the exact source-209d3b1 candidate found a release blocker that earlier Windows inference tests had masked: MSVCP140.dll, VCRUNTIME140.dll and VCRUNTIME140_1.dll were imported but absent. Hosted Windows runners already supply them. Earlier Windows CPU successes do not establish an independent portable runtime. The correction provisions twelve hash-pinned original Microsoft x64 DLLs app-locally, validates Microsoft signatures during native bootstrap, includes the DLLs in both CPU/Vulkan full-package variants, and tests actual loaded paths during full-package and bootstrap inference. The installer is never executed; CAB extraction stays inside application-controlled storage. Interrupted/corrupt deployment is repaired from a verified cached original; a complete bundle works without network or cache, while a missing uncached component fails explicitly. This correction requires fresh source and artifact gates; implementation alone is not marked verified.
+
+The xcode-27 diagnostic is separate from application development, checks out source 209d3b1 and asserts native ARM64 before ordinary tests. It cannot replace native application, llama.cpp, Ollama or extracted-package acceptance gates. No paid runner or relaxed release gate is used.

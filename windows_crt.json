@@ -1,0 +1,87 @@
+{
+  "Schema": 1,
+  "Version": "14.52.37029.0",
+  "Platform": "windows-amd64",
+  "URL": "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe",
+  "Hash": "9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9",
+  "Size": 18863624,
+  "ContainerOffset": 629952,
+  "ContainerSize": 18223522,
+  "Payload": "a4",
+  "PayloadHash": "596629040fda9c7eb2b15d809199bf691e7a61d12e8e400f2e94e3871866e9a3",
+  "Files": [
+    {
+      "Source": "concrt140.dll_amd64",
+      "Name": "concrt140.dll",
+      "Hash": "8efda0374a4b4df975feeefbea3d86cafdd36802a0144c3d261295bd268071c7",
+      "Size": 368064
+    },
+    {
+      "Source": "msvcp140.dll_amd64",
+      "Name": "msvcp140.dll",
+      "Hash": "59d325227321d52b9a523ea401ce6787a5d59f78229a0ff3a6f124e5d3445685",
+      "Size": 652136
+    },
+    {
+      "Source": "msvcp140_1.dll_amd64",
+      "Name": "msvcp140_1.dll",
+      "Hash": "1c6522f4d005539109aa040f063659704bfda94a224142f50942573cfbcf7ec9",
+      "Size": 35696
+    },
+    {
+      "Source": "msvcp140_2.dll_amd64",
+      "Name": "msvcp140_2.dll",
+      "Hash": "56318c983acc3914f8523be61f6b1f1c91e6c1ae4b6c531169882aa59baaec6b",
+      "Size": 271800
+    },
+    {
+      "Source": "msvcp140_atomic_wait.dll_amd64",
+      "Name": "msvcp140_atomic_wait.dll",
+      "Hash": "8b10c6bd4c3c427ce7c8be96ef0fef0f8187bc236962be62a03caef834b37dcd",
+      "Size": 58736
+    },
+    {
+      "Source": "msvcp140_codecvt_ids.dll_amd64",
+      "Name": "msvcp140_codecvt_ids.dll",
+      "Hash": "695dbb4921cc1536429d238488cbee73581357a2fa05bb5c87b0f6ae48efcaca",
+      "Size": 31080
+    },
+    {
+      "Source": "vcamp140.dll_amd64",
+      "Name": "vcamp140.dll",
+      "Hash": "5f8760c808e0e56b80d8884072007703ae48494e91f37e4ec986bcfd6632cff6",
+      "Size": 426352
+    },
+    {
+      "Source": "vccorlib140.dll_amd64",
+      "Name": "vccorlib140.dll",
+      "Hash": "d247b63cf9b93a5769b5ac205e10fe29029c8ddce1b800159dc6061a36a1c149",
+      "Size": 351600
+    },
+    {
+      "Source": "vcomp140.dll_amd64",
+      "Name": "vcomp140.dll",
+      "Hash": "294397f642d824a97de354aa625f993a97f34d729eca1bde56d5a897ae574888",
+      "Size": 213864
+    },
+    {
+      "Source": "vcruntime140.dll_amd64",
+      "Name": "vcruntime140.dll",
+      "Hash": "eb1ee979bf02324712346e5bdbfc59c785388bc50d18cc2688aae4b0734915a0",
+      "Size": 176488
+    },
+    {
+      "Source": "vcruntime140_1.dll_amd64",
+      "Name": "vcruntime140_1.dll",
+      "Hash": "a14b4a42a2c6df04d6d53a8340816023d953406f7f3d94996c7cab30c414ff63",
+      "Size": 50544
+    },
+    {
+      "Source": "vcruntime140_threads.dll_amd64",
+      "Name": "vcruntime140_threads.dll",
+      "Hash": "44a0a0b925242699f2b31bf40a43b54ab3513584dfe7869521d1983e40ea1f06",
+      "Size": 38840
+    }
+  ],
+  "Provenance": "https://github.com/microsoft/winget-pkgs/blob/master/manifests/m/Microsoft/VCRedist/2015%2B/x64/14.52.37029.0/Microsoft.VCRedist.2015%2B.x64.installer.yaml"
+}

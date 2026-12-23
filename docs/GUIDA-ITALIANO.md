@@ -155,3 +155,7 @@ chat, memorie e runtime restano. Gli errori parziali permettono di riprovare la
 pulizia. Non parte alcun download automatico dopo l'eliminazione.
 
 La conferma di eliminazione chat mostra contenuti, identità stabili e copie raggiungibili. La casella «Elimina anche la memoria riguardante questa chat» parte senza spunta. Attivandola puoi controllare le singole identità: quelle esclusive sono selezionate inizialmente e deselezionabili; le corrispondenze condivise o autonome richiedono una scelta esplicita. Una provenienza comune non estende la selezione ad altre identità.
+
+## Dipendenze Windows del runtime integrato
+
+llama.cpp usa le librerie Microsoft Visual C++ x64. Il pacchetto portable completo contiene le DLL accanto al runtime, anche per il fallback CPU offline. Il bootstrap scarica il pacchetto originale Microsoft verificato ed estrae le DLL senza avviare l’installatore: nessuna installazione globale, modifica al registro o richiesta amministrativa. Il manifest `windows_crt.json` fissa versione, provenienza e digest. Windows 10/11 fornisce la Universal CRT. Se mancano DLL e download verificato nella cache, la riparazione richiede Internet e segnala il requisito; non dichiara riuscito il fallback offline. Le DLL locali ricevono aggiornamenti tramite le versioni e la riparazione del runtime dell’app.

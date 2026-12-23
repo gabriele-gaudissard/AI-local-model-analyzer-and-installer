@@ -26,6 +26,11 @@ jobs:
       - name: Verify native runner OS and process architecture
         run: node scripts/verify-native-runner.cjs "${{ matrix.os }}" --go
       - run: go test -v ./...
+      - name: Real Microsoft app-local runtime provisioning and offline recovery
+        if: runner.os == 'Windows'
+        env:
+          LOCALAI_TEST_WINDOWS_CRT: '1'
+        run: go test -v -run '^TestWindowsCRTProvisionAndRecovery$' .
       - name: Native portable update success and rollback
         env:
           LOCALAI_UPDATE_INTEGRATION: '1'

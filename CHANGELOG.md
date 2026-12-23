@@ -29,3 +29,5 @@ See COMPLETION-CHECKLIST.md for implementation and verification status.
 - Stable-ID-only memory erasure, separate provenance exclusion, schema-4 records/schema-2 control migration and per-identity physical-copy selection.
 - Paired application/data/launcher/helper update rollback, bootstrap privacy and recovered process/association fixes.
 - Fresh native/package/runtime acceptance required before stable publication.
+
+Windows runtime verification now includes app-local Microsoft CRT dependencies, nonexecuting official-package bootstrap and cached offline repair. Actual inference gates inspect loaded module paths so preinstalled CI software cannot mask missing portable dependencies.

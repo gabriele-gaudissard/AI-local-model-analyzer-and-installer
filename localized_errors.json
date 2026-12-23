@@ -427,6 +427,7 @@
     "llama-server executable missing": "runtime",
     "llama-server failed to load model; check architecture and chat template compatibility": "runtime",
     "llama-server readiness timeout": "runtime",
-    "risposta interrotta prima della conclusione": "generic"
+    "risposta interrotta prima della conclusione": "generic",
+    "Windows runtime dependencies could not be verified or prepared": "runtime"
   }
 }

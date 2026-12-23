@@ -26,6 +26,10 @@ def zipped(root,path):
   for f in sorted(root.rglob('*')):
    if f.is_file():z.write(f,str(f.relative_to(root.parent)))
 cache=out/'runtime-cache';cache.mkdir(exist_ok=True)
+import importlib.util
+_crt_spec=importlib.util.spec_from_file_location('windows_crt',source/'scripts/windows-crt.py')
+_crt=importlib.util.module_from_spec(_crt_spec);_crt_spec.loader.exec_module(_crt)
+windows_crt_files=_crt.prepare(cache)
 manifest={'Version':a.version,'SourceCommit':os.environ.get('GITHUB_SHA','development'),'MemorySchema':4,'ConversationSchema':1,'ConfigSchema':1,'Assets':{}}
 staging=out/'package-staging';staging.mkdir(exist_ok=True)
 for platform,(label,asset,hash_,size) in variants.items():
@@ -53,6 +57,8 @@ for platform,(label,asset,hash_,size) in variants.items():
  else:
   with tarfile.open(archive) as t:t.extractall(runtime,filter='data')
  server=next(runtime.rglob('llama-server'+suffix))
+ if platform=='windows-amd64':
+  for name,data in windows_crt_files.items():(server.parent/name).write_bytes(data)
  for f in runtime.rglob('*'):
   if f.is_file():os.chmod(f,0o755)
  (runtime/'verified.json').write_text(json.dumps(str(server.relative_to(runtime))),encoding='utf-8')
@@ -73,6 +79,8 @@ for platform,(label,asset,hash_,size) in variants.items():
  else:
   with tarfile.open(gpu_archive) as t:t.extractall(gpu,filter='data')
  gpu_server=next(gpu.rglob('llama-server'+suffix))
+ if platform=='windows-amd64':
+  for name,data in windows_crt_files.items():(gpu_server.parent/name).write_bytes(data)
  for f in gpu.rglob('*'):
   if f.is_file():os.chmod(f,0o755)
  (gpu/'verified.json').write_text(json.dumps(str(gpu_server.relative_to(gpu))),encoding='utf-8')

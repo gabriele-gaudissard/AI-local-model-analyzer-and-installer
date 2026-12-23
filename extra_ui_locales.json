@@ -1126,5 +1126,17 @@
     "zh": "命令：/help — 显示命令；/new — 清空对话；/settings — 显示参数；/save — 本地导出；/stop — 取消生成。",
     "ja": "コマンド: /help — 一覧表示; /new — 会話を消去; /settings — 設定表示; /save — ローカルへ書き出し; /stop — 生成を中止。",
     "hi": "कमांड: /help — कमांड दिखाएँ; /new — बातचीत साफ़ करें; /settings — पैरामीटर दिखाएँ; /save — स्थानीय निर्यात; /stop — जनरेशन रद्द करें।"
+  },
+  "Windows runtime dependencies could not be verified or prepared": {
+    "en": "Windows runtime dependencies could not be verified or prepared",
+    "it": "Impossibile verificare o preparare le dipendenze del runtime Windows",
+    "es": "No se pudieron verificar o preparar las dependencias del entorno de Windows",
+    "fr": "Impossible de vérifier ou de préparer les dépendances du moteur Windows",
+    "de": "Windows-Laufzeitabhängigkeiten konnten nicht geprüft oder vorbereitet werden",
+    "pt": "Não foi possível verificar ou preparar as dependências do runtime Windows",
+    "ru": "Не удалось проверить или подготовить зависимости среды Windows",
+    "zh": "无法验证或准备 Windows 运行时依赖项",
+    "ja": "Windows ランタイムの依存関係を検証または準備できませんでした",
+    "hi": "Windows रनटाइम की निर्भरताएँ सत्यापित या तैयार नहीं की जा सकीं"
   }
 }

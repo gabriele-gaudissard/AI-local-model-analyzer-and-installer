@@ -45,3 +45,11 @@ promise that capacity exists. Previous macOS 15 queueing remains historical.
 Fresh successor results, and later the exact merged-main results, are required.
 Canceled jobs never count as successful and native CPU tests do not establish
 GPU acceleration, physical USB behavior or physical cross-computer transfer.
+
+## Source 209d3b1 follow-up and isolated third-image probe
+
+The full push/PR/package gates were repeated on macos-15. Windows, Linux x64/ARM64 and macOS Intel runtime and native gates passed, with one successful single-job retry for Intel PR native tests and one for Intel package acceptance. ARM64 requests still executed no steps. A single isolated PR ARM64 retry (run 51385191944, attempt 2, job 158780114024) was canceled unassigned after fifteen minutes; it is not counted as passed. Earlier stalled source-209d3b1 push/package requests were explicitly canceled to permit the sequential retry strategy; those manual cancellations are distinguished from service failures.
+
+Primary runner documentation additionally lists the free standard GA `xcode-27` ARM64 image. An isolated diagnostic branch `diagnostics/v46-runner-xcode27` pins application checkout to 209d3b1 and verifies actual process/machine/Go ARM64 architecture before ordinary tests. Run 51394736499, job 158798279540, requested xcode-27 at 17:29:10 UTC and was canceled at 17:44:11 UTC with runner ID 0, no runner name and no executed steps. Its live annotation must be checked before attributing the precise cancellation cause. The probe did not modify the application branch or satisfy any mandatory runtime/package gate. It was not retried identically.
+
+Official image details: https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md . Neither cross-compilation, successful Intel tests nor previous Apple Silicon package success substitutes for the missing exact-source native gates. No paid or self-hosted runner has been activated.
