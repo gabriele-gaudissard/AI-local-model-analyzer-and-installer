@@ -132,3 +132,14 @@ of rejecting every llama inference as an invalid session. The real Windows runti
 job now opens the native Analyzer alongside Chat and performs actual inference.
 A browser assertion was also corrected to inspect the separate technical-error
 field rather than expecting raw upstream diagnostics in the localized summary.
+
+The final partial-operation regression exposed a second formatter issue:
+`jsonOut` and streaming output overwrote explicitly supplied original diagnostics
+with an already-localized summary. They now preserve the technical field while
+localizing the public summary. A Go regression test and browser deletion-failure
+and retry checks cover this. Integration fixture downloads have three bounded
+transient retries and still verify expected SHA-256; failed fixture HTTP status
+is now reported explicitly. These retries do not modify application downloads or
+the blocked-network offline package test. Local Chrome could be downloaded but
+its required Unix socket was denied by this executor; local browser checks are
+not claimed passed. Hosted native browser gates remain mandatory.

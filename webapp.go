@@ -43,8 +43,8 @@ type session struct {
  historyDestination string
 }
 
-func jsonOut(w http.ResponseWriter,v any){if m,ok:=v.(map[string]any);ok{if raw,ok:=m["error"].(string);ok{m["technical"]=raw;m["error"]=localizedError(raw)}};w.Header().Set("Content-Type","application/json");_ = json.NewEncoder(w).Encode(v)}
-func problem(w http.ResponseWriter,e error){w.WriteHeader(400);jsonOut(w,map[string]any{"error":e.Error()})}
+func jsonOut(w http.ResponseWriter,v any){if m,ok:=v.(map[string]any);ok{if raw,ok:=m["error"].(string);ok{if detail,exists:=m["technical"].(string);!exists||detail==""{m["technical"]=raw};m["error"]=localizedError(raw)}};w.Header().Set("Content-Type","application/json");_ = json.NewEncoder(w).Encode(v)}
+func problem(w http.ResponseWriter,e error){w.Header().Set("Content-Type","application/json");w.WriteHeader(400);jsonOut(w,map[string]any{"error":e.Error()})}
 func decode(w http.ResponseWriter,r *http.Request,v any)error{return json.NewDecoder(http.MaxBytesReader(w,r.Body,2<<20)).Decode(v)}
 func validInput(a analysisInput)bool{
 	return a.Available>=0&&a.Available<=a.RAM&&a.RAM>=2&&a.RAM<=4096&&a.VRAM>=0&&a.VRAM<=1024&&a.Disk>0&&a.Disk<=100000&&a.Cores>=1&&a.Cores<=1024&&(!a.Integrated||a.VRAM==0)&&(a.Kind=="Standard"||a.Kind=="Uncensored")&&contains([]string{"Daily use","Coding","Research / reasoning","Creative writing"},a.Use)&&contains([]string{"Balanced","Speed","Capability"},a.Priority)
@@ -61,7 +61,7 @@ func (s *session) acquire() (context.Context,context.CancelFunc,bool) {
 }
 func stream(w http.ResponseWriter)func(any){
 	w.Header().Set("Content-Type","application/x-ndjson");w.Header().Set("X-Accel-Buffering","no")
-	enc:=json.NewEncoder(w);return func(v any){if m,ok:=v.(map[string]any);ok{if raw,ok:=m["error"].(string);ok{m["technical"]=raw;m["error"]=localizedError(raw)}};_ = enc.Encode(v);if f,ok:=w.(http.Flusher);ok{f.Flush()}}
+	enc:=json.NewEncoder(w);return func(v any){if m,ok:=v.(map[string]any);ok{if raw,ok:=m["error"].(string);ok{if detail,exists:=m["technical"].(string);!exists||detail==""{m["technical"]=raw};m["error"]=localizedError(raw)}};_ = enc.Encode(v);if f,ok:=w.(http.Flusher);ok{f.Flush()}}
 }
 func webMain(chatOnly bool){
  if bootstrapRoot!=""&&chatOnly{fmt.Fprintln(os.Stderr,"Create the Portable Edition before opening Chat");return}
