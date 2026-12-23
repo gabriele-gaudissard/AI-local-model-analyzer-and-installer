@@ -136,9 +136,9 @@ func prepareWindowsCRT(ctx context.Context, root, dir string, report func(int64,
 
 func verifyMicrosoftSignatures(ctx context.Context, paths []string) error {
 	raw := mustJSON(paths)
-	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference='Stop'; $paths=ConvertFrom-Json $env:LOCALAI_MS_SIGNATURE_PATHS; foreach($p in $paths) { $s=Get-AuthenticodeSignature -LiteralPath $p; if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { throw ('Microsoft publisher signature verification failed: '+$p+' '+$s.Status) } }`)
+	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference='Stop'; Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1') -ErrorAction Stop; $paths=ConvertFrom-Json $env:LOCALAI_MS_SIGNATURE_PATHS; foreach($p in $paths) { $s=Get-AuthenticodeSignature -LiteralPath $p; if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { throw ('Microsoft publisher signature verification failed: '+$p+' '+$s.Status) } }`)
 	configureUpdateProcess(cmd)
-	env, err := portableSubprocessEnv(map[string]string{"LOCALAI_MS_SIGNATURE_PATHS": string(raw)})
+	env, err := portableSubprocessEnv(map[string]string{"LOCALAI_MS_SIGNATURE_PATHS": string(raw), "PSModulePath": filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "Modules")})
 	if err != nil {
 		return err
 	}
