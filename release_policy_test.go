@@ -13,7 +13,7 @@ func TestArchivalWorkflowsCannotPublishOrMoveSource(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s := string(raw)
+		s := strings.ReplaceAll(string(raw), "\r\n", "\n")
 		if !strings.Contains(s, "workflow_dispatch:") || !strings.Contains(s, "contents: read") {
 			t.Errorf("%s must remain a manual read-only archive", name)
 		}
@@ -33,7 +33,7 @@ func TestStablePublicationKeepsVerificationAndPreviousReleaseGuards(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(raw)
+	s := strings.ReplaceAll(string(raw), "\r\n", "\n")
 	for _, required := range []string{"needs: [validate, packages]", "gh release view v4.6", "git/ref/tags/v4.6", "Refusing to overwrite", "gh release download v4.6", "sha256sum -c SHA256SUMS.txt", "commits/v4.6", "releases/latest"} {
 		if !strings.Contains(s, required) {
 			t.Errorf("stable publication lost guard %q", required)
