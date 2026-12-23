@@ -1,3 +1,7 @@
+# Current checkpoint
+
+See [23 December recovery and second-disconnection checkpoint](docs/RESUME-CHECKPOINT-2026-12-23.md). The historical report below is preserved; it is not the latest source state.
+
 # Development checkpoint — environment offline
 
 **TASK BLOCCATA. No v4.6 stable release has been published.**

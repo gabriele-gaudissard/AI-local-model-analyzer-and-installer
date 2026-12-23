@@ -79,3 +79,8 @@ being represented as successful verification. See [V46-VERIFICATION.md](V46-VERI
 Original workspace contents, including unstaged and untracked files, were accessible again. A verified private tar archive of the complete repository and Git metadata was made outside the repository before edits. The old environment alias itself was unavailable; recovery is based on actual filesystem access, not an asserted VM restart. Remote ancestry was verified: f44f8c2 privacy fix precedes 0fa0d92 bounded guardian test; af25b7 is a later documentation checkpoint. No reset, clean, force push or overwrite of local files was performed.
 
 The latest memory rules supersede automatic associated-memory deletion. See MEMORY-DELETION.md and the current checklist. Source changes require new native/package evidence; historical successes do not verify this continuation. Physical USB/GPU remain unavailable and are not represented as unit-test successes.
+
+
+## Workspace disconnected again — 23 December 2026
+
+Runtime source saved remotely: `1c57f7492f13509b7addebc6d1e36d40d7a57ff1`. Later local mandatory audit fixes are not consolidated. The final schema/selection patch did not execute because process creation failed with `409 environment_offline`. No merge/release is permitted yet. See [the current recovery checkpoint](RESUME-CHECKPOINT-2026-12-23.md) for precise evidence, dirty-source inventory and blocking findings.

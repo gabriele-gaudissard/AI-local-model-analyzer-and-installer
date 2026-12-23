@@ -54,3 +54,8 @@ source requests the official macOS-26 ARM64 runner to exercise that target,
 while retaining native Intel checks. New deletion completion acknowledgments
 persist known-copy progress without retaining memory text; reconnection and
 later disconnection cannot falsely restore a completed pending status.
+
+
+## Workspace disconnected again — 23 December 2026
+
+Runtime source saved remotely: `1c57f7492f13509b7addebc6d1e36d40d7a57ff1`. Later local mandatory audit fixes are not consolidated. The final schema/selection patch did not execute because process creation failed with `409 environment_offline`. No merge/release is permitted yet. See [the current recovery checkpoint](docs/RESUME-CHECKPOINT-2026-12-23.md) for precise evidence, dirty-source inventory and blocking findings.
