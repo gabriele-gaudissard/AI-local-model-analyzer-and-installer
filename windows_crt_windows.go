@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 func ensureLlamaDependencies(ctx context.Context, root, server string, report func(int64, int64)) error {
@@ -73,7 +74,15 @@ func prepareWindowsCRT(ctx context.Context, root, dir string, report func(int64,
 		if err := os.MkdirAll(destination, 0700); err != nil {
 			return err
 		}
-		cmd := exec.CommandContext(ctx, filepath.Join(os.Getenv("SystemRoot"), "System32", "expand.exe"), input, "-F:"+filter, destination)
+		relativeInput, err := filepath.Rel(stage, input)
+		if err != nil {
+			return err
+		}
+		relativeDestination, err := filepath.Rel(stage, destination)
+		if err != nil {
+			return err
+		}
+		cmd := exec.CommandContext(ctx, filepath.Join(os.Getenv("SystemRoot"), "System32", "expand.exe"), relativeInput, "-F:"+filter, relativeDestination)
 		configureUpdateProcess(cmd)
 		env, err := portableSubprocessEnv(map[string]string{"TEMP": stage, "TMP": stage, "TMPDIR": stage})
 		if err != nil {
@@ -81,8 +90,9 @@ func prepareWindowsCRT(ctx context.Context, root, dir string, report func(int64,
 		}
 		cmd.Env = env
 		cmd.Dir = stage
-		if _, err = cmd.Output(); err != nil {
-			return fmt.Errorf("CAB extraction failed: %w", err)
+		raw, err := cmd.CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("CAB extraction failed: %w: %s", err, strings.TrimSpace(string(raw)))
 		}
 		return nil
 	}
@@ -135,6 +145,8 @@ func prepareWindowsCRT(ctx context.Context, root, dir string, report func(int64,
 }
 
 func verifyMicrosoftSignatures(ctx context.Context, paths []string) error {
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
 	raw := mustJSON(paths)
 	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference='Stop'; Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1') -ErrorAction Stop; $paths=ConvertFrom-Json $env:LOCALAI_MS_SIGNATURE_PATHS; foreach($p in $paths) { $s=Get-AuthenticodeSignature -LiteralPath $p; if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { throw ('Microsoft publisher signature verification failed: '+$p+' '+$s.Status) } }`)
 	configureUpdateProcess(cmd)
