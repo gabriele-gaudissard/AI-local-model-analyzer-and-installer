@@ -46,3 +46,5 @@ without an identity cannot supply a known-copy inventory; unobserved external co
 are never claimed erased. All newly written stores receive a stable identity.
 
 Deletion controls schema 2 distinguish stable identity deletion from excluded source provenance. Every explicitly selected identity includes its shown reachable physical copies; independent UUIDs remain separately selectable even with identical text or common provenance. Source exclusions prevent automatic/imported recreation, not independent stored-record retrieval. Schema-1 controls are backed up and migrated atomically without broad source-based deletion. Timestamps never determine identity.
+
+The chat-deletion dialog lists stable identities, contents and reachable storage copies. Its main memory checkbox starts unchecked; after enabling it, exclusive associated identities are initially selected and can be individually deselected. Shared/autonomous matches start unselected. The explicit selection is passed to the API, so common provenance cannot expand it. Legacy clients without the explicit-selection flag retain the original checked-checkbox scope of exclusive associations only.

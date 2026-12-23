@@ -13,3 +13,11 @@ Portable Mode remains **Experimental**. No at-rest encryption or automatic memor
 Choose the package matching your OS/architecture. Full Portable packages contain application/runtime, not model weights. Bootstrap and initial model preparation need Internet. Offline local chat is available after preparing the required components. Existing installs retain their backend and data; no global Ollama installation is required for the integrated backend.
 
 Read the README, Italian guide, technical audit and third-party notices. Use the OS safe removal procedure after application shutdown. Existing v4.5 assets are preserved. Application packages are not publisher-signed/notarized; archive checksums do not provide independent publisher identity assurance.
+
+New portable installations use one visible native launcher and a hidden `.local-ai`
+internal directory. **Restore Launcher** independently repairs the launcher offline
+using a verified internal payload; it does not reinstall models or reset user data.
+Legacy flat layouts have a recoverable migration. Per-model deletion controls
+confirm the exact backend/storage copy, protect shared files and allow cleanup
+retry. Memory erasure is scoped to stable selected identities, with individually
+reviewable chat-associated selections and separate source-exclusion controls.

@@ -1018,5 +1018,113 @@
     "zh": "每个选择包含该标识下显示的所有可访问副本。",
     "ja": "選択すると、その ID の表示中の到達可能なコピーすべてが対象になります。",
     "hi": "हर चयन में उस पहचान की दिखाई गई सभी उपलब्ध प्रतियाँ शामिल हैं।"
+  },
+  "Review the selected identities below. Only selected records are deleted; shared or independent matches require an explicit selection. Historical messages and backups are unchanged.": {
+    "en": "Review the selected identities below. Only selected records are deleted; shared or independent matches require an explicit selection. Historical messages and backups are unchanged.",
+    "it": "Controlla le identità selezionate qui sotto. Vengono eliminati solo i record selezionati; le corrispondenze condivise o autonome richiedono una scelta esplicita. Messaggi storici e backup restano invariati.",
+    "es": "Revisa las identidades seleccionadas. Solo se eliminan los registros seleccionados; las coincidencias compartidas o independientes requieren selección explícita. Los mensajes históricos y copias de seguridad no cambian.",
+    "fr": "Vérifiez les identités sélectionnées. Seuls ces enregistrements sont supprimés ; les correspondances partagées ou autonomes exigent un choix explicite. Messages historiques et sauvegardes restent inchangés.",
+    "de": "Prüfe die ausgewählten Identitäten. Nur ausgewählte Einträge werden gelöscht; gemeinsame oder unabhängige Treffer erfordern eine ausdrückliche Auswahl. Alte Nachrichten und Sicherungen bleiben unverändert.",
+    "pt": "Confira as identidades selecionadas. Somente os registros selecionados serão excluídos; correspondências compartilhadas ou independentes exigem seleção explícita. Mensagens antigas e backups permanecem.",
+    "ru": "Проверьте выбранные идентификаторы. Удаляются только выбранные записи; общие или независимые совпадения требуют явного выбора. История сообщений и резервные копии не меняются.",
+    "zh": "请检查下方选择的标识。仅删除所选记录；共享或独立的匹配项需要明确选择。历史消息和备份保持不变。",
+    "ja": "下の選択した識別子を確認してください。選択した記録のみ削除します。共有または独立した一致は明示的な選択が必要です。過去のメッセージとバックアップは変更されません。",
+    "hi": "नीचे चुनी पहचान जाँचें। केवल चुने रिकॉर्ड मिटेंगे; साझा या स्वतंत्र मिलान के लिए स्पष्ट चयन चाहिए। पुराने संदेश और बैकअप अपरिवर्तित रहेंगे।"
+  },
+  "Cancel": {
+    "en": "Cancel",
+    "it": "Annulla",
+    "es": "Cancelar",
+    "fr": "Annuler",
+    "de": "Abbrechen",
+    "pt": "Cancelar",
+    "ru": "Отмена",
+    "zh": "取消",
+    "ja": "キャンセル",
+    "hi": "रद्द करें"
+  },
+  "Backend": {
+    "en": "Backend",
+    "it": "Motore",
+    "es": "Motor",
+    "fr": "Moteur",
+    "de": "Backend",
+    "pt": "Mecanismo",
+    "ru": "Движок",
+    "zh": "后端",
+    "ja": "バックエンド",
+    "hi": "बैकएंड"
+  },
+  "Existing model directory (optional)": {
+    "en": "Existing model directory (optional)",
+    "it": "Cartella modelli esistenti (facoltativa)",
+    "es": "Carpeta de modelos existentes (opcional)",
+    "fr": "Dossier des modèles existants (facultatif)",
+    "de": "Vorhandener Modellordner (optional)",
+    "pt": "Pasta de modelos existentes (opcional)",
+    "ru": "Папка существующих моделей (необязательно)",
+    "zh": "现有模型目录（可选）",
+    "ja": "既存モデルのフォルダー（任意）",
+    "hi": "मौजूदा मॉडल फ़ोल्डर (वैकल्पिक)"
+  },
+  "Allow access to chat history on this PC for this session": {
+    "en": "Allow access to chat history on this PC for this session",
+    "it": "Consenti accesso alla cronologia chat di questo PC per questa sessione",
+    "es": "Permitir acceso al historial de este PC durante esta sesión",
+    "fr": "Autoriser l’accès à l’historique de ce PC pour cette session",
+    "de": "Zugriff auf den Chatverlauf dieses PCs für diese Sitzung erlauben",
+    "pt": "Permitir acesso ao histórico deste PC nesta sessão",
+    "ru": "Разрешить доступ к истории чатов этого ПК в этом сеансе",
+    "zh": "允许本次会话访问此电脑的聊天历史",
+    "ja": "このセッションでこのPCの履歴へのアクセスを許可",
+    "hi": "इस सत्र में इस PC के चैट इतिहास तक पहुँच की अनुमति दें"
+  },
+  "Application is closing. Wait, then use the operating system safe removal procedure.": {
+    "en": "Application is closing. Wait, then use the operating system safe removal procedure.",
+    "it": "L’app si sta chiudendo. Attendi, poi usa la rimozione sicura del sistema operativo.",
+    "es": "La aplicación se está cerrando. Espera y usa la extracción segura del sistema.",
+    "fr": "L’application se ferme. Patientez, puis utilisez l’éjection sûre du système.",
+    "de": "Die App wird geschlossen. Warte und nutze anschließend die sichere Entfernung des Betriebssystems.",
+    "pt": "O aplicativo está fechando. Aguarde e use a remoção segura do sistema.",
+    "ru": "Приложение закрывается. Подождите и используйте безопасное извлечение в ОС.",
+    "zh": "应用正在关闭。请等待，然后使用操作系统的安全移除功能。",
+    "ja": "アプリを終了しています。待機後、OSの安全な取り外しを使用してください。",
+    "hi": "ऐप बंद हो रहा है। प्रतीक्षा करें, फिर ऑपरेटिंग सिस्टम से सुरक्षित रूप से हटाएँ।"
+  },
+  "Conversation copies differ; choose a version before saving": {
+    "en": "Conversation copies differ; choose a version before saving",
+    "it": "Le copie della conversazione differiscono; scegli una versione prima di salvare",
+    "es": "Las copias de la conversación difieren; elige una versión antes de guardar",
+    "fr": "Les copies diffèrent ; choisissez une version avant d’enregistrer",
+    "de": "Gesprächskopien unterscheiden sich; wähle vor dem Speichern eine Version",
+    "pt": "As cópias da conversa diferem; escolha uma versão antes de salvar",
+    "ru": "Копии беседы различаются; выберите версию перед сохранением",
+    "zh": "对话副本不同；保存前请选择版本",
+    "ja": "会話のコピーが異なります。保存前にバージョンを選んでください",
+    "hi": "बातचीत की प्रतियाँ अलग हैं; सहेजने से पहले संस्करण चुनें"
+  },
+  "Invalid memory record": {
+    "en": "Invalid memory record",
+    "it": "Record di memoria non valido",
+    "es": "Registro de memoria no válido",
+    "fr": "Enregistrement mémoire invalide",
+    "de": "Ungültiger Speichereintrag",
+    "pt": "Registro de memória inválido",
+    "ru": "Недопустимая запись памяти",
+    "zh": "无效的记忆记录",
+    "ja": "無効な記憶レコード",
+    "hi": "अमान्य मेमोरी रिकॉर्ड"
+  },
+  "Commands: /help — Show commands; /new — Clear conversation; /settings — Show saved parameters; /save — Export locally; /stop — Cancel generation (or use Stop generation).": {
+    "en": "Commands: /help — Show commands; /new — Clear conversation; /settings — Show saved parameters; /save — Export locally; /stop — Cancel generation (or use Stop generation).",
+    "it": "Comandi: /help — Mostra comandi; /new — Svuota conversazione; /settings — Mostra parametri salvati; /save — Esporta in locale; /stop — Annulla generazione (oppure usa Interrompi generazione).",
+    "es": "Comandos: /help — Ver comandos; /new — Vaciar conversación; /settings — Ver parámetros; /save — Exportar localmente; /stop — Cancelar generación.",
+    "fr": "Commandes : /help — Afficher les commandes ; /new — Vider la conversation ; /settings — Afficher les paramètres ; /save — Exporter localement ; /stop — Annuler la génération.",
+    "de": "Befehle: /help — Befehle anzeigen; /new — Gespräch leeren; /settings — Parameter anzeigen; /save — Lokal exportieren; /stop — Generierung abbrechen.",
+    "pt": "Comandos: /help — Mostrar comandos; /new — Limpar conversa; /settings — Mostrar parâmetros; /save — Exportar localmente; /stop — Cancelar geração.",
+    "ru": "Команды: /help — Список команд; /new — Очистить беседу; /settings — Параметры; /save — Локальный экспорт; /stop — Отменить генерацию.",
+    "zh": "命令：/help — 显示命令；/new — 清空对话；/settings — 显示参数；/save — 本地导出；/stop — 取消生成。",
+    "ja": "コマンド: /help — 一覧表示; /new — 会話を消去; /settings — 設定表示; /save — ローカルへ書き出し; /stop — 生成を中止。",
+    "hi": "कमांड: /help — कमांड दिखाएँ; /new — बातचीत साफ़ करें; /settings — पैरामीटर दिखाएँ; /save — स्थानीय निर्यात; /stop — जनरेशन रद्द करें।"
   }
 }

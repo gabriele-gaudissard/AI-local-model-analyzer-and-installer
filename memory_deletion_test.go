@@ -516,3 +516,18 @@ func TestLegacyDeletionControlMigratesWithoutBroadDeletion(t *testing.T) {
 		t.Fatal("control upgrade missing")
 	}
 }
+
+func TestChatDeletionExplicitSelectionPreservesUnselectedCommonSource(t *testing.T) {
+	m := deletionManager(t)
+	chat, _ := newConversationID()
+	a := putAssociated(t, m.local, "same provenance", chat)
+	b := putAssociated(t, m.local, "same provenance", chat)
+	if _, e := m.deleteChatMemory(context.Background(), chat, true, []memoryTarget{{"local", a.ID, a.Revision}}, true); e != nil {
+		t.Fatal(e)
+	}
+	gone, _ := m.local.read(a.ID)
+	kept, _ := m.local.read(b.ID)
+	if !gone.Deleted || kept.Deleted || !kept.Autonomous || len(kept.DeletedConversationIDs) != 1 {
+		t.Fatal("wrong explicit scope", gone, kept)
+	}
+}

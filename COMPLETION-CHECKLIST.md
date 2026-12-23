@@ -73,3 +73,11 @@ All rows below require fresh evidence for the source commit containing them.
 | Privacy/bootstrap/process/association recovered changes | Original dirty fixes retained, tested with current code | Linux Go/vet; fresh full native/runtime tests requested | Do not reuse historical 1c results |
 | GPU / USB physical evidence | Automatic CPU fallback and physical-boundary documentation | No physical GPU/USB available here | Never claim unavailable hardware tested |
 | Stable release | Existing stable v4.5 preserved | New candidate must pass all required checks | Not published at this checkpoint |
+
+The follow-up source adds explicit per-identity chat deletion selection (including
+deselectable exclusive records), HTTP-200 partial-error handling in Chat,
+per-row browser deletion/cancellation/retry tests, actual deletion during managed
+llama.cpp generation, finalization-interruption resume and missing dynamic UI
+translations. Native Linux real generation cancellation/deletion and packaged
+bootstrap flow passed locally. Fresh CI is required; f47 package bootstrap checks
+failed in the test harness and are not represented as full-package acceptance.

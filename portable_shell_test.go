@@ -226,3 +226,26 @@ func TestPortableLayoutMigrationInterruptedResume(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestPortableInstallResumesAfterMarkerBeforeShell(t *testing.T) {
+	if isPortable() {
+		t.Fatal("unexpected portable global")
+	}
+	destination := t.TempDir()
+	root, id, e := preparePortableDestination(destination, 1, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = atomicWrite(filepath.Join(root, portableMarker), mustJSON(portableManifest{1, id.ID})); e != nil {
+		t.Fatal(e)
+	}
+	resumed, got, e := preparePortableDestination(destination, 1, true)
+	if e != nil || resumed != root || got.ID != id.ID {
+		t.Fatal("cannot recover finalization interruption", got, e)
+	}
+	id.State = "complete"
+	atomicWrite(filepath.Join(root, "installation.json"), mustJSON(id))
+	if _, _, e = preparePortableDestination(destination, 1, true); e == nil {
+		t.Fatal("completed install overwritten")
+	}
+}

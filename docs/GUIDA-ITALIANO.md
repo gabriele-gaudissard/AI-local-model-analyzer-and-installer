@@ -153,3 +153,5 @@ e scaricare il modello dalla memoria. Le istanze esterne non vengono terminate.
 Si rimuove soltanto la copia o l'alias indicato; file condivisi da altri modelli,
 chat, memorie e runtime restano. Gli errori parziali permettono di riprovare la
 pulizia. Non parte alcun download automatico dopo l'eliminazione.
+
+La conferma di eliminazione chat mostra contenuti, identità stabili e copie raggiungibili. La casella «Elimina anche la memoria riguardante questa chat» parte senza spunta. Attivandola puoi controllare le singole identità: quelle esclusive sono selezionate inizialmente e deselezionabili; le corrispondenze condivise o autonome richiedono una scelta esplicita. Una provenienza comune non estende la selezione ad altre identità.

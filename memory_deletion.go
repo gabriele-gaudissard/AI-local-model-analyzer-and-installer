@@ -476,14 +476,14 @@ func (m *memoryManager) chatMemoryEffects(id string) []memoryEffect {
 	}
 	return effects
 }
-func (m *memoryManager) deleteChatMemory(ctx context.Context, id string, remove bool, chosen []memoryTarget) (memoryDeletionResult, error) {
+func (m *memoryManager) deleteChatMemory(ctx context.Context, id string, remove bool, chosen []memoryTarget, explicit ...bool) (memoryDeletionResult, error) {
 	result := memoryDeletionResult{}
 	effects := m.chatMemoryEffects(id)
 	targets := []memoryTarget{}
 	allowed := map[memoryTarget]bool{}
 	for _, v := range effects {
 		allowed[v.Target] = true
-		if remove && v.Exclusive {
+		if remove && v.Exclusive && (len(explicit) == 0 || !explicit[0]) {
 			targets = append(targets, v.Target)
 		}
 	}

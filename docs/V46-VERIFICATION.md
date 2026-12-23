@@ -55,3 +55,21 @@ Fault-injection tests cover insufficient space, corrupt snapshots/records, chang
 sources, interrupted transfers/writes, schema mismatches, stale revisions and pipe
 loss. They do not prove immunity to damaged media, unexpected power loss, every
 filesystem, every driver or a compromised host.
+
+## Recovered-workspace source f47e7c2 baseline
+
+Source f47e7c289c94f920a33e8e4925f018f473f5d19a ran validation
+[51324506460](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/actions/runs/51324506460)
+and packaging
+[51324506806](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/actions/runs/51324506806).
+All five real llama.cpp and real Ollama bootstrap jobs passed; native Windows,
+Linux x64/ARM64 and Apple Silicon, multimodal, dependency scan and real browser
+jobs passed when inspected. Intel native remained pending at that inspection.
+Full extracted Windows/Linux packages passed offline Restore Launcher, actual
+interface launch, CPU/fallback and relocation. The subsequent bootstrap test
+failed because the test expected an HTTP rejection for a streamed JSON error;
+the application correctly rejected missing consent without modifying the target.
+The harness now checks the parsed API result and passes locally with actual
+bootstrap/download/inference. Later selected-identity UI/API, error handling and
+localization changes require another exact-source run. These are historical
+results, not the final release verification.
