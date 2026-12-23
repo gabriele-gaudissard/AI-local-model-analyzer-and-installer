@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.6.0 — development, not yet published
+## 4.6.0
 
 - Added integrated llama.cpp and optional verified Vulkan/Metal runtime variants.
 - Preserved Ollama and isolated app-owned Standard/Portable runtime coordination.
