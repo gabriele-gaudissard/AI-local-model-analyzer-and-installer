@@ -1,0 +1,30 @@
+name: Diagnose Microsoft runtime signature
+on:
+  push:
+    branches: ['diagnostics/v46-windows-crt']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Inspect official Microsoft package without executing it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $m=Get-Content windows_crt.json -Raw | ConvertFrom-Json
+          $p=Join-Path $env:RUNNER_TEMP 'official-vc-runtime.exe'
+          Invoke-WebRequest $m.URL -OutFile $p
+          if((Get-FileHash $p -Algorithm SHA256).Hash -ne $m.Hash){throw 'Digest mismatch'}
+          $s=Get-AuthenticodeSignature -LiteralPath $p
+          [pscustomobject]@{Status=[string]$s.Status;Message=$s.StatusMessage;Subject=$s.SignerCertificate.Subject;Issuer=$s.SignerCertificate.Issuer;SignatureType=$s.SignatureType}|ConvertTo-Json
+      - name: Real app extraction with technical failure detail
+        env:
+          LOCALAI_TEST_WINDOWS_CRT: '1'
+        run: go test -v -run '^TestWindowsCRTProvisionAndRecovery$' .

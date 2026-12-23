@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 func ensureLlamaDependencies(ctx context.Context, root, server string, report func(int64, int64)) error {
@@ -143,6 +144,9 @@ func verifyMicrosoftSignatures(ctx context.Context, paths []string) error {
 	}
 	cmd.Env = env
 	if _, err = cmd.Output(); err != nil {
+		if failure, ok := err.(*exec.ExitError); ok {
+			return fmt.Errorf("Microsoft publisher signature verification failed: %w: %s", err, strings.TrimSpace(string(failure.Stderr)))
+		}
 		return fmt.Errorf("Microsoft publisher signature verification failed: %w", err)
 	}
 	return nil
