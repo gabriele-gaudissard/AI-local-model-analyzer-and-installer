@@ -32,7 +32,9 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           python3 -c 'import json,pathlib,hashlib; m=json.loads(pathlib.Path("UPDATE-MANIFEST.json").read_text()); [(lambda p,a: (p.stat().st_size==a["Size"] and hashlib.sha256(p.read_bytes()).hexdigest()==a["Hash"]) or (_ for _ in ()).throw(RuntimeError(p)))(pathlib.Path(a["Asset"]),a) for a in m["Assets"].values()]'
       - name: Audit package data boundaries
-        run: python3 scripts/audit-packages.py dist
+        run: |
+          python3 scripts/test-license-audit.py
+          python3 scripts/audit-packages.py dist
       - uses: actions/upload-artifact@v4
         with:
           name: v46-release-candidate-packages

@@ -1,9 +1,25 @@
 """Fail closed if a portable package accidentally includes application user data."""
 import pathlib,sys,zipfile,json,hashlib
-out=pathlib.Path(sys.argv[1]);count=0
+def verify_notice_manifests(z,names):
+ verified=0
+ for name in names:
+  if not name.endswith('llama.cpp-b13170/SOURCE.json'):continue
+  source=json.loads(z.read(name));prefix=name.rsplit('/',1)[0]+'/'
+  assert source['Tag']=='b13170' and source['Commit']=='b03a763b5bb0d967ca55f371fc2e671c30615855',name
+  assert source['Files'],name
+  for item in source['Files']:
+   p=pathlib.PurePosixPath(item['Path'])
+   assert not p.is_absolute() and '..' not in p.parts and '\\' not in item['Path'],item['Path']
+   target=prefix+str(p)
+   assert hashlib.sha256(z.read(target)).hexdigest()==item['SHA256'],f'Notice integrity mismatch: {target}'
+   verified+=1
+ return verified
+
+out=pathlib.Path(sys.argv[1]);count=0;verified_notices=0
 for archive in out.glob('*.zip'):
  with zipfile.ZipFile(archive) as z:
   names=z.namelist()
+  verified=verify_notice_manifests(z,names);verified_notices+=verified
   for name in names:
    p=pathlib.PurePosixPath(name)
    assert not p.is_absolute() and '..' not in p.parts, name
@@ -20,6 +36,8 @@ for archive in out.glob('*.zip'):
    top={pathlib.PurePosixPath(n).parts[1] for n in names if len(pathlib.PurePosixPath(n).parts)>1};assert top in [{'.local-ai','Local AI Universal.exe'},{'.local-ai','Local AI Universal'}],top
    assert any(n.endswith('/.local-ai/Restore Launcher.exe') or n.endswith('/.local-ai/Restore Launcher') for n in names)
    assert any(n.endswith('/licenses/llama.cpp-LICENSE') or n.endswith('/licenses/llama.cpp-upstream/LICENSE') for n in names)
+   assert verified>0, 'Missing pinned notice provenance: '+archive.name
  count+=1
 assert count>=11, 'Expected five full, five bootstrap and one source package'
-print(f'Audited {count} ZIP packages: relative entries, fresh template identities, no model weights, user-data databases or credential key files.')
+assert verified_notices>=18, 'Missing verified upstream license files'
+print(f'Audited {count} ZIP packages: relative entries, fresh template identities, no model weights, user-data databases or credential key files; {verified_notices} pinned notice files verified.')

@@ -113,3 +113,19 @@ screenshot artifact retrieval and gate queries, with contents:write for the new
 release only. A policy regression checks the job-local permissions. This remote
 workflow/test/docs correction needs new exact-head checks; application code,
 data schemas and models are unchanged.
+
+## Resumed workspace and notice integrity
+
+Actual original workspace access was verified again; clean fe11791 and the complete
+Git/working tree were privately archived with all 1,097 entries read back. Eight
+known remote changes were blob-verified and locally committed as 2f9c8c1. The next
+five notice-integrity changes passed their new Go/ZIP-fixture checks but were not
+committed locally before transport failed. The remote successor preserves their
+known patch; inspect local status before any later synchronization.
+
+Exact original CRLF notices are restored from verified official b13170/b13636
+contents. Non-text Git attributes preserve bytes; embedded/written notice hashes
+and packaged SOURCE.json entries are now checked, including corrupted synthetic
+ZIP rejection. This corrects an actual provenance/hash inconsistency. It changes
+notices and validation, not model/data formats or runtime versions. Fresh exact-head
+native/runtime/package gates are mandatory; older successes remain baselines.

@@ -36,3 +36,10 @@ preserved. Where available, Windows Authenticode and macOS code-signature checks
 are recorded separately from archive hashes. Unsigned/ad-hoc components remain
 identified as such; Apple notarization and independent publisher signing of the
 application are not claimed.
+
+Pinned notice provenance is checked against the exact upstream file bytes. The
+big-integer public-domain notice uses CRLF in both pinned source releases; those
+bytes are preserved. Git attributes prevent checkout newline conversion under
+licenses/. Tests verify embedded and written notices, and package auditing
+verifies every bundled b13170 SOURCE.json file hash. Synthetic corrupted-ZIP
+fixtures test rejection; they are separate from real native package acceptance.

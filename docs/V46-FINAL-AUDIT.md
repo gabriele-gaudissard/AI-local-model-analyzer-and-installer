@@ -216,3 +216,36 @@ for `gh run download` and the final gate/artifact record. The publish job now gr
 remain read-only. The policy test checks this permission in the publish job header.
 Official endpoint requirements: https://docs.github.com/en/rest/actions/artifacts#download-an-artifact .
 No runtime application permissions or host data paths change.
+
+## Resumed executor and exact notice integrity
+
+The original workspace was accessible again, at clean synthetic commit fe11791.
+A fresh private archive outside the repository retained Git metadata and all
+1,097 entries; every regular member was read back. Eight remote browser/workflow/
+checkpoint files were reconciled only after validating their local e933 base and
+the desired 8450434 Git blobs. Local synthetic commit 2f9c8c1 preserves that work;
+no pull, reset, clean, force push or synthetic-history upload was used.
+
+Tree comparison also distinguished 51 remote historical documents/images/downloads
+absent from the synthetic checkout from actual application differences. Shared
+application source matched. Two local upstream license files retained original
+CRLF while their remote copies had been normalized to LF, inconsistent with the
+b13170 SOURCE.json byte hash. Official b13170 source commit and b13636 contents
+were fetched and confirmed identical to the original local bytes. Their exact
+Git blob is 3ce22da38ff6f4c76047a72094eb431619df2b72.
+
+Both original notices are restored. licenses/** is marked non-text for Git byte
+preservation. A Go regression verifies pinned embedded and written notice hashes;
+package audit verifies bundled SOURCE.json entries and a negative synthetic ZIP
+test rejects newline-normalized content. The new Go check and positive/negative
+ZIP fixture test passed locally before the next disconnect. These fixtures are
+not real runtime/package tests. Runtime versions, user data and model weights do
+not change.
+
+The executor then disconnected while an unrelated cache inventory was attempted.
+Five applied integrity-test/workflow files were not yet locally committed.
+They are preserved through the known applied patch and reconstructed in the
+remote successor with official original license blobs. Current documentation
+edits are remote-only. Inspect actual local status when access returns; do not
+assume it is clean or overwrite unknown edits. Fresh exact-source CI and actual
+package acceptance remain mandatory before the authorized merge/publication.
