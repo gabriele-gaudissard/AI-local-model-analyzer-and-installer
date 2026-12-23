@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-26, macos-15-intel, ubuntu-24.04-arm]
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +23,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Verify native runner OS and process architecture
+        run: node scripts/verify-native-runner.cjs "${{ matrix.os }}" --go
       - run: go test -v ./...
       - name: Native portable update success and rollback
         env:
@@ -125,7 +127,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-26, macos-15-intel, ubuntu-24.04-arm]
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -135,6 +137,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Verify native runner OS and process architecture
+        run: node scripts/verify-native-runner.cjs "${{ matrix.os }}" --go
       - name: Real native portable Ollama bootstrap and CPU inference
         shell: bash
         run: |
@@ -146,7 +150,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-26, macos-15-intel, ubuntu-24.04-arm]
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -155,6 +159,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Verify native runner OS and process architecture
+        run: node scripts/verify-native-runner.cjs "${{ matrix.os }}" --go
       - shell: bash
         run: |
           go build -ldflags '-X main.edition=universal' -o localai-ci.exe .

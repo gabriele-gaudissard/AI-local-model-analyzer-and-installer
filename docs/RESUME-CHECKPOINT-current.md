@@ -118,3 +118,24 @@ just to log asynchronous results. Then ready/merge the existing PR respecting
 protections and execute the exact-main gated publication. Verify actual stable
 assets, hashes/latest channel and unchanged previous releases. Stable publication
 is already authorized. No additional confirmation is needed.
+
+## Resumed acquisition diagnosis and source reconciliation
+
+The original repository was accessed again and privately backed up, including Git
+metadata; all 1,115 archive entries were checked and every regular file read back.
+The five outstanding local files matched remote 6e114627 exactly by Git blob hash.
+The four remote documentation updates were reconciled after inspection; local
+synthetic commit 4aee506 preserves the consolidated state. All shared application
+source/resources and original notice bytes match the remote source. The 51 remote
+historical files absent from the synthetic checkout remain in successor remote trees.
+No unknown changes were discarded and no reset/clean/blind pull/force push was used.
+
+The four missing Apple Silicon checks were diagnosed from their actual GitHub
+annotations, not just empty runner fields: hosted acquisition failed after multiple
+attempts with internal-service errors and an ARM64 capacity notice. See
+[V46-APPLE-SILICON.md](V46-APPLE-SILICON.md) for exact source/run/job/correlation IDs.
+The supported free macos-15 ARM64 alternative now retains every test and adds native
+architecture assertions. No application/runtime/data format changes are introduced.
+Fresh successor and exact-main gates remain required; source 6e package success
+is not reused as successor verification. Async current results belong in PR #1 and
+the final release verification record, avoiding documentation-only source churn.

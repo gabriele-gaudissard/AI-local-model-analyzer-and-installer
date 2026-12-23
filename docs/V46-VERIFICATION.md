@@ -26,8 +26,14 @@ actual main commit it tags. It refuses to overwrite an existing v4.6 release.
 | Package privacy/integrity | `audit-packages.py`, SHA256SUMS, UPDATE-MANIFEST | Fresh portable identities, no included user/model databases or weights; artifact hashes and target/schema matching |
 
 Native runner targets: Windows x64, Linux x64, Linux ARM64, macOS Intel and macOS
-Apple Silicon. macOS ARM jobs originally queued on `macos-latest`; the workflow
-now requests the explicit current `macos-26` Apple Silicon image; Intel uses `macos-15-intel`. The catalog lists both as supported standard hosted runners. Earlier Apple Silicon macOS-15 jobs remained queued. A queued/canceled job is not passed.
+Apple Silicon. ARM64 now requests the supported standard `macos-15` image;
+Intel remains explicitly `macos-15-intel`. Before testing, the workflow verifies
+the actual OS, Node process architecture, Unix machine architecture and native
+Go host/target (where Go is used); Apple Silicon must report ARM64 hardware.
+The recorded source SHA, runner and image version appear in the job log.
+This changes image selection after an observed hosted-runner acquisition failure,
+not the required tests. See [V46-APPLE-SILICON.md](V46-APPLE-SILICON.md).
+A queued/canceled job is never passed.
 
 The final release includes a source/run verification record generated from its
 actual GitHub Actions job results. Consult that record and the run logs for the

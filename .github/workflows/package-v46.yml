@@ -59,7 +59,7 @@ jobs:
             label: Windows-x64
           - os: ubuntu-24.04-arm
             label: Linux-arm64
-          - os: macos-26
+          - os: macos-15
             label: macOS-Apple-Silicon
           - os: macos-15-intel
             label: macOS-Intel
@@ -67,6 +67,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Verify native package runner OS and process architecture
+        run: node scripts/verify-native-runner.cjs "${{ matrix.os }}"
       - uses: actions/download-artifact@v4
         with:
           name: v46-release-candidate-packages
