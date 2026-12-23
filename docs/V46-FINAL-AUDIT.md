@@ -166,3 +166,27 @@ readiness. Eight local race-enabled repetitions passed. This addresses an ARM
 fixture-start failure without claiming it was a production leak or hiding it.
 The real UI installer capture now reports the actual streamed failure body rather
 than an uninformative missing-marker assertion.
+
+## Final screenshot timing correction
+
+Exact source e933fc9 passed all five native Go/static/race/restore/migration/update
+jobs and four extracted full/bootstrap package targets. Its push browser job
+passed, but the separate PR browser job twice failed to capture an intermediate
+integer percentage after an otherwise successful installation. This is not treated
+as a passing check. The initial download event can contain real bytes below 1%,
+which the integer progress bar rounds to zero, and fast completion can occur
+between browser frames.
+
+The screenshot test now arms observation before starting installation, checks
+genuine displayed byte counts (strictly greater than zero and less than the
+file total), and uses a controlled slow browser loopback transport while reading
+the actual application stream. It neither mocks downloads nor rewrites the UI
+or progress events. Runtime/model transfers and inference remain real; installation
+errors and missing progress still fail the test. The browser transport is restored
+before chat/inference. Evidence text records this test condition.
+
+The original executor disconnected after all source was saved. This follow-up
+changes only the test and checkpoint/audit documents through a leased GitHub
+fast-forward. It is not claimed to exist in the offline local checkout. Fresh
+source/package gates are required again; no failed, queued or canceled Apple
+Silicon check is counted passed.

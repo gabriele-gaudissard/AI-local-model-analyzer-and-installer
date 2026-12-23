@@ -81,3 +81,20 @@ llama.cpp generation, finalization-interruption resume and missing dynamic UI
 translations. Native Linux real generation cancellation/deletion and packaged
 bootstrap flow passed locally. Fresh CI is required; f47 package bootstrap checks
 failed in the test harness and are not represented as full-package acceptance.
+
+## Remote-only screenshot follow-up after executor outage
+
+Last local clean synthetic commit fe11791 maps to remote e933fc9. All recovered
+application code was uploaded before the executor disconnected. This successor
+contains a test/docs correction on GitHub only; it has not been applied to the
+offline checkout. Keep private recovery data and inspect both histories first.
+
+At e933fc9 all five native restore/migration/update gates and four extracted
+full/bootstrap package targets passed; Apple Silicon final runtime/package gates
+remained pending or canceled and are not passed. The push real browser gate passed,
+but the PR real browser gate twice missed an intermediate integer percentage after
+successful installation. The screenshot test now observes real partial byte counts
+from before start and slows only the actual browser loopback stream. No UI, model
+or runtime data is fabricated; missing progress and installation errors still fail.
+New exact-source native/browser/runtime/package gates are required. No stable
+publication or merge is claimed.

@@ -82,3 +82,33 @@ eight guardian race repetitions pass. Required next: finish/rerun exact-head gat
 when upstream downloads/runners permit, inspect final screenshots and packages,
 then ready/merge PR #1 and run exact-main stable publication. Keep the existing v4.5
 stable release; no v4.6 publication or merge is claimed at this checkpoint.
+
+## Executor outage and remote-only test follow-up
+
+The executor is offline again. Last successful local status was clean at synthetic
+commit fe11791, mapped to remote e933fc9c4e8df9ec596444ae29be4383681fc02c.
+All recovered application changes were already uploaded. The validated private
+archive remains outside the repository. Do not reset, clean or blindly pull the
+local synthetic history when access returns.
+
+On e933fc9: all five native jobs, four real llama.cpp targets, all five real Ollama
+bootstrap targets, real Linux multimodal/Standard ownership/security/cross-build
+and four full/bootstrap package targets passed. Apple Silicon real llama initially
+failed before inference on repeated public-model HTTP 504; its one rerun started.
+Apple Silicon package acceptance was canceled while queued, without execution
+logs; one rerun was requested. These are not successes.
+
+The separate PR Linux screenshot job twice failed its intermediate integer-percent
+capture assertion, although installation completed and the push browser job passed.
+This commit changes scripts/capture-v46-real.cjs to observe genuine partial byte
+counts before starting, with controlled slow browser loopback transport. It keeps
+actual downloads/inference and installation-error assertions. Audit/checklist
+describe the condition. JavaScript syntax was checked in the tool executor;
+actual browser/native/package checks must run on this successor commit.
+
+These test/docs edits were saved directly to the existing GitHub branch using
+expected-head fast-forward, not written to the offline local checkout. Reconcile
+them explicitly against the local synthetic mapping after access returns.
+Next: inspect new exact-head Actions results and actual screenshot/package
+artifacts; fix reproducible failures, finish the audit, then ready/merge PR #1 and
+verify exact-main stable publication. No merge/tag/release is claimed here.
