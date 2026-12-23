@@ -14,10 +14,11 @@ func registerConversations(mux *http.ServeMux,s *session,m *memoryManager){
  ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return};defer done()
  q,cancel:=context.WithTimeout(ctx,30*time.Second);defer cancel()
  if a.Action=="delete"{a.Locations=chatLocations{};a.ConfirmNone=true}
+ if a.Action=="delete"{current,e:=stores.inspect(a.Conversation.ID);if e!=nil{problem(w,e);return};if current.Operation!=a.Operation{for _,origin:=range []string{"local","usb"}{if current.Tokens[origin]!=a.Expected[origin]{problem(w,fmt.Errorf("Conversation revision changed; reload before applying changes"));return}}}}
  var memoryResult memoryDeletionResult
- if a.Action=="delete"{m.mu.Lock();var e error;memoryResult,e=m.deleteChatMemory(q,a.Conversation.ID,a.RemoveMemory,a.MemorySelection);m.mu.Unlock();if e!=nil{jsonOut(w,map[string]any{"error":e.Error(),"Memory":memoryResult,"partial":true});return}}
+ if a.Action=="delete"{m.mu.Lock();var e error;memoryResult,e=m.deleteChatMemory(q,a.Conversation.ID,a.RemoveMemory,a.MemorySelection);m.mu.Unlock();if e!=nil{jsonOut(w,map[string]any{"error":localizedError(e.Error()),"technical":e.Error(),"Memory":presentMemoryDeletion(memoryResult),"partial":true});return}}
  st,e:=stores.applyRevision(q,a.Conversation,a.Locations,a.ConfirmNone,a.Expected,a.Operation,a.Action=="delete")
- if e!=nil{jsonOut(w,map[string]any{"State":st,"error":e.Error(),"partial":st.Pending,"Memory":memoryResult});return}
- jsonOut(w,map[string]any{"State":st,"Memory":memoryResult})
+ if e!=nil{jsonOut(w,map[string]any{"State":st,"error":localizedError(e.Error()),"technical":e.Error(),"partial":st.Pending,"Memory":presentMemoryDeletion(memoryResult)});return}
+ jsonOut(w,map[string]any{"State":st,"Memory":presentMemoryDeletion(memoryResult)})
  })
 }

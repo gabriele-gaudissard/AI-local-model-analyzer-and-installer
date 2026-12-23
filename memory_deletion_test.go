@@ -9,11 +9,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 func deletionManager(t *testing.T) *memoryManager {
 	t.Helper()
+	t.Setenv("LOCALAPPDATA", t.TempDir())
 	return &memoryManager{hostAllowed: true, local: memoryStore{Dir: t.TempDir(), Origin: "local"}, usb: memoryStore{Dir: t.TempDir(), Origin: "usb"}}
 }
 func putAssociated(t *testing.T, s memoryStore, text string, ids ...string) memoryRecord {
@@ -258,5 +260,41 @@ func TestDeletionPreservesPrivacyOnDifferentPC(t *testing.T) {
 	for _, s := range []memoryStore{m.local, m.usb} {
 		raw, _ := os.ReadFile(filepath.Join(s.Dir, "forgotten"))
 		_ = raw
+	}
+}
+
+func TestRememberedFactRetrievalAcrossInterfaceLanguages(t *testing.T) {
+	r, _ := newMemory("mi chiamo Gabbo", "name")
+	v := memoryView{Entries: []memoryEntry{{Copies: []memoryCopy{{"usb", r}}}}}
+	for _, query := range []string{"What is my name?", "Come mi chiamo, qual è il mio nome?", "我的名字是什么？", "私の名前は？"} {
+		if text := retrieveMemory(v, query, 2000); !strings.Contains(text, r.Content) {
+			t.Fatal("remembered name missing", query, text)
+		}
+	}
+}
+
+func TestStaleChatDeletionCannotEraseMemory(t *testing.T) {
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	storage := currentChatStorage()
+	record := conversation{Title: "stale deletion"}
+	state, e := storage.apply(context.Background(), record, chatLocations{Local: true}, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	record.ID = state.ID
+	manager := &memoryManager{hostAllowed: true, local: memoryStore{Dir: filepath.Join(storage.Local, "memory", "default"), Origin: "local"}}
+	memory := putAssociated(t, manager.local, "mi chiamo test", record.ID)
+	mux := http.NewServeMux()
+	registerConversations(mux, &session{historyHostAllowed: true}, manager)
+	op, _ := newConversationID()
+	raw, _ := json.Marshal(map[string]any{"Action": "delete", "Conversation": record, "Operation": op, "Expected": map[string]string{}, "RemoveMemory": true})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("POST", "/api/conversation", bytes.NewReader(raw)))
+	if w.Code == 200 {
+		t.Fatal("stale conversation accepted", w.Body.String())
+	}
+	got, _ := manager.local.read(memory.ID)
+	if got.Deleted {
+		t.Fatal("stale deletion erased memory")
 	}
 }

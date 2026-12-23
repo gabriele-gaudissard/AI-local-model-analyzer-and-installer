@@ -18,7 +18,7 @@ and the new memory deletion rules. Historical checks are not claimed for new cod
 | Offline CPU | CPU provisioned before optional acceleration; preparation-cache reuse; bounded optional GPU attempts and CPU fallback | Source tests passed; extracted-package test now forces missing GPU with blocked network |
 | Windows portable privacy | Reconciled f44f8c2; full subprocess HOME/AppData/cache/temp redirection including PowerShell probes/signature helpers | Prior Windows package passed; final package must repeat |
 | Profiles/schema | Flat schema-0 compatibility, original-byte backups, schema 1 and strict unsupported-schema rejection | Local Go regression tests passed; native update/trial tests in progress |
-| App/data update rollback | Verified stage, schema manifest, maintenance locks, snapshot, native trial, paired data/executable rollback and interrupted recovery | Current native Linux integration and fresh five-native CI required |
+| App/data update rollback | Verified stage, schema manifest, maintenance locks, snapshot, native trial, paired data/executable rollback and interrupted recovery | Local native Linux update/rollback/recovery passed; fresh five-native CI required |
 | Hybrid memory / manager | Separate stores, explicit local consent, unified lexical retrieval, UUID/CAS/dedup/conflict UI, backup/quarantine/schema recovery | A→B→A simulated store tests and local regression suite passed; physical computers/USB unavailable |
 | Chat memory deletion | Unchecked opt-in; preserve by default; exclusive association removal only with opt-in; shared versions explicit; deleted-source metadata | New unit/API tests and actual llama.cpp API acceptance passed locally; browser gate pending |
 | Forget via composer | Anchored ten-language command forms, real local mutation, ambiguous record selection, no execution of quotes/attachments/retrieved data | API/parser tests and real llama.cpp acceptance passed; UI and other native targets pending |
@@ -33,3 +33,15 @@ and the new memory deletion rules. Historical checks are not claimed for new cod
 Use the source SHA attached to each Actions run for all later results. The final main
 commit must pass the release workflow itself. See docs/V46-VERIFICATION.md and
 MEMORY-DELETION.md for contracts and the distinction between tests and hardware.
+
+Source 2e657fc reached real llama.cpp CPU success on Windows/Linux x64/ARM64,
+real Ollama bootstrap success on all five targets, Linux multimodal success,
+Linux real browser screenshots and full packaged Windows/Linux x64/ARM64 offline
+CPU/fallback/relocation/privacy acceptance. macOS native/llama/package jobs were
+still queued when inspected. Windows Go/vet/race/update tests passed, then native
+screenshot C# compilation failed because explicit assembly references suppressed
+the default generic-collection references. The script now uses default references.
+New source additionally extends browser memory deletion/forgetting checks, validates
+conversation CAS before memory deletion, preserves forgetting through native update
+rollback, and fixes UI labels observed in actual Italian screenshots. These changes
+need fresh CI; no historical result is reused to mark the new source complete.

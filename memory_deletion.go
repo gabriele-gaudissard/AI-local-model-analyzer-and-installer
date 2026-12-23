@@ -498,3 +498,10 @@ func (m *memoryManager) deleteChatMemory(ctx context.Context, id string, remove 
 	}
 	return result, nil
 }
+
+func presentMemoryDeletion(result memoryDeletionResult) memoryDeletionResult {
+	for i, issue := range result.Errors {
+		result.Errors[i] = localizedError(issue)
+	}
+	return result
+}

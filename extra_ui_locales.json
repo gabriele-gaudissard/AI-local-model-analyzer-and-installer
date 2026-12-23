@@ -742,5 +742,41 @@
     "zh": "记忆删除记录无效",
     "ja": "記憶の削除記録が無効です",
     "hi": "याद हटाने का रिकॉर्ड अमान्य है"
+  },
+  "Temporary hardware adjustments": {
+    "en": "Temporary hardware adjustments",
+    "it": "Ottimizzazioni hardware temporanee",
+    "es": "Ajustes temporales de hardware",
+    "fr": "Ajustements matériels temporaires",
+    "de": "Vorübergehende Hardwareanpassungen",
+    "pt": "Ajustes temporários de hardware",
+    "ru": "Временные настройки оборудования",
+    "zh": "临时硬件调整",
+    "ja": "一時的なハードウェア調整",
+    "hi": "अस्थायी हार्डवेयर समायोजन"
+  },
+  "Refresh": {
+    "en": "Refresh",
+    "it": "Aggiorna",
+    "es": "Actualizar",
+    "fr": "Actualiser",
+    "de": "Aktualisieren",
+    "pt": "Atualizar",
+    "ru": "Обновить",
+    "zh": "刷新",
+    "ja": "更新",
+    "hi": "ताज़ा करें"
+  },
+  "Originating conversation deleted": {
+    "en": "Originating conversation deleted",
+    "it": "Conversazione di origine eliminata",
+    "es": "Conversación de origen eliminada",
+    "fr": "Discussion d’origine supprimée",
+    "de": "Ursprünglicher Chat gelöscht",
+    "pt": "Conversa de origem excluída",
+    "ru": "Исходный чат удалён",
+    "zh": "来源会话已删除",
+    "ja": "元の会話は削除済み",
+    "hi": "मूल बातचीत हटा दी गई"
   }
 }

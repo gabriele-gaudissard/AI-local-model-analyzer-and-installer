@@ -155,6 +155,13 @@ func (m *memoryManager) registerCommands(mux *http.ServeMux, s *session) {
 				problem(w, e)
 				return
 			}
+			for _, category := range []string{"name", "address", "work"} {
+				if memoryMatches(n, category) {
+					n.Category = category
+					n.Fingerprint = memoryFingerprint(n.Content, n.Category)
+					break
+				}
+			}
 			n.ID = a.Operation
 			n.ConversationIDs = []string{a.ChatID}
 			if old, err := store.read(n.ID); err == nil {
@@ -208,6 +215,21 @@ func (m *memoryManager) registerCommands(mux *http.ServeMux, s *session) {
 			problem(w, e)
 			return
 		}
-		jsonOut(w, map[string]any{"Handled": true, "Result": result})
+		jsonOut(w, map[string]any{"Handled": true, "Result": presentMemoryDeletion(result)})
 	})
+}
+
+func queryMemorySubject(query, subject string) bool {
+	tokens := words(query)
+	q := strings.ToLower(query)
+	aliases := map[string][]string{"name": {"nome", "name", "nombre", "nom", "namen", "имя", "名字", "名前", "नाम"}, "address": {"indirizzo", "address", "dirección", "adresse", "endereço", "адрес", "地址", "住所", "पता"}, "work": {"lavoro", "job", "work", "trabajo", "travail", "beruf", "trabalho", "работа", "工作", "仕事", "काम"}}
+	for _, term := range aliases[subject] {
+		if tokens[term] {
+			return true
+		}
+		if len([]rune(term)) < 3 && strings.Contains(q, term) {
+			return true
+		}
+	}
+	return false
 }
