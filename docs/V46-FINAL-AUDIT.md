@@ -154,3 +154,15 @@ permission/integrity errors are not retried. The integration fixture is the same
 public SmolLM2-135M architecture using Q4_0 instead of Q4_K_M after repeated upstream
 HTTP 504 responses for that file. Both were verified against published file hashes;
 this is a test-fixture change, not automatic modification of any user's model.
+
+Native layout migration now has an actual executable end-to-end gate: a running
+legacy app invokes its independent migration helper, the new hidden-layout app
+becomes ready, portable memory/model sentinel/foreign files and independent PC
+memory are checked unchanged, offline launcher validation succeeds and the new
+role closes. It passes locally on Linux; its five native CI targets are separate
+evidence. The guardian test retains five-second termination/socket-release
+bounds, captures child errors and allows twenty seconds for initial process
+readiness. Eight local race-enabled repetitions passed. This addresses an ARM
+fixture-start failure without claiming it was a production leak or hiding it.
+The real UI installer capture now reports the actual streamed failure body rather
+than an uninformative missing-marker assertion.

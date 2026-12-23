@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -248,4 +249,120 @@ func TestPortableInstallResumesAfterMarkerBeforeShell(t *testing.T) {
 	if _, _, e = preparePortableDestination(destination, 1, true); e == nil {
 		t.Fatal("completed install overwritten")
 	}
+}
+
+// Actual legacy application -> migration helper -> hidden-layout application.
+// This is an offline native-process test with disposable storage, not USB hardware.
+func TestPortableLayoutMigrationNativeRoundTrip(t *testing.T) {
+	if os.Getenv("LOCALAI_UPDATE_INTEGRATION") != "1" {
+		t.Skip("actual native binary migration")
+	}
+	legacy := filepath.Join(t.TempDir(), "legacy é 日本語")
+	hidden := filepath.Join(legacy, portableInternal)
+	binary := portableExecutable(legacy)
+	if e := os.MkdirAll(filepath.Dir(binary), 0700); e != nil {
+		t.Fatal(e)
+	}
+	build := exec.Command("go", "build", "-ldflags", "-X main.edition=universal", "-o", binary, ".")
+	if out, e := build.CombinedOutput(); e != nil {
+		t.Fatal(e, string(out))
+	}
+	id, _ := newConversationID()
+	if e := atomicWrite(filepath.Join(legacy, portableMarker), mustJSON(portableManifest{1, id})); e != nil {
+		t.Fatal(e)
+	}
+	portableMemory := memoryStore{Dir: filepath.Join(legacy, "data", "memory", "default"), Origin: "usb"}
+	u := putAssociated(t, portableMemory, "portable migration fact")
+	memoryHash, _ := fileDigest(portableMemory.path(u.ID))
+	atomicWrite(filepath.Join(legacy, "models", "unchanged"), []byte("model sentinel, no inference claim"))
+	atomicWrite(filepath.Join(legacy, "foreign.txt"), []byte("foreign"))
+	host := t.TempDir()
+	pc := memoryStore{Dir: filepath.Join(host, "LocalAI-Universal", "memory", "default"), Origin: "local"}
+	local := putAssociated(t, pc, "PC only fact")
+	localHash, _ := fileDigest(pc.path(local.ID))
+	cmd := exec.Command(binary, "--no-browser", "--web-advisor")
+	cmd.Env = append(os.Environ(), "LOCALAPPDATA="+host)
+	if e := cmd.Start(); e != nil {
+		t.Fatal(e)
+	}
+	oldExited := make(chan struct{})
+	go func() { cmd.Wait(); close(oldExited) }()
+	call := func(info instanceInfo, route string) error {
+		req, _ := http.NewRequest("POST", info.URL+"api/"+route, strings.NewReader("{\"Confirm\":true}"))
+		req.Header.Set("X-LocalAI-Token", info.Token)
+		resp, e := localClient.Do(req)
+		if e != nil {
+			return e
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != 200 || strings.Contains(string(raw), `"error"`) {
+			return fmt.Errorf("%d %s", resp.StatusCode, raw)
+		}
+		return nil
+	}
+	waitRole := func(root string) instanceInfo {
+		t.Helper()
+		deadline := time.Now().Add(30 * time.Second)
+		for time.Now().Before(deadline) {
+			var info instanceInfo
+			if raw, e := os.ReadFile(filepath.Join(root, "data", "sessions", "analyzer.json")); e == nil && json.Unmarshal(raw, &info) == nil && info.URL != "" {
+				if call(info, "instance") == nil {
+					return info
+				}
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatal("migrated application did not become ready", root)
+		return instanceInfo{}
+	}
+	defer func() {
+		for _, root := range []string{legacy, hidden} {
+			var info instanceInfo
+			if raw, e := os.ReadFile(filepath.Join(root, "data", "sessions", "analyzer.json")); e == nil && json.Unmarshal(raw, &info) == nil {
+				_ = call(info, "quit")
+			}
+		}
+		select {
+		case <-oldExited:
+		case <-time.After(5 * time.Second):
+			cmd.Process.Kill()
+		}
+	}()
+	info := waitRole(legacy)
+	if e := call(info, "portable/layout"); e != nil {
+		t.Fatal(e)
+	}
+	next := waitRole(hidden)
+	for _, item := range []struct{ path, hash string }{{filepath.Join(hidden, "data", "memory", "default", u.ID+".json"), memoryHash}, {pc.path(local.ID), localHash}} {
+		if h, e := fileDigest(item.path); e != nil || h != item.hash {
+			t.Fatal("migration changed data", item.path, e)
+		}
+	}
+	if _, e := os.Stat(filepath.Join(hidden, "data", "memory", "default", local.ID+".json")); !os.IsNotExist(e) {
+		t.Fatal("PC memory transferred without authorization")
+	}
+	if raw, _ := os.ReadFile(filepath.Join(legacy, "foreign.txt")); string(raw) != "foreign" {
+		t.Fatal("foreign data changed")
+	}
+	if raw, _ := os.ReadFile(filepath.Join(hidden, "models", "unchanged")); string(raw) != "model sentinel, no inference claim" {
+		t.Fatal("model sentinel changed")
+	}
+	if _, e := os.Stat(filepath.Join(legacy, portableShellName())); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := restorePortableLauncher(hidden, false); e != nil {
+		t.Fatal(e)
+	}
+	if e := call(next, "quit"); e != nil {
+		t.Fatal(e)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, e := os.Stat(filepath.Join(hidden, "data", "sessions", "analyzer.json")); os.IsNotExist(e) {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("migrated app did not release its role")
 }

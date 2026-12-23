@@ -60,3 +60,25 @@ No physical USB, power-loss, transfer between physical computers or discrete GPU
 verification is claimed. Native CPU, cross-builds and directory simulations remain
 separate evidence categories. Never publish known-blocking failures or overwrite
 existing stable assets. Stable publication is already authorized after these gates.
+
+## Latest verification boundary (follow-up to 26f850b)
+
+Confirmed remote source 26f850b64e123cfbee491394789d9effe9f992a7 contains all functional
+changes. Its validation run is 51329902822; packages run is 51329903001. Exact full
+Windows/Linux x64 packages passed consent, offline repair/open, bundled CPU/fallback,
+relocation, privacy and extracted bootstrap/direct-model inference. Windows native
+and Apple Silicon native tests, real Windows/Linux x64 llama.cpp and real Ollama
+Windows/Linux x64/ARM64 jobs passed. Other jobs were still queued or failed; do not
+convert this partial set into all-platform success.
+
+Several failed real-runtime/UI jobs received repeated upstream Hugging Face HTTP
+504/timeouts for public model downloads, across more than one file. Q4_0 was verified
+locally and adopted as the small fixture; hashes remain mandatory. One ARM native
+push test failed during guardian-fixture readiness, while the same-source PR native
+job passed. A rerun was correctly refused while the enclosing run was still active.
+The follow-up source in this checkpoint's commit adds actual native layout migration
+and richer bounded guardian/installer diagnostics. Linux local native migration and
+eight guardian race repetitions pass. Required next: finish/rerun exact-head gates
+when upstream downloads/runners permit, inspect final screenshots and packages,
+then ready/merge PR #1 and run exact-main stable publication. Keep the existing v4.5
+stable release; no v4.6 publication or merge is claimed at this checkpoint.
