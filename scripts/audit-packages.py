@@ -37,14 +37,14 @@ for archive in out.glob('*.zip'):
    assert any(n.endswith('/.local-ai/Restore Launcher.exe') or n.endswith('/.local-ai/Restore Launcher') for n in names)
    assert any(n.endswith('/licenses/llama.cpp-LICENSE') or n.endswith('/licenses/llama.cpp-upstream/LICENSE') for n in names)
    assert verified>0, 'Missing pinned notice provenance: '+archive.name
- if archive.name=='LocalAI-Portable-Windows-x64.zip':
-   crt=json.loads((pathlib.Path(__file__).resolve().parents[1]/'windows_crt.json').read_text())
-   servers=[n for n in names if n.endswith('/llama-server.exe')]
-   assert len(servers)==2, 'Missing CPU/GPU runtime'
-   for server in servers:
-    base=server.rsplit('/',1)[0]+'/'
-    for item in crt['Files']:
-     data=z.read(base+item['Name']);assert len(data)==item['Size'] and hashlib.sha256(data).hexdigest()==item['Hash'], 'Missing or damaged app-local CRT: '+item['Name']
+  if archive.name=='LocalAI-Portable-Windows-x64.zip':
+    crt=json.loads((pathlib.Path(__file__).resolve().parents[1]/'windows_crt.json').read_text())
+    servers=[n for n in names if n.endswith('/llama-server.exe')]
+    assert len(servers)==2, 'Missing CPU/GPU runtime'
+    for server in servers:
+     base=server.rsplit('/',1)[0]+'/'
+     for item in crt['Files']:
+      data=z.read(base+item['Name']);assert len(data)==item['Size'] and hashlib.sha256(data).hexdigest()==item['Hash'], 'Missing or damaged app-local CRT: '+item['Name']
  count+=1
 assert count>=11, 'Expected five full, five bootstrap and one source package'
 assert verified_notices>=18, 'Missing verified upstream license files'

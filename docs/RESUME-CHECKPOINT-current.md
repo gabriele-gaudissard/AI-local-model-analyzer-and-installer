@@ -1,141 +1,113 @@
 # Development continuation checkpoint — 23 December 2026
 
 Version 4.6.0 in development; branch development/v4.6; existing draft PR #1.
-Stable v4.5 is preserved. No v4.6 merge, tag or stable publication is claimed here.
-All earlier specifications remain applicable; see specifications/v46-completion.md,
+Stable v4.5 is preserved. No v4.6 merge, tag or stable publication is claimed.
+All previous specifications remain applicable; see specifications/v46-completion.md,
 V46-FINAL-AUDIT.md, COMPLETION-CHECKLIST.md and the PR's current exact-head results.
 
-## Workspace and preservation
+## Workspace recovered and reconciled
 
-Environment 6aa68389958481918e8c56799f760904, workspace
-/workspace/scratch/1ae15bdceef2, repository in repo/. It was recovered and later
-disconnected repeatedly. Actual access was verified again at clean local synthetic
-fe117919acacbf0a6e4779c824eef837e8f57509, mapped to remote e933fc9.
-No AGENTS.md was found in the repository/ancestors; user project instructions apply.
+Original environment: 6aa68389958481918e8c56799f760904.
+Workspace: /workspace/scratch/1ae15bdceef2; repository: repo/.
+Access to the actual original repository and Git metadata was verified again after
+the interruption. Its six pending correction files were read, compared and backed
+up privately with the entire repository. Every regular member of the 1,217-entry
+archive was read back. Earlier recovery archives are retained outside Git. Never
+publish private backups, credentials, memories, conversations or user model files.
 
-Before reconciliation, a fresh private full archive outside the repository retained
-Git metadata, staged/unstaged patches, inventory and all 1,097 entries. Every regular
-member was read back. Earlier private archives remain. Never publish these backups,
-credentials, user history/memory or model weights.
+No AGENTS.md was found in the repository or ancestors; user project instructions
+apply. No reset, clean, blind pull, checkout overwrite or force push was used.
+The local history is synthetic and must not be equated to remote ancestry or pushed
+over it. Preserve 51 historical remote files absent from the synthetic checkout by
+building curated successor Git trees on the verified remote tree.
 
-Eight remote files through 8450434 were reconciled after exact base/desired Git-blob
-checks and committed locally as 2f9c8c1c265ec11feb51478af6406445e37b418a.
-Synthetic history is deliberately preserved, not treated as remote ancestry.
-A private REMOTE-MAPPING-resumed.json records that reconciliation.
+The five formerly uncommitted checkpoint files exactly matched remote 6e114627.
+They were reconciled rather than reconstructed twice. Current pre-correction local
+HEAD 83d76376f642f10eafaf8aba8f0b748dbd992508 corresponds to remote application head
+9d81de0420c763256d866ac3dc380d990a0d58e7, tree 82d66bb3da7c9910959d81b632dfd3ec9d843c4f.
+Private mapping files outside Git retain all earlier local/remote relationships.
+The current successor consolidates the pending corrections below; obtain its exact
+remote SHA from PR #1 and associate fresh Actions results with that SHA.
 
-The comparison found 51 remote historical files absent from the synthetic checkout,
-and two licenses with original CRLF locally versus normalized remote LF. No local
-user changes were discarded. No reset, clean, blind pull, checkout overwrite or
-force push was used. Historical remote assets are retained by successor trees.
+## Consolidated Windows dependency correction
 
-## Latest local changes and outage
+Final inspection of the source-209d3b1 candidate's actual Windows PE files found
+missing app-local Microsoft CRT DLLs that host-installed CI software had masked.
+Never publish those old candidates as fully self-contained Windows packages.
 
-Five known integrity changes were applied after local 2f9c8c1 and remain uncommitted
-at the last successful access:
+Source 9d81de0 adds a pinned original Microsoft 14.52.37029.0 x64 download, all twelve
+DLL hashes/sizes, nonexecuting CAB extraction, app-local dependencies in CPU/Vulkan
+full packages, cached repair, cache migration, licenses and actual loaded-module
+path checks. Its Standard and portable bootstrap real CPU inference passed and
+confirmed the three required CRT modules loaded from the application runtime.
+However, its native Unicode/recovery check and package audit failed. Those failures
+are real and are not represented as passes.
 
-- .gitattributes
-- runtime_notices_test.go
-- scripts/audit-packages.py
-- scripts/test-license-audit.py
-- .github/workflows/package-v46.yml
+The successor fixes:
 
-The embedded/written notice Go regression passed. Synthetic ZIP fixtures accepted
-original bytes and rejected a normalized license. These results were collected
-successfully; the following read-only cache inventory lost transport. The selected
-environment now reports offline. Do not claim a current clean status or commit of
-these five files without reopening and inspecting it.
+- Windows PowerShell inheriting incompatible PowerShell 7 module paths: signature
+  helpers select Windows system modules and keep signature checks mandatory.
+- expand.exe rejecting absolute Unicode arguments: use ASCII relative names in
+  the Unicode staging working directory; never execute the Microsoft installer.
+- Missing technical diagnostics and unbounded signature calls: retain diagnostics
+  and use a bounded, cancelable verification process.
+- Package dependency auditing after ZIP closure: validate inside the open archive.
 
-The remote successor reconstructs those known applied changes, restores two exact
-official license blobs and updates notices/audit/checklist/checkpoint documents.
-Document edits are not claimed present locally. Compare the local files with the
-remote successor before reconciling; preserve any additional edits or untracked
-files. The private backup predates the five integrity changes, so keep both the
-patch/remote successor and the recovery archive.
+The isolated diagnostic on commit 8ae2b5a4388d0aea94dc7867af74ac0a0d505dde,
+run 51399522064/job 158814904619, passed actual Microsoft signature validation,
+Unicode extraction, interrupted/corrupt offline cached repair, operation without
+cache/network when all dependencies exist, explicit missing-component failure and
+staging release. The diagnostic is not a replacement for full successor-head CI.
 
-## Consolidated functionality
+## Apple Silicon evidence
 
-- Managed pinned llama.cpp default for new compatible installs; Ollama retained.
-- Isolated Standard/portable runtimes, owned-process guardians and CPU fallback.
-- Experimental consent, destination preflight/direct selected-model download,
-  selective resumable migration and preserved original installations.
-- Visible native launcher with hidden .local-ai, Windows Hidden attribute,
-  independent offline Restore Launcher and recoverable old-layout migration.
-- Coordinated app/data/launcher/helper update snapshots and rollback/recovery.
-- Hybrid independently stored local/portable memories with explicit host consent,
-  UUID/revisions, unified retrieval/manager, conflict and backup/schema recovery.
-- Schema-4 records/schema-2 forgetting controls: selected IDs alone authorize
-  erasure. Common provenance/text cannot expand deletion to independent records.
-- Chat memory checkbox unchecked by default; reviewable per-identity scope.
-  Natural save/forget commands perform real storage mutations, never quoted or
-  retrieved commands. Durable deletion controls suppress unintended resurrection.
-- Per-chat independent PC/USB menu, apply-only changes, verified transfers,
-  idempotency/CAS, partial-operation recovery and independent-memory preservation.
-- Adjacent per-model deletion confirmation, exact copy/backend/revision, owned
-  generation cancellation, shared-weight/projector protection and cleanup journal.
-- Role/environment single instance, leases/reconnect, controlled final-tab/exit/
-  safe-removal closure and no unrelated host-process termination.
-- Ten-language UI, native Windows Analyzer, editor/IME/draft safeguards,
-  hardware adaptations that preserve original preferences and existing features.
+Original source-6e jobs failed before acquiring macos-26 runners. Actual live job
+annotations reported hosted acquisition/internal service errors and capacity
+constraints; correlation IDs are retained in V46-APPLE-SILICON.md.
 
-Optional encryption and automatic extraction are not implemented or claimed.
-Lexical retrieval and same-identity conflict detection do not promise perfect
-semantic understanding. Physical USB, power-loss, physical cross-computer transfer
-and discrete GPU tests were unavailable.
+Supported free macos-15 was selected without removing any gate. On source 209d3b1,
+an isolated PR retry still failed acquisition after fifteen minutes. Its annotation
+reported correlation f4a68f4c-b349-40de-9238-c5405fec98f7. A distinct free standard
+xcode-27 diagnostic (51394736499/job 158798279540) also acquired no runner, reporting
+internal service correlation 4191a086-fb9f-4ac0-8708-2649189e9042. It was not retried
+identically and did not waive required runtime/package checks.
 
-## Latest correction: exact upstream license bytes
+After resumption, source-9d81de0 PR native Apple Silicon job 158810046570 had actually
+passed on ARM64 runner 1000001865. The corresponding push native, dedicated llama.cpp
+and Ollama Apple Silicon jobs were canceled unassigned. Intel native/llama results
+were successful, while that source's Intel Ollama job was also unassigned/canceled.
+Do not infer permanent capacity failure or substitute an Intel/cross-build result.
+All mandatory successor-head checks and then exact-main release gates remain due.
 
-Both official source pins have identical original CRLF big-integer notices.
-b13170 SOURCE.json records SHA-256
-e9b0e94f628e00b5ed98046cfa041696ff89eebbbdd54108ee350625bc6d0363.
-Their exact Git blob is 3ce22da38ff6f4c76047a72094eb431619df2b72.
-Restore both original notices; do not rewrite their provenance hashes to hide
-normalization. licenses/** -text prevents future checkout conversion. Go tests
-check embedded/written notices, ZIP audit checks actual bundled manifests, and
-synthetic negative fixtures are explicitly separate from real packages.
+## Results and next concrete steps
 
-The complete workflow audit also removed historical v3 release replacement/source
-push and automatic screenshot commits to main. Archival workflows are manual and
-read-only. Publisher has contents:write and actions:read, with guards against
-overwriting existing releases and checks of actual downloaded asset bytes.
+Source 9d81de0:
 
-## Verification boundary and next step
+- Push validation 51398123486: Linux x64/ARM64 native, security/cross-build, real
+  Windows/Linux/Intel llama.cpp, Linux multimodal, Windows/Linux Ollama passed.
+  Windows native CRT check failed; three ARM64 push gates and Intel Ollama did not
+  acquire runners. Inspect exact job results rather than the overall run badge.
+- PR validation 51398133159: Linux x64/ARM64, Intel and ARM64 native, security and
+  cross-build passed; Windows CRT check failed. Runtime jobs skipped by PR event
+  are not claimed tested.
+- Package run 51398123490: assembly/checksums succeeded; dependency audit failed
+  from the ZIP lifetime bug, so acceptance jobs were skipped. Not releasable.
 
-Local prior Go/vet/race, actual llama.cpp CPU stream/cancel/save/forget/model-delete,
-actual launcher restore/open/Unicode move, legacy-process migration and paired
-update success/failed-health/interrupted rollback passed during development.
+For the consolidated successor, run all applicable native/runtime/package gates,
+download its exact candidates, verify checksums/source/schema/notices and inspect
+actual extracted full/bootstrap CPU operation, launcher recovery, Unicode moves,
+privacy and loaded CRT module paths. Preserve existing memory deletion selection,
+chat destinations, hybrid continuity, process ownership and update rollback tests.
 
-f9cbdee real llama.cpp CPU and Ollama bootstrap passed on all five native targets;
-four full/bootstrap package targets passed. Apple Silicon logs explicitly reported
-GPU offload unavailable. On 8450434, Windows/Linux x64/Linux ARM64 and native Intel
-checks passed; other macOS jobs were queued or canceled. These are historical
-baselines, not verification of the notice-integrity successor. No failed/queued/
-canceled check counts as successful final-source verification.
+When every mandatory check passes: mark PR ready, merge normally, identify actual
+main SHA, let the gated main publisher validate that source, create a new stable
+v4.6 without modifying previous releases, then download and verify all published
+assets. Publication is already authorized. No additional confirmation is needed.
 
-Continue with exact-head Go/static/race/native/runtime/bootstrap/browser/package
-checks and inspect actual final artifacts/screenshots. Fix reproducible failures.
-The current PR body records exact source/run IDs without triggering source changes
-just to log asynchronous results. Then ready/merge the existing PR respecting
-protections and execute the exact-main gated publication. Verify actual stable
-assets, hashes/latest channel and unchanged previous releases. Stable publication
-is already authorized. No additional confirmation is needed.
-
-## Resumed acquisition diagnosis and source reconciliation
-
-The original repository was accessed again and privately backed up, including Git
-metadata; all 1,115 archive entries were checked and every regular file read back.
-The five outstanding local files matched remote 6e114627 exactly by Git blob hash.
-The four remote documentation updates were reconciled after inspection; local
-synthetic commit 4aee506 preserves the consolidated state. All shared application
-source/resources and original notice bytes match the remote source. The 51 remote
-historical files absent from the synthetic checkout remain in successor remote trees.
-No unknown changes were discarded and no reset/clean/blind pull/force push was used.
-
-The four missing Apple Silicon checks were diagnosed from their actual GitHub
-annotations, not just empty runner fields: hosted acquisition failed after multiple
-attempts with internal-service errors and an ARM64 capacity notice. See
-[V46-APPLE-SILICON.md](V46-APPLE-SILICON.md) for exact source/run/job/correlation IDs.
-The supported free macos-15 ARM64 alternative now retains every test and adds native
-architecture assertions. No application/runtime/data format changes are introduced.
-Fresh successor and exact-main gates remain required; source 6e package success
-is not reused as successor verification. Async current results belong in PR #1 and
-the final release verification record, avoiding documentation-only source churn.
+If hosted ARM64 acquisition remains the only external impediment after independent
+work is complete, update PR #1 with the exact source/run/job/annotation evidence,
+avoid identical retries without changed conditions and retain a precise checkpoint.
+Do not write TASK FINITA before actual stable publication and asset verification.
+Physical discrete GPU, USB, power-loss and physical two-computer testing are not
+available in these VM/directory tests. Application signing/notarization and at-rest
+encryption are not claimed.
