@@ -892,7 +892,7 @@ func main() {
 	show.Call(window, 5)
 	update.Call(window)
 	timer.Call(window, 1, 350, 0)
-	if universal()&&!skipAutoUpdate(){startNativeCheck(false)}
+	stopUpdates:=startAutomaticUpdateWorker(appDir());defer stopUpdates()
 	var m winmsg
 	for {
 		r, _, _ := getmsg.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)

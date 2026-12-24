@@ -1138,5 +1138,113 @@
     "zh": "无法验证或准备 Windows 运行时依赖项",
     "ja": "Windows ランタイムの依存関係を検証または準備できませんでした",
     "hi": "Windows रनटाइम की निर्भरताएँ सत्यापित या तैयार नहीं की जा सकीं"
+  },
+  "Automatic updates": {
+    "en": "Automatic updates",
+    "it": "Aggiornamenti automatici",
+    "es": "Actualizaciones automáticas",
+    "fr": "Mises à jour automatiques",
+    "de": "Automatische Updates",
+    "pt": "Atualizações automáticas",
+    "ru": "Автоматические обновления",
+    "zh": "自动更新",
+    "ja": "自動更新",
+    "hi": "स्वचालित अपडेट"
+  },
+  "Automatically check for stable updates": {
+    "en": "Automatically check for stable updates",
+    "it": "Controlla automaticamente gli aggiornamenti stabili",
+    "es": "Buscar actualizaciones estables automáticamente",
+    "fr": "Rechercher automatiquement les mises à jour stables",
+    "de": "Automatisch nach stabilen Updates suchen",
+    "pt": "Verificar atualizações estáveis automaticamente",
+    "ru": "Автоматически проверять стабильные обновления",
+    "zh": "自动检查稳定版更新",
+    "ja": "安定版の更新を自動確認",
+    "hi": "स्थिर अपडेट स्वतः जाँचें"
+  },
+  "Automatically download verified updates": {
+    "en": "Automatically download verified updates",
+    "it": "Scarica automaticamente gli aggiornamenti verificati",
+    "es": "Descargar automáticamente actualizaciones verificadas",
+    "fr": "Télécharger automatiquement les mises à jour vérifiées",
+    "de": "Geprüfte Updates automatisch herunterladen",
+    "pt": "Baixar atualizações verificadas automaticamente",
+    "ru": "Автоматически загружать проверенные обновления",
+    "zh": "自动下载经过验证的更新",
+    "ja": "検証済み更新を自動ダウンロード",
+    "hi": "सत्यापित अपडेट स्वतः डाउनलोड करें"
+  },
+  "Save update settings": {
+    "en": "Save update settings",
+    "it": "Salva impostazioni aggiornamenti",
+    "es": "Guardar ajustes de actualización",
+    "fr": "Enregistrer les paramètres de mise à jour",
+    "de": "Update-Einstellungen speichern",
+    "pt": "Salvar configurações de atualização",
+    "ru": "Сохранить настройки обновлений",
+    "zh": "保存更新设置",
+    "ja": "更新設定を保存",
+    "hi": "अपडेट सेटिंग सहेजें"
+  },
+  "Installed version": {
+    "en": "Installed version",
+    "it": "Versione installata",
+    "es": "Versión instalada",
+    "fr": "Version installée",
+    "de": "Installierte Version",
+    "pt": "Versão instalada",
+    "ru": "Установленная версия",
+    "zh": "已安装版本",
+    "ja": "インストール済みバージョン",
+    "hi": "स्थापित संस्करण"
+  },
+  "Update prepared; installation is pending": {
+    "en": "Update prepared; installation is pending",
+    "it": "Aggiornamento preparato; installazione in attesa",
+    "es": "Actualización preparada; instalación pendiente",
+    "fr": "Mise à jour préparée ; installation en attente",
+    "de": "Update vorbereitet; Installation ausstehend",
+    "pt": "Atualização preparada; instalação pendente",
+    "ru": "Обновление подготовлено; установка ожидается",
+    "zh": "更新已准备；等待安装",
+    "ja": "更新準備完了・インストール待ち",
+    "hi": "अपडेट तैयार; स्थापना लंबित"
+  },
+  "Update settings saved": {
+    "en": "Update settings saved",
+    "it": "Impostazioni aggiornamenti salvate",
+    "es": "Ajustes de actualización guardados",
+    "fr": "Paramètres de mise à jour enregistrés",
+    "de": "Update-Einstellungen gespeichert",
+    "pt": "Configurações de atualização salvas",
+    "ru": "Настройки обновлений сохранены",
+    "zh": "更新设置已保存",
+    "ja": "更新設定を保存しました",
+    "hi": "अपडेट सेटिंग सहेजी गईं"
+  },
+  "Update status unavailable": {
+    "en": "Update status unavailable",
+    "it": "Stato aggiornamenti non disponibile",
+    "es": "Estado de actualización no disponible",
+    "fr": "État des mises à jour indisponible",
+    "de": "Update-Status nicht verfügbar",
+    "pt": "Status de atualização indisponível",
+    "ru": "Статус обновлений недоступен",
+    "zh": "更新状态不可用",
+    "ja": "更新状態を取得できません",
+    "hi": "अपडेट स्थिति उपलब्ध नहीं"
+  },
+  "Update settings apply to Analyzer and Chat in this installation.": {
+    "en": "Update settings apply to Analyzer and Chat in this installation.",
+    "it": "Le impostazioni valgono per Analizzatore e Chat di questa installazione.",
+    "es": "Los ajustes se aplican al Analizador y al Chat de esta instalación.",
+    "fr": "Ces paramètres concernent l’Analyseur et le Chat de cette installation.",
+    "de": "Die Einstellungen gelten für Analyzer und Chat dieser Installation.",
+    "pt": "As configurações se aplicam ao Analisador e ao Chat desta instalação.",
+    "ru": "Настройки действуют для Анализатора и Чата этой установки.",
+    "zh": "设置适用于本次安装的分析器和聊天。",
+    "ja": "設定はこの環境のアナライザーとチャットに共通です。",
+    "hi": "सेटिंग इस स्थापना के एनालाइज़र और चैट पर लागू होती हैं।"
   }
 }
