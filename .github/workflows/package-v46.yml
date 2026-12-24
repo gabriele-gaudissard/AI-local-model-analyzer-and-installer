@@ -38,6 +38,7 @@ jobs:
       - name: Audit package data boundaries
         run: |
           python3 scripts/test-license-audit.py
+          python3 scripts/test-package-scope.py
           python3 scripts/audit-packages.py dist
       - uses: actions/upload-artifact@v4
         with:

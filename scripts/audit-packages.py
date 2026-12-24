@@ -15,7 +15,21 @@ def verify_notice_manifests(z,names):
    verified+=1
  return verified
 
+def verify_archive_set(out,manifest):
+ labels={'windows-amd64':'Windows-x64','linux-amd64':'Linux-x64','linux-arm64':'Linux-arm64','darwin-amd64':'macOS-Intel','darwin-arm64':'macOS-Apple-Silicon'}
+ approved=set(labels)-{'darwin-arm64'}
+ channel=manifest.get('Channel','development')
+ assert channel in {'stable','development'}, 'Unknown distribution channel'
+ assert set(manifest['Assets'])==(approved if channel=='stable' else set(labels)), 'Unexpected approved platforms'
+ expected={'LocalAI-v'+manifest['Version']+'-source.zip','THIRD-PARTY-NOTICES.zip'}
+ for key in manifest['Assets']:
+  expected.update({'LocalAI-Portable-'+labels[key]+'.zip','LocalAI-Portable-Bootstrap-'+labels[key]+'.zip'})
+ actual={p.name for p in out.glob('*.zip')}
+ assert actual-{'UI-SCREENSHOTS.zip'}==expected, 'Missing or unexpected platform archives: '+str(actual.symmetric_difference(expected))
+ if channel=='stable':assert not any('Apple-Silicon' in p.name for p in out.iterdir()), 'Unapproved Apple Silicon asset'
+
 out=pathlib.Path(sys.argv[1]);count=0;verified_notices=0
+verify_archive_set(out,json.loads((out/'UPDATE-MANIFEST.json').read_text()))
 for archive in out.glob('*.zip'):
  with zipfile.ZipFile(archive) as z:
   names=z.namelist()
@@ -46,6 +60,5 @@ for archive in out.glob('*.zip'):
      for item in crt['Files']:
       data=z.read(base+item['Name']);assert len(data)==item['Size'] and hashlib.sha256(data).hexdigest()==item['Hash'], 'Missing or damaged app-local CRT: '+item['Name']
  count+=1
-assert count>=11, 'Expected five full, five bootstrap and one source package'
 assert verified_notices>=18, 'Missing verified upstream license files'
 print(f'Audited {count} ZIP packages: relative entries, fresh template identities, no model weights, user-data databases or credential key files; {verified_notices} pinned notice files verified.')
