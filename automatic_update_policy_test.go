@@ -6,6 +6,16 @@ import (
 	"testing"
 )
 
+func TestAutomaticUpdatePolicyMissingStorageIsNotRecreated(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "disconnected")
+	if e := saveAutomaticUpdatePolicy(root, defaultAutomaticUpdatePolicy()); e == nil {
+		t.Fatal("missing storage accepted")
+	}
+	if _, e := os.Stat(root); !os.IsNotExist(e) {
+		t.Fatal("missing drive was recreated")
+	}
+}
+
 func TestAutomaticUpdatePolicyDefaultsWithoutWriting(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "portable USB-é", "data")
 	p, e := readAutomaticUpdatePolicy(root)
