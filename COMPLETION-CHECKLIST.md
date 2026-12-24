@@ -1,7 +1,8 @@
 # Persistent v4.6 completion checklist
 
-Current continuation: 23 December 2026. Version 4.6.0 development, existing branch
-`development/v4.6`, existing draft PR #1. Stable remains v4.5 until gated publication.
+Current continuation: version 4.6.0, existing branch `development/v4.6`.
+PR #1 merged as42ef4fe; stable remains v4.5 until gated publication. See the latest
+publication follow-up below; preceding source-specific results are historical.
 No repository AGENTS.md was found. All original local files were backed up outside
 the repository before consolidation; no reset, clean or force push was used.
 
@@ -160,3 +161,18 @@ The xcode-27 diagnostic is separate from application development, checks out sou
 ## Resumed CRT consolidation
 
 The original workspace was accessed again with exactly six pending correction files and backed up privately, including Git metadata; 1,217 archive entries were read back. Development remote was still 9d81de0; no synchronization overwrote local content. The new Windows diagnostic passed on 8ae2b5a (run 51399522064), including signatures, Unicode paths and interrupted/offline recovery. PowerShell module isolation and relative CAB arguments fix the observed failures without weakening verification. The ZIP dependency audit now runs while its archive remains open. Fresh full gates and actual packages on the consolidated successor are mandatory. Source-9d81de0 PR ARM64 native tests passed; the three push ARM64 runtime/native checks did not. No merge or stable release is claimed.
+
+## Publication ordering follow-up after verified main42ef4fe
+
+| Item | Exact evidence | Successor requirement |
+|---|---|---|
+| Consolidated application | Head6d6fa8c: all32 mandatory push/PR/package jobs; merged main42ef4fe: all25 required gates passed | Fresh exact-head/main gates after publication correction |
+| Apple Silicon | Main native159026390746, llama159015412222, package159042200710, Ollama159048965214 passed on actual ARM64 runners | Keep native/runtime/package gates mandatory |
+| Existing released installation | Actual published v4.5 Linux binary updater into42ef4fe preserved old config/profile/history/language/backend and executable backup | Repeat for final candidate; no model-weight claim from sentinel |
+| Stable publication | Draft495406687 uploaded21 assets; downloaded bytes and20 advertised checksums passed, then absent pending tag failed assertion | Explicit non-overwriting tag creation after byte verification; retain exact tag/main checks |
+| Regression coverage | Actual publisher shell with simulated draft/tag API reproduces old failure and verifies corrected order, existing-ref/release and corrupted-download refusal | Real publisher must complete on new exact-main SHA |
+| Historical assets | Seven stable releases/69 assets preserved; old unpublished candidate retained separately | Independently download final stable assets and recheck historical metadata |
+
+No v4.6 stable publication is claimed by this checkpoint. The source change is
+limited to publication, its regression test and current verification documentation;
+application functionality, runtime pins and data schemas are unchanged.

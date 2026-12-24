@@ -320,3 +320,22 @@ The isolated Windows diagnostic confirmed the original Microsoft package signatu
 The isolated corrected native Windows diagnostic passed at commit 8ae2b5a4388d0aea94dc7867af74ac0a0d505dde, run 51399522064/job 158814904619. It performed the real Microsoft download and Authenticode checks, Unicode CAB staging, interrupted/corrupt deployment recovery with application HTTP disabled, complete-runtime operation without a cache, explicit failure for a missing uncached component, and staging release. This test precedes consolidation and is not substituted for the full successor-head package/native gates.
 
 After resumption, the previously queued source-9d81de0 PR native Apple Silicon job 158810046570 was actually successful on ARM64 runner 1000001865. Push native, dedicated llama.cpp and Ollama Apple Silicon jobs remained canceled without a runner. Capacity therefore was not assumed permanently unavailable; successor exact-source checks remain required.
+
+## Verified main and publication ordering correction
+
+Head6d6fa8c passed all32 mandatory branch/PR/package checks. Its normal merge42ef4fe
+independently passed all25 main gates, including real ARM64 native/llama/Ollama and
+extracted full/bootstrap CPU acceptance. Actual published v4.5 Linux updater
+compatibility additionally passed with legacy config/profile/history/backend
+preservation. Physical GPU/USB tests remain unavailable and are not inferred.
+
+The publisher uploaded and downloaded21 new draft assets, verified20 checksums and
+byte equality, then exposed an ordering defect: a draft does not yet have its new
+tag. The successor creates refs/tags/v4.6 explicitly, only after byte verification
+and a current-main assertion, using a POST that refuses an existing ref. Existing
+release/tag guards and final exact-tag/main checks remain. An executable simulated
+API regression runs the actual shell, reproduces the original failure and tests
+correct publication, existing release/ref preservation and corrupt-download refusal.
+It is not represented as a real GitHub publication test. The previous draft and
+its assets are retained under a separate unpublished candidate name. Fresh exact
+successor/main gates and published-asset checks are still required.

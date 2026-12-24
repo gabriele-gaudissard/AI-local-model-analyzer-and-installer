@@ -11,6 +11,8 @@
 - Localized portable notices and primary error summaries in ten languages; upstream
   technical diagnostics are retained separately.
 - Retained v4.5 stable assets; archival workflows cannot overwrite that release.
+- Create the new release tag explicitly after uploaded-byte verification; preserve
+  draft assets and refuse existing releases/refs before stable publication.
 
 See COMPLETION-CHECKLIST.md for implementation and verification status.
 

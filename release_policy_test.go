@@ -2,7 +2,9 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -25,6 +27,16 @@ func TestArchivalWorkflowsCannotPublishOrMoveSource(t *testing.T) {
 		if !strings.Contains(s, "actions/upload-artifact@") {
 			t.Errorf("%s must save build/capture results as artifacts", name)
 		}
+	}
+}
+
+func TestStablePublicationDraftTagLifecycle(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("publisher shell runs on Linux; native application gates are separate")
+	}
+	cmd := exec.Command("python3", "scripts/test-publish-v46.py")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("publication lifecycle regression: %v\n%s", err, out)
 	}
 }
 
