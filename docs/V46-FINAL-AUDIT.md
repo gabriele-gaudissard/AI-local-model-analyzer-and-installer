@@ -3,8 +3,29 @@
 The complete continuation specification is preserved in
 [specifications/v46-completion.md](specifications/v46-completion.md). The earlier
 v4.6/continuation audits remain historical evidence, superseded by this document
-and the final release's source/run verification record. Current stable is v4.5
-until the gated publication completes; no previous release is overwritten.
+and the final release's source/run verification record.
+
+Current publication status, 24 December 2026: stable **v4.6.0** is published for
+Windows x64, Linux x64/ARM64 and macOS Intel at immutable source
+`bc6f55563dfdde434fcc58a12fa6dd02bf034cc3`, tag `v4.6`.
+All 18 published files were downloaded and verified after publication, together
+with 17 checksums, 304 source Git blobs, 21 successful exact-main gates and the
+preservation of seven older releases / 69 assets. See the
+[published verification record](V46-PUBLISHED-VERIFICATION.md).
+
+Apple Silicon v4.5 remains **Legacy**; the new ARM64 package remains **In development**.
+Its source-3f089d26 native runtime/update gate passed on ARM64 runner1000002191,
+but full-package approval remains open. Coordinated Analyzer/Chat automatic
+updates continue toward v4.6.1 in [PR #6](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/pull/6).
+They are not described as an already released feature. The main README is entirely
+English; all interface translations are retained. The overall task remains incomplete.
+
+The sections below retain dated source-specific development evidence. References
+to unpublished candidates, draft PRs or v4.5 as the then-current stable are
+historical, not the current publication state. They must not be used to attribute
+old tests to a later source. New release tags and assets never replace the earlier
+stable releases.
+
 
 ## Source and architectural review
 
