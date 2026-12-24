@@ -3,7 +3,7 @@
 No local settings, memories, conversations or models are read or included.
 """
 import argparse,hashlib,json,os,pathlib,shutil,subprocess,tarfile,urllib.request,zipfile
-p=argparse.ArgumentParser();p.add_argument('--binaries',required=True);p.add_argument('--out',required=True);p.add_argument('--version',required=True);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--binaries',required=True);p.add_argument('--out',required=True);p.add_argument('--version',required=True);p.add_argument('--stable-only',action='store_true');a=p.parse_args()
 out=pathlib.Path(a.out).resolve();out.mkdir(parents=True,exist_ok=True)
 binaries=pathlib.Path(a.binaries).resolve();source=pathlib.Path(__file__).resolve().parents[1]
 variants={
@@ -13,6 +13,7 @@ variants={
 'darwin-amd64':('macOS-Intel','llama-b13170-bin-macos-x64.tar.gz','4cf88a6ee9c217901d6e7c574f6299acb85839a81bb8ea35678387f8bae35ddb',12864531),
 'darwin-arm64':('macOS-Apple-Silicon','llama-b13636-bin-macos-arm64.tar.gz','a594ef242938f86ce41a4bab8c958d1a3256e3db94d207e63050c40370c064b4',17904741)
 }
+if a.stable_only:variants.pop('darwin-arm64')
 def digest(path):
  h=hashlib.sha256()
  with open(path,'rb') as f:
@@ -30,7 +31,7 @@ import importlib.util
 _crt_spec=importlib.util.spec_from_file_location('windows_crt',source/'scripts/windows-crt.py')
 _crt=importlib.util.module_from_spec(_crt_spec);_crt_spec.loader.exec_module(_crt)
 windows_crt_files=_crt.prepare(cache)
-manifest={'Version':a.version,'SourceCommit':os.environ.get('GITHUB_SHA','development'),'MemorySchema':4,'ConversationSchema':1,'ConfigSchema':1,'Assets':{}}
+manifest={'Version':a.version,'SourceCommit':os.environ.get('GITHUB_SHA','development'),'MemorySchema':4,'ConversationSchema':1,'ConfigSchema':1,'Channel':'stable' if a.stable_only else 'development','Assets':{}}
 staging=out/'package-staging';staging.mkdir(exist_ok=True)
 for platform,(label,asset,hash_,size) in variants.items():
  binary=binaries/('LocalAI-'+platform)

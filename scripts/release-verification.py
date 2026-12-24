@@ -8,8 +8,12 @@ while True:
  if len(items)<100:break
  page+=1
 checks=[j for j in jobs if j['name']!='publish']
+assert len(checks)==21 and not any('(macos-15)' in j['name'] or 'macOS-Apple-Silicon' in j['name'] for j in checks)
 assert checks and all(j['status']=='completed' and j['conclusion']=='success' for j in checks),[(j['name'],j['status'],j['conclusion']) for j in checks]
 root=pathlib.Path('release-assets');screens=pathlib.Path('release-screenshots')
+manifest=json.loads((root/'UPDATE-MANIFEST.json').read_text())
+assert manifest['Channel']=='stable' and set(manifest['Assets'])=={'windows-amd64','linux-amd64','linux-arm64','darwin-amd64'}
+assert not any('Apple-Silicon' in p.name for p in root.iterdir())
 actual=[p for p in screens.rglob('*.png') if 'real-screenshots' in p.parts or 'native' in str(p)]
 assert len(actual)>=11, 'Expected actual browser and native Windows screenshots'
 with zipfile.ZipFile(root/'UI-SCREENSHOTS.zip','w',zipfile.ZIP_DEFLATED) as z:

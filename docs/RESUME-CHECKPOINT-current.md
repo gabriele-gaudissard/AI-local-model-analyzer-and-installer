@@ -1,7 +1,8 @@
 # Development continuation checkpoint — 23 December 2026
 
-Version 4.6.0 in development; branch development/v4.6; existing draft PR #1.
-Stable v4.5 is preserved. No v4.6 merge, tag or stable publication is claimed.
+Version 4.6.0; development/v4.6 continuation after PR #1 merged normally as
+42ef4fe7c3c684743098b4c1ceb1b41505316fb7. Stable v4.5 is preserved; v4.6 is not
+published at this checkpoint. The successor fixes the publication ordering only.
 All previous specifications remain applicable; see specifications/v46-completion.md,
 V46-FINAL-AUDIT.md, COMPLETION-CHECKLIST.md and the PR's current exact-head results.
 
@@ -111,3 +112,41 @@ Do not write TASK FINITA before actual stable publication and asset verification
 Physical discrete GPU, USB, power-loss and physical two-computer testing are not
 available in these VM/directory tests. Application signing/notarization and at-rest
 encryption are not claimed.
+
+## Verified main and publication follow-up
+
+Development head 6d6fa8c passed all32 mandatory push/PR/package jobs. Its normal
+merge42ef4fe has exactly the same tree and independently passed all25 main gates
+in run51457875896. Native ARM retry159026390746, package159042200710 and Ollama
+159048965214 passed on actual ARM64 runners; original unassigned requests are not
+counted as passes. The second Ollama retry followed a newly successful ARM64
+package allocation; no test or protection was waived. Real CPU inference, not
+discrete GPU/physical USB, is the available evidence.
+
+The main publisher uploaded21 files, downloaded them and passed all20 advertised
+checksums and byte comparison, then failed: draft creation had not created tag
+v4.6, so its pre-publication tag assertion could not resolve the ref. Draft release
+495406687 targets42ef4fe and must be retained as an unpublished candidate under
+a distinct pending tag; do not delete or overwrite previous stable releases.
+
+The successor explicitly creates the new tag with a non-overwriting Git refs POST
+after uploaded bytes and current main are verified, then retains both exact-tag
+and exact-main assertions before publication. Its actual shell is exercised with
+a simulated API that reproduces the old defect and checks successful ordering,
+existing-release/ref refusal and corrupt-download refusal. This simulated test
+does not replace new exact-head native/runtime/package gates or actual publication.
+Fresh successor and actual merged-main checks remain required.
+
+The actual published v4.5 Linux executable, SHA256
+71380a6435e2a707d78038dd1b2dd080e0b5b10066810c34c9bec49a84c5503c,
+also successfully ran its original updater into exact-main42ef4fe. Legacy config,
+schema0 profile, history, language and Ollama assignment remained unchanged; old
+executable backup and controlled Chat release passed. Model storage used a sentinel,
+not real model weights; runtime inference has separate native CI evidence.
+
+
+## Rilascio stabile per piattaforma e continuazione
+
+La prima v4.6 stabile è limitata a Windows x64, Linux x64/ARM64 e macOS Intel, dopo verifiche native/runtime/package sullo SHA effettivo di main. Apple Silicon resta in sviluppo, con v4.5 pubblicata come Legacy. Il publisher usa un manifest di quattro piattaforme e non pubblica binari Apple Silicon. Le pipeline di sviluppo mantengono le prove ARM64, senza continue-on-error. La mancata acquisizione del runner non viene classificata come bug applicativo.
+
+Il requisito aggiuntivo di aggiornamento automatico periodico, download e applicazione differita coordinata di Analyzer/Chat è aperto. Il sistema esistente esegue controlli e applicazione con conferma; non viene presentato come automazione completa. Le preferenze, il rollback e la protezione dei dati esistenti devono essere mantenuti nella continuazione. La pubblicazione iniziale non conclude l'incarico.
