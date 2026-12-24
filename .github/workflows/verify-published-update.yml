@@ -1,0 +1,55 @@
+name: Verify immutable published v4.6.1 updates
+on:
+  push:
+    branches: ['verification/published-461']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-published-461
+  cancel-in-progress: false
+jobs:
+  actual-published-channel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: verifier
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v4.6.1
+          path: released
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: released/go.mod
+          cache: false
+      - name: Download immutable public assets without changing releases
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json,urllib.request,pathlib,subprocess,os,hashlib,concurrent.futures
+          repo=os.environ['GITHUB_REPOSITORY'];release=json.load(urllib.request.urlopen('https://api.github.com/repos/'+repo+'/releases/tags/v4.6.1'))
+          assert not release['draft'] and not release['prerelease'] and release['tag_name']=='v4.6.1'
+          source=subprocess.check_output(['git','-C','released','rev-parse','HEAD'],text=True).strip()
+          assert source=='074e9c0e80ecd06411ee702b3bf9e8ca49b8fc29'
+          assets=pathlib.Path('assets');assets.mkdir()
+          def get(a):
+            assert pathlib.Path(a['name']).name==a['name']
+            p=assets/a['name'];urllib.request.urlretrieve(a['browser_download_url'],p)
+            with p.open('rb') as f:actual=hashlib.file_digest(f,'sha256').hexdigest()
+            assert p.stat().st_size==a['size'] and a['digest']=='sha256:'+actual
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:list(pool.map(get,release['assets']))
+          with open(os.environ['GITHUB_ENV'],'a') as f:f.write('RELEASED_SOURCE='+source+'\n')
+          PY
+      - name: Exact released source and real historical/coordinated application update
+        working-directory: released
+        shell: bash
+        run: GITHUB_SHA="$RELEASED_SOURCE" python ../verifier/scripts/test-published-automatic-update.py --assets ../assets --version 4.6.1 --tag v4.6.1 --out ../verification
+      - uses: actions/upload-artifact@v4
+        with:
+          name: immutable-v461-published-update-verification
+          path: verification/VERIFICATION.json
+          if-no-files-found: error
