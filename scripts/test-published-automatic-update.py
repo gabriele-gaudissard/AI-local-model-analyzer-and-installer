@@ -16,7 +16,8 @@ source=assets/('LocalAI-v'+a.version+'-source.zip')
 tracked={}
 for line in subprocess.check_output(['git','ls-tree','-r','HEAD'],text=True).splitlines():
  metadata,name=line.split('\t',1);mode,kind,sha=metadata.split()
- if kind=='blob':tracked[name]=sha
+ # Match the documented source export: historical downloadable binaries are excluded.
+ if kind=='blob' and not name.startswith('downloads/'):tracked[name]=sha
 with zipfile.ZipFile(source) as z:
  assert len(z.namelist())==len(set(z.namelist())) and set(z.namelist())==set(tracked),'Source archive differs from released tree'
  for name,sha in tracked.items():
@@ -73,6 +74,7 @@ try:
  urllib.request.urlretrieve('https://github.com/'+os.environ['GITHUB_REPOSITORY']+'/releases/download/v4.6/LocalAI-Linux-x64',previous)
  assert digest(previous)==old_hash;previous.chmod(0o700)
  stage=host/'.localai-update-published';stage.mkdir();shutil.copy2(previous,stage/'updater');shutil.copy2(assets/'LocalAI-Linux-x64',stage/'new')
+ (stage/'new').chmod(0o700) # Raw release downloads do not carry Unix executable bits.
  expected=manifest['Assets']['linux-amd64']['Hash']
  (stage/'request.json').write_text(json.dumps({'Target':str(previous),'OldHash':old_hash,'NewHash':expected,'Version':a.tag,'Size':(stage/'new').stat().st_size,'Chat':True}))
  c=launch(stage/'updater',['--apply-update']);assert c.wait(timeout=30)==0
@@ -92,7 +94,7 @@ try:
  launch(chat,['--chat']);roles.add('chat');wait_for(lambda:api('chat','instance').get('ok'))
  state_dir=data/'automatic-updates/linux-amd64'
  state=wait_for(lambda:(lambda x:x if x.get('Phase')=='prepared-restart-required' else None)(json.loads((state_dir/'check.json').read_text())),240)
- assert state['AvailableVersion']==a.version and (state_dir/'current.json').read_text()==expected
+ assert state['AvailableVersion'].removeprefix('v')==a.version and (state_dir/'current.json').read_text()==expected
  assert digest(state_dir/expected/'candidate')==expected and len(list(state_dir.glob('*/candidate')))==1
  assert digest(analyzer)==old_hash and digest(chat)==old_hash
  quit_role('analyzer');launch(analyzer,['--web-advisor']);roles.add('analyzer');wait_for(lambda:api('analyzer','instance').get('ok'))

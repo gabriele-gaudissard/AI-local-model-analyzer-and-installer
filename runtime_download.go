@@ -60,6 +60,7 @@ func downloadVerifiedOnce(ctx context.Context, url, path, hash string, size int6
 		}
 		return nil
 	}
+	if e := preflightDownloadStorage(path,size); e != nil { return e }
 	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
 		return e
 	}

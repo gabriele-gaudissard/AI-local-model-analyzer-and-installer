@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/base64"
 	"encoding/json"
+ "errors"
 	"fmt"
 	"io"
 	"net"
@@ -44,7 +45,7 @@ type session struct {
 }
 
 func jsonOut(w http.ResponseWriter,v any){if m,ok:=v.(map[string]any);ok{if raw,ok:=m["error"].(string);ok{if detail,exists:=m["technical"].(string);!exists||detail==""{m["technical"]=raw};m["error"]=localizedError(raw)}};w.Header().Set("Content-Type","application/json");_ = json.NewEncoder(w).Encode(v)}
-func problem(w http.ResponseWriter,e error){w.Header().Set("Content-Type","application/json");w.WriteHeader(400);jsonOut(w,map[string]any{"error":e.Error()})}
+func problem(w http.ResponseWriter,e error){w.Header().Set("Content-Type","application/json");w.WriteHeader(400);payload:=map[string]any{"error":e.Error()};var failure *storageFailure;if errors.As(e,&failure){payload["code"]=failure.Code;payload["storage"]=failure.Storage;payload["required"]=failure.Required;payload["largestFile"]=failure.LargestFile;if failure.Cause!=nil{payload["technical"]=failure.Cause.Error()}};jsonOut(w,payload)}
 func decode(w http.ResponseWriter,r *http.Request,v any)error{return json.NewDecoder(http.MaxBytesReader(w,r.Body,2<<20)).Decode(v)}
 func validInput(a analysisInput)bool{
 	return a.Available>=0&&a.Available<=a.RAM&&a.RAM>=2&&a.RAM<=4096&&a.VRAM>=0&&a.VRAM<=1024&&a.Disk>0&&a.Disk<=100000&&a.Cores>=1&&a.Cores<=1024&&(!a.Integrated||a.VRAM==0)&&(a.Kind=="Standard"||a.Kind=="Uncensored")&&contains([]string{"Daily use","Coding","Research / reasoning","Creative writing"},a.Use)&&contains([]string{"Balanced","Speed","Capability"},a.Priority)
@@ -157,7 +158,7 @@ func webMain(chatOnly bool){
 		modelName=cfg.Model
 		var m transferMeter;var largest int64;var digest string
 		if !installed(ctx){
- if isPortable(){free,fs,e:=portableDisk(portableRoot);if e!=nil||free<uint64(candidate.Size*(1<<30)*1.15)||strings.EqualFold(fs,"FAT32"){send(map[string]any{"error":"Insufficient portable storage or unsupported filesystem"});return}}
+ if isPortable(){file,e:=resolveLlamaCandidateFile(ctx,candidate);if e!=nil{send(map[string]any{"error":e.Error()});return};if _,e=preflightStorage(portableRoot,uint64(candidate.Size*(1<<30)*1.15),uint64(file.Size),true);e!=nil{send(storageErrorEvent(e));return}}
 			send(map[string]any{"status":"Rechecking selected GGUF metadata..."})
 			if e:=recheckCandidate(ctx,candidate);e!=nil{send(map[string]any{"error":e.Error()});return}
 			e:=pullResilient(ctx,func(p PullEvent){

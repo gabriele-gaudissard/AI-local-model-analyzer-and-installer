@@ -4,6 +4,7 @@ type migrationProgress struct{Schema int;Files map[string]string}
 func migrateResumableFile(ctx context.Context,source,target,expected string,report func(int64))error{
  sourceHash,e:=fullDigest(ctx,source);if e!=nil{return e};if sourceHash!=expected{return fmt.Errorf("Migration source changed")}
  if st,e:=os.Lstat(target);e==nil{if !st.Mode().IsRegular(){return fmt.Errorf("Invalid migration destination")};hash,e:=fullDigest(ctx,target);if e!=nil||hash!=expected{return fmt.Errorf("Migration destination conflicts with source")};report(st.Size());return nil}else if !os.IsNotExist(e){return e}
+ sourceInfo,e:=os.Stat(source);if e!=nil{return e};if e=preflightTransferStorage(target,sourceInfo.Size(),".localai-partial");e!=nil{return e}
  if e=os.MkdirAll(filepath.Dir(target),0700);e!=nil{return e}
  partial:=target+".localai-partial";if st,e:=os.Lstat(partial);e==nil&&!st.Mode().IsRegular(){return fmt.Errorf("Invalid migration partial file")}
  in,e:=os.Open(source);if e!=nil{return e};defer in.Close();st,e:=in.Stat();if e!=nil{return e}

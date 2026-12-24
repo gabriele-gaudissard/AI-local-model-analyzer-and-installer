@@ -11,8 +11,11 @@ func registerPortablePreflight(mux *http.ServeMux,s *session){
  var a struct{Destination,Tag string;Migration migrationRequest;InstallSelected,AcceptedExperimental bool;Index int};if e:=decode(w,r,&a);e!=nil{problem(w,e);return};if !a.AcceptedExperimental{problem(w,fmt.Errorf("Portable experimental notice must be accepted"));return}
  if !filepath.IsAbs(a.Destination){problem(w,fmt.Errorf("Select an absolute portable directory"));return};st,e:=os.Stat(a.Destination);if e!=nil||!st.IsDir(){problem(w,fmt.Errorf("Select an existing portable directory"));return}
  files,e:=collectMigration(a.Migration);if e!=nil{problem(w,e);return};need:=int64(512<<20)+migrationSize(files);if backendName()=="ollama"{p,e:=runtimeArchive();if e!=nil{problem(w,e);return};need=p.Size*4+migrationSize(files)}
- if a.InstallSelected{s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();problem(w,fmt.Errorf("Select a live-verified candidate."));return};need+=int64(s.candidates[a.Index].Size*(1<<30)*1.15);s.Unlock()}
- free,fs,e:=portableDisk(a.Destination);if e!=nil{problem(w,e);return};if strings.EqualFold(fs,"FAT32")||strings.EqualFold(fs,"vfat"){problem(w,fmt.Errorf("Insufficient portable storage or unsupported filesystem"));return};if free<uint64(need){problem(w,fmt.Errorf("Insufficient portable storage or unsupported filesystem"));return}
- probe,e:=os.CreateTemp(a.Destination,".localai-write-check-");if e!=nil{problem(w,e);return};probe.Close();os.Remove(probe.Name());if fs==""{fs="unknown"};jsonOut(w,map[string]any{"Required":need,"Available":free,"Filesystem":fs,"Files":len(files)})
+ var selected Candidate
+ if a.InstallSelected{s.Lock();if a.Index<0||a.Index>=len(s.candidates)||!s.candidates[a.Index].Verified||s.candidates[a.Index].Tag()!=a.Tag{s.Unlock();problem(w,fmt.Errorf("Select a live-verified candidate."));return};selected=s.candidates[a.Index];need+=int64(selected.Size*(1<<30)*1.15);s.Unlock()}
+ largest:=largestMigrationFile(files)
+ if a.InstallSelected{f,e:=resolveLlamaCandidateFile(r.Context(),selected);if e!=nil{problem(w,e);return};if uint64(f.Size)>largest{largest=uint64(f.Size)}}
+ info,e:=preflightStorage(a.Destination,uint64(need),largest,true);if e!=nil{problem(w,e);return}
+ jsonOut(w,map[string]any{"Required":need,"Available":info.Available,"TotalCapacity":info.Total,"Filesystem":info.Filesystem,"LargestFile":largest,"FileSizeLimit":info.MaximumFileSize,"Warning":info.Warning,"Files":len(files)})
  })
 }
