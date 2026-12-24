@@ -892,6 +892,12 @@ func main() {
 	}
 	layout()
 	show.Call(window, 5)
+	// Historical updater/language relays set STARTF_USESHOWWINDOW to hidden.
+	// Their first ShowWindow overrides SW_SHOW. These explicit UI relaunches
+	// need a subsequent call so upgrading the original helper stays visible.
+	if contains(os.Args, "--skip-update") || contains(os.Args, "--update-restored") {
+		show.Call(window, 5)
+	}
 	update.Call(window)
 	timer.Call(window, 1, 350, 0)
 	stopUpdates:=startAutomaticUpdateWorker(appDir());defer stopUpdates()

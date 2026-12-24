@@ -211,6 +211,18 @@ function Test-NativeAutomaticRestart([string]$predecessor) {
         if (-not $updated.WaitForExit(20000)) { throw 'Updated native Analyzer retained its worker after close' }
         if (Test-Path $record) { throw 'Updated native Analyzer leaked its session record' }
         Add-Content -Path (Join-Path $script:out 'EVIDENCE.txt') -Value ('Native predecessor-version coordinator fixture to actual current binary; paired hash verification, native GUI return, real minute-timer check and controlled worker exit. Prepared metadata and user sentinel are synthetic. Source '+$env:GITHUB_SHA)
+
+        # Simulate the original helper's hidden STARTUPINFO on the real new GUI.
+        $legacyStart=[System.Diagnostics.ProcessStartInfo]::new()
+        $legacyStart.FileName=$target; $legacyStart.Arguments='--advisor --skip-update'
+        $legacyStart.UseShellExecute=$false; $legacyStart.CreateNoWindow=$true
+        $legacyStart.WindowStyle=[System.Diagnostics.ProcessWindowStyle]::Hidden
+        $updated=[System.Diagnostics.Process]::Start($legacyStart)
+        if (-not (Wait-Until { $script:hwnd=[NativeCapture]::Find($updated.Id,'LocalAIWindowsClass'); return $script:hwnd -ne [IntPtr]::Zero } 25)) { throw 'Legacy hidden startup suppressed the updated native interface' }
+        Save-Window 'native-windows-legacy-helper-relaunch.png'
+        [void][NativeCapture]::PostMessage($script:hwnd,0x10,[IntPtr]::Zero,[IntPtr]::Zero)
+        if (-not $updated.WaitForExit(20000)) { throw 'Legacy-style native relaunch did not close its worker' }
+        Add-Content -Path (Join-Path $script:out 'EVIDENCE.txt') -Value 'Actual native GUI also remained visible after simulated legacy hidden STARTUPINFO; this is a startup-flag simulation, not an original Windows executable upgrade.'
         Write-Host 'Native coordinated restart: paired executables, native GUI return, periodic worker and controlled exit passed.'
     } finally {
         if ($null -ne $updated -and -not $updated.HasExited) { Stop-Process -Id $updated.Id -Force -ErrorAction SilentlyContinue }

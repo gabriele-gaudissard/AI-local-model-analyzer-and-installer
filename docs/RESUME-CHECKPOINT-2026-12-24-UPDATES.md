@@ -48,3 +48,18 @@ No TASK FINITA claim is justified by this checkpoint.
 ## Documentation-only publication paths
 
 Root Markdown documentation edits are now excluded from push publication alongside README/docs, so a checklist or changelog wording correction does not try to reuse an immutable release tag. Code, workflow, release-config and schema changes still trigger the mandatory publisher. The root checklist now leads with the actual published four-platform source and preserves dated historical evidence. PR #7 separately corrects the main technical-audit introduction under docs/ without invoking the historical publisher.
+
+## Confirmed hidden-window defect
+
+Waiting25 seconds on af19d226 confirmed a live native process without a visible
+window, beyond the initial timing hypothesis. configureUpdateProcess set
+HideWindow=true for application GUI relaunches. This successor retains
+CREATE_NO_WINDOW for consoles but removes that GUI hiding flag. Known historical
+--skip-update/--update-restored relaunches also make a subsequent ShowWindow call
+so the original helper's hidden STARTUPINFO cannot suppress the new interface.
+The native test retains its visibility/periodic/exit assertions and additionally
+exercises a real GUI with simulated legacy hidden startup flags. These changes
+are not claimed verified until fresh CI passes.
+
+Microsoft behavior reference:
+https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-showwindow
