@@ -44,3 +44,7 @@ The post-publication job is separately rerunnable if needed without rerunning th
 6. Continue Apple Silicon approval and a subsequent immutable release when ready. First four-platform publication does not complete the task.
 
 No TASK FINITA claim is justified by this checkpoint.
+
+## Documentation-only publication paths
+
+Root Markdown documentation edits are now excluded from push publication alongside README/docs, so a checklist or changelog wording correction does not try to reuse an immutable release tag. Code, workflow, release-config and schema changes still trigger the mandatory publisher. The root checklist now leads with the actual published four-platform source and preserves dated historical evidence. PR #7 separately corrects the main technical-audit introduction under docs/ without invoking the historical publisher.
