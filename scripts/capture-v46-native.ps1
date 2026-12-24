@@ -163,3 +163,58 @@ try {
  if (-not (Wait-Until { -not (Test-Path $recordPath) } 15)) { throw 'Web Analyzer handoff did not release its role after exit' }
  Write-Host 'Verified native/browser duplicate prevention, controlled portable handoff and web shutdown.' 
 } finally { if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue } }
+
+# A real native restart using a predecessor-version build of this coordinator.
+# Prepared metadata is synthetic; downloaded stable-channel acceptance is separate.
+function Test-NativeAutomaticRestart([string]$predecessor) {
+    $beforeLocal=$env:LOCALAPPDATA; $beforeActions=$env:GITHUB_ACTIONS
+    $fixture=Join-Path $env:RUNNER_TEMP 'native-coordinated-restart'
+    $env:LOCALAPPDATA=Join-Path $fixture 'PC-data'
+    $root=Join-Path $env:LOCALAPPDATA 'LocalAI-Universal'
+    $target=Join-Path $fixture 'Analyzer.exe'; $chat=Join-Path $root 'LocalAI.exe'
+    New-Item -ItemType Directory -Force $root | Out-Null
+    Copy-Item -LiteralPath $predecessor -Destination $target
+    Copy-Item -LiteralPath $predecessor -Destination $chat
+    [IO.File]::WriteAllText((Join-Path $root 'analyzer-path.txt'),$target)
+    [IO.File]::WriteAllText((Join-Path $root 'native-update-sentinel.txt'),'existing user data preserved')
+    $hash=(Get-FileHash -LiteralPath $script:exe -Algorithm SHA256).Hash.ToLowerInvariant()
+    $size=(Get-Item -LiteralPath $script:exe).Length
+    $dir=Join-Path $root ('automatic-updates/windows-amd64/'+$hash)
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    Copy-Item -LiteralPath $script:exe -Destination (Join-Path $dir 'candidate')
+    $ready=@{Schema=1;Version='4.6.1';Asset='LocalAI-Windows-x64.exe';Hash=$hash;Size=$size;SourceCommit=$env:GITHUB_SHA;Phase='prepared';Manual=$false}
+    $manifest=@{Version='4.6.1';Channel='stable';SourceCommit=$env:GITHUB_SHA;MemorySchema=4;MemoryDeletionSchema=2;ConversationSchema=1;ConfigSchema=1;UpdateProtocol=1;Assets=@{'windows-amd64'=@{Asset=$ready.Asset;Hash=$hash;Size=$size}}}
+    [IO.File]::WriteAllText((Join-Path $dir 'state.json'),($ready|ConvertTo-Json))
+    [IO.File]::WriteAllText((Join-Path $dir 'manifest.json'),($manifest|ConvertTo-Json -Depth 6))
+    [IO.File]::WriteAllText((Join-Path $root 'automatic-updates/windows-amd64/current.json'),$hash)
+    $env:GITHUB_ACTIONS='false'
+    $updated=$null
+    try {
+        $relay=Start-Process -FilePath $target -ArgumentList '--advisor' -PassThru
+        if (-not $relay.WaitForExit(30000)) { throw 'Native update relay did not exit' }
+        $record=Join-Path $root 'sessions/analyzer.json'
+        if (-not (Wait-Until { try { $script:nativeRestart=Get-Content -Raw $record|ConvertFrom-Json; return $script:nativeRestart.NativePID -gt 0 } catch{return $false} } 45)) { throw 'Updated Analyzer did not return to native Windows interface' }
+        $updated=Get-Process -Id $script:nativeRestart.NativePID
+        if ((Get-Content -Raw (Join-Path $dir 'standard-state.json')|ConvertFrom-Json).Phase -ne 'committed') { throw 'Native update did not commit' }
+        if (Test-Path (Join-Path $root 'automatic-updates/windows-amd64/standard-active.json')) { throw 'Native maintenance marker leaked' }
+        foreach ($file in @($target,$chat)) { if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash) { throw 'Analyzer/Chat pair differs after native update' } }
+        $script:hwnd=[NativeCapture]::Find($updated.Id,'LocalAIWindowsClass')
+        if ($script:hwnd -eq [IntPtr]::Zero) { throw 'Native Analyzer window missing after commit' }
+        Save-Window 'native-windows-after-coordinated-update.png'
+        $check=Join-Path $root 'automatic-updates/windows-amd64/check.json'
+        $schedule=Get-Content -Raw $check|ConvertFrom-Json
+        $schedule.Phase='committed';$schedule.NextAttempt=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()-1
+        [IO.File]::WriteAllText($check,($schedule|ConvertTo-Json))
+        if (-not (Wait-Until { try { return (Get-Content -Raw $check|ConvertFrom-Json).Phase -ne 'committed' }catch{return $false} } 85)) { throw 'Native Analyzer lost periodic checks after update relaunch' }
+        if ((Get-Content -Raw (Join-Path $root 'native-update-sentinel.txt')) -ne 'existing user data preserved') { throw 'Native update lost user data' }
+        [void][NativeCapture]::PostMessage($script:hwnd,0x10,[IntPtr]::Zero,[IntPtr]::Zero)
+        if (-not $updated.WaitForExit(20000)) { throw 'Updated native Analyzer retained its worker after close' }
+        if (Test-Path $record) { throw 'Updated native Analyzer leaked its session record' }
+        Add-Content -Path (Join-Path $script:out 'EVIDENCE.txt') -Value ('Native predecessor-version coordinator fixture to actual current binary; paired hash verification, native GUI return, real minute-timer check and controlled worker exit. Prepared metadata and user sentinel are synthetic. Source '+$env:GITHUB_SHA)
+        Write-Host 'Native coordinated restart: paired executables, native GUI return, periodic worker and controlled exit passed.'
+    } finally {
+        if ($null -ne $updated -and -not $updated.HasExited) { Stop-Process -Id $updated.Id -Force -ErrorAction SilentlyContinue }
+        $env:LOCALAPPDATA=$beforeLocal; $env:GITHUB_ACTIONS=$beforeActions
+    }
+}
+if ($args.Count -ge 3) { Test-NativeAutomaticRestart (Resolve-Path $args[2]).Path }

@@ -61,7 +61,8 @@ jobs:
         shell: pwsh
         run: |
           go build -ldflags '-X main.edition=universal -H windowsgui' -o localai-native.exe .
-          powershell -NoProfile -File ./scripts/capture-v46-native.ps1 ./localai-native.exe "$env:RUNNER_TEMP/native-screenshots"
+          go build -ldflags '-X main.edition=universal -X main.appVersion=4.6.0 -H windowsgui' -o localai-native-predecessor.exe .
+          powershell -NoProfile -File ./scripts/capture-v46-native.ps1 ./localai-native.exe "$env:RUNNER_TEMP/native-screenshots" ./localai-native-predecessor.exe
           if ($LASTEXITCODE -ne 0) { throw "Native UI acceptance failed" }
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'

@@ -97,3 +97,13 @@ Check/download defaults are enabled, application occurs on a later safe launch
 when both roles have closed. Users can defer that restart. Offline launches keep
 working with existing models; metadata checks report a recoverable network error,
 and a fully prepared verified update can activate without downloading again.
+
+The ecaf47c Windows run found a test-fixture error: Windows correctly refuses to
+unlink the held scheduling lock, so deleting its complete directory did not
+simulate removable-media loss there. The successor removes the portable identity
+marker during the probe and asserts that no identity or prepared state is recreated,
+while preserving user data. This is a portable-availability simulation, not physical
+USB removal. Native Windows acceptance additionally exercises an actual paired
+update from a predecessor-version coordinator fixture, returns to the real native
+Analyzer and waits for the production periodic timer. Internal --skip-update flags
+skip startup activation, not policy-controlled periodic checks in a live interface.

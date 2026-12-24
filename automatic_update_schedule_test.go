@@ -63,18 +63,27 @@ func TestAutomaticUpdatePreparationIsNotReportedInstalled(t *testing.T) {
 	}
 }
 
-func TestAutomaticUpdateOfflineAndDisconnectedDoNotClaimInstallation(t *testing.T) {
-	for _, disconnected := range []bool{false, true} {
-		t.Run(map[bool]string{false: "offline", true: "disconnected"}[disconnected], func(t *testing.T) {
+func TestAutomaticUpdateOfflineAndUnavailableMarkerDoNotClaimInstallation(t *testing.T) {
+	for _, unavailable := range []bool{false, true} {
+		t.Run(map[bool]string{false: "offline", true: "unavailable-portable-identity"}[unavailable], func(t *testing.T) {
 			root := filepath.Join(t.TempDir(), "installation")
 			if e := os.Mkdir(root, 0700); e != nil {
 				t.Fatal(e)
 			}
+			beforeRoot, beforeID := portableRoot, portableIdentity
+			defer func() { portableRoot, portableIdentity = beforeRoot, beforeID }()
+			if unavailable {
+				portableRoot, portableIdentity = root, "1234567890abcdef1234567890abcdef"
+				raw, _ := json.Marshal(portableManifest{1, portableIdentity})
+				if e := os.WriteFile(filepath.Join(root, portableMarker), raw, 0600); e != nil {
+					t.Fatal(e)
+				}
+			}
 			sentinel := filepath.Join(root, "preferences.json")
 			os.WriteFile(sentinel, []byte("preserved"), 0600)
 			probe := func(context.Context) (*updateInfo, error) {
-				if disconnected {
-					if e := os.RemoveAll(root); e != nil {
+				if unavailable {
+					if e := os.Remove(filepath.Join(root, portableMarker)); e != nil {
 						t.Fatal(e)
 					}
 				}
@@ -88,19 +97,19 @@ func TestAutomaticUpdateOfflineAndDisconnectedDoNotClaimInstallation(t *testing.
 			if e == nil || called {
 				t.Fatal("failed check was reported as prepared/installed", e, called)
 			}
-			if disconnected {
-				if _, e := os.Stat(root); !os.IsNotExist(e) {
-					t.Fatal("removed storage was recreated", e)
+			if unavailable {
+				if _, e := os.Stat(filepath.Join(root, portableMarker)); !os.IsNotExist(e) {
+					t.Fatal("unavailable portable identity was recreated", e)
 				}
-				return
-			}
-			state, e := readAutomaticUpdateStatus(root)
-			if e != nil || state.Phase != "error" || state.NextAttempt <= state.LastAttempt {
-				t.Fatal(state, e)
+			} else {
+				state, e := readAutomaticUpdateStatus(root)
+				if e != nil || state.Phase != "error" || state.NextAttempt <= state.LastAttempt {
+					t.Fatal(state, e)
+				}
 			}
 			b, e := os.ReadFile(sentinel)
 			if e != nil || string(b) != "preserved" {
-				t.Fatal("offline check modified existing data", e)
+				t.Fatal("failed check modified existing data", e)
 			}
 		})
 	}

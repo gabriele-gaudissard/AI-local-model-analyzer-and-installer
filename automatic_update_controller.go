@@ -15,7 +15,9 @@ import (
 // shutdown releases storage; it never creates an updater service.
 func startAutomaticUpdateWorker(root string) func() {
 	trial := portableTrialID() != "" || standardTrialHash() != ""
-	if bootstrapRoot != "" || os.Getenv("GITHUB_ACTIONS") == "true" || !trial && skipAutoUpdate() {
+	// --skip-update is an internal startup-activation bypass used by legacy and
+	// native relaunches. Saved policy controls periodic checks in the live session.
+	if bootstrapRoot != "" || os.Getenv("GITHUB_ACTIONS") == "true" || !trial && contains(os.Args, "--no-browser") {
 		return func() {}
 	}
 	if isPortable() {
