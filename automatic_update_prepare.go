@@ -1,0 +1,99 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+)
+
+// A prepared download is not an installed update. Activation and paired health
+// verification are deliberately separate from this installation-wide stage.
+type preparedAutomaticUpdate struct {
+	Schema                                    int
+	Version, Asset, Hash, SourceCommit, Phase string
+	Size                                      int64
+}
+
+func prepareAutomaticUpdate(ctx context.Context, root string, u *updateInfo) (preparedAutomaticUpdate, error) {
+	var ready preparedAutomaticUpdate
+	policy, e := readAutomaticUpdatePolicy(root)
+	if e != nil {
+		return ready, e
+	}
+	if !policy.Enabled || !policy.Download {
+		return ready, fmt.Errorf("Automatic update downloads are disabled")
+	}
+	st, e := os.Lstat(root)
+	if e != nil {
+		return ready, e
+	}
+	if !st.IsDir() {
+		return ready, fmt.Errorf("Update storage is unavailable")
+	}
+	if isPortable() {
+		if e = verifyPortablePresence(); e != nil {
+			return ready, e
+		}
+	}
+	if u == nil || canonicalVersion(u.Tag) != canonicalVersion(u.Version) || !newer(u.Version, appVersion) || u.Asset != updateAsset() || u.Size < 1 || u.Size > maxUpdateSize || !hashPattern.MatchString(u.Hash) {
+		return ready, fmt.Errorf("Invalid automatic update metadata")
+	}
+	gate, e := lockStorage(ctx, filepath.Join(root, "automatic-update.lock"))
+	if e != nil {
+		return ready, e
+	}
+	defer gate.Close()
+	free, _, e := portableDisk(root)
+	if e != nil {
+		return ready, e
+	}
+	if free < uint64(u.Size)+64<<20 {
+		return ready, fmt.Errorf("Insufficient storage for update preparation")
+	}
+	raw, e := updateRead(ctx, updateURL(u.Tag, "UPDATE-MANIFEST.json"), 1<<20)
+	if e != nil {
+		return ready, e
+	}
+	m, e := checkPortableUpdateCompatibility(raw, u.Version)
+	if e != nil {
+		return ready, e
+	}
+	var provenance struct{ Channel, SourceCommit string }
+	if json.Unmarshal(raw, &provenance) != nil || provenance.Channel != "stable" || len(provenance.SourceCommit) != 40 {
+		return ready, fmt.Errorf("Update is not an approved stable artifact")
+	}
+	for _, c := range provenance.SourceCommit {
+		if !((c >= 'a' && c <= 'f') || (c >= '0' && c <= '9')) {
+			return ready, fmt.Errorf("Invalid update source commit")
+		}
+	}
+	asset := m.Assets[platformKey()]
+	if asset.Hash != u.Hash || asset.Size != u.Size {
+		return ready, fmt.Errorf("Update manifest and release checksums disagree")
+	}
+	dir := filepath.Join(root, "automatic-updates", u.Hash)
+	if e = os.MkdirAll(dir, 0700); e != nil {
+		return ready, e
+	}
+	path := filepath.Join(dir, "candidate")
+	if e = downloadVerified(ctx, updateURL(u.Tag, u.Asset), path, u.Hash, u.Size, func(int64, int64) {}); e != nil {
+		return ready, e
+	}
+	if !isAppBinary(path) {
+		return ready, fmt.Errorf("Prepared update is not the expected application")
+	}
+	if e = os.Chmod(path, 0700); e != nil {
+		return ready, e
+	}
+	ready = preparedAutomaticUpdate{1, canonicalVersion(u.Version), u.Asset, u.Hash, provenance.SourceCommit, "prepared", u.Size}
+	raw, e = json.Marshal(ready)
+	if e != nil {
+		return preparedAutomaticUpdate{}, e
+	}
+	if e = atomicWrite(filepath.Join(dir, "state.json"), raw); e != nil {
+		return preparedAutomaticUpdate{}, e
+	}
+	return ready, nil
+}
