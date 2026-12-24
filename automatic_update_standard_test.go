@@ -32,7 +32,7 @@ func TestStandardUpdateNativePairedRollback(t *testing.T) {
 	beforeEdition := edition
 	edition = "universal"
 	defer func() { edition = beforeEdition }()
-	for _, mode := range []string{"success", "failed-health", "interrupted-recovery"} {
+	for _, mode := range []string{"success", "failed-health", "failed-chat-metadata", "interrupted-recovery", "normal-analyzer-restart", "normal-chat-restart"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("LOCALAPPDATA", t.TempDir())
 			root := appDir()
@@ -41,6 +41,11 @@ func TestStandardUpdateNativePairedRollback(t *testing.T) {
 			chat := chatExecutable()
 			for _, p := range []string{analyzer, chat} {
 				if e := copyVerified(context.Background(), oldBin, p, func(int64) {}); e != nil {
+					t.Fatal(e)
+				}
+			}
+			if mode == "failed-chat-metadata" {
+				if e := os.MkdirAll(chat+".version", 0700); e != nil {
 					t.Fatal(e)
 				}
 			}
@@ -54,11 +59,11 @@ func TestStandardUpdateNativePairedRollback(t *testing.T) {
 			dir := standardUpdateDir(hash)
 			os.MkdirAll(dir, 0700)
 			copyVerified(context.Background(), newBin, filepath.Join(dir, "candidate"), func(int64) {})
-			ready := preparedAutomaticUpdate{1, version, updateAsset(), hash, strings.Repeat("a", 40), "prepared", st.Size()}
+			ready := preparedAutomaticUpdate{1, version, updateAsset(), hash, strings.Repeat("a", 40), "prepared", st.Size(), false}
 			b, _ := json.Marshal(ready)
 			atomicWrite(filepath.Join(dir, "state.json"), b)
-			atomicWrite(filepath.Join(root, "automatic-updates", "current.json"), []byte(hash))
-			manifest := portableUpdateManifest{Version: version, MemorySchema: memorySchema, ConversationSchema: conversationSchema, ConfigSchema: profileSchema}
+			atomicWrite(automaticUpdateIndexPath(root), []byte(hash))
+			manifest := portableUpdateManifest{Version: version, MemorySchema: memorySchema, ConversationSchema: conversationSchema, ConfigSchema: profileSchema, UpdateProtocol: 1, MemoryDeletionSchema: 2}
 			manifest.Assets = map[string]struct {
 				Asset, Hash string
 				Size        int64
@@ -81,8 +86,64 @@ func TestStandardUpdateNativePairedRollback(t *testing.T) {
 			if e := saveStandardUpdate(state); e != nil {
 				t.Fatal(e)
 			}
-			atomicWrite(standardUpdateActive(), []byte(hash))
-			if mode == "interrupted-recovery" {
+			normal := strings.HasPrefix(mode, "normal-")
+			if !normal {
+				atomicWrite(standardUpdateActive(), []byte(hash))
+			}
+			if normal && runtime.GOOS != "linux" {
+				t.Skip("normal-launch relay currently exercised on Linux; other native UI paths require their own acceptance")
+			}
+			if normal {
+				t.Setenv("GITHUB_ACTIONS", "false")
+				stub := t.TempDir()
+				if e := os.WriteFile(filepath.Join(stub, "xdg-open"), []byte("#!/bin/sh\nexit 0\n"), 0700); e != nil {
+					t.Fatal(e)
+				}
+				t.Setenv("PATH", stub+string(os.PathListSeparator)+os.Getenv("PATH"))
+				atomicWrite(filepath.Join(root, "analyzer-path.txt"), []byte(analyzer))
+				if mode == "normal-analyzer-restart" {
+					peer := exec.Command(chat, "--chat", "--no-browser", "--skip-update")
+					if e := peer.Start(); e != nil {
+						t.Fatal(e)
+					}
+					t.Cleanup(func() { _ = peer.Process.Kill() })
+					waitStandardRole(t, root, "chat")
+					first := exec.Command(analyzer, "--web-advisor")
+					if e := first.Start(); e != nil {
+						t.Fatal(e)
+					}
+					t.Cleanup(func() { _ = first.Process.Kill() })
+					waitStandardRole(t, root, "analyzer")
+					if h, _ := fileDigest(analyzer); h != oldHash {
+						t.Fatal("live peer was updated")
+					}
+					quitStandardRole(t, root, "analyzer")
+					quitStandardRole(t, root, "chat")
+					first.Wait()
+					peer.Wait()
+				}
+				target, args := analyzer, []string{"--web-advisor"}
+				if mode == "normal-chat-restart" {
+					target, args = chat, []string{"--chat"}
+				}
+				launchCtx, stopLaunch := context.WithTimeout(context.Background(), 30*time.Second)
+				defer stopLaunch()
+				launch := exec.CommandContext(launchCtx, target, args...)
+				if out, e := launch.CombinedOutput(); e != nil {
+					t.Fatalf("normal launch relay: %v %s", e, out)
+				}
+				deadline := time.Now().Add(45 * time.Second)
+				for time.Now().Before(deadline) {
+					current, e := readStandardUpdate(hash)
+					if e == nil && current.Phase == "committed" {
+						break
+					}
+					if e == nil && current.Phase == "rolled-back" {
+						t.Fatal(current.Error)
+					}
+					time.Sleep(50 * time.Millisecond)
+				}
+			} else if mode == "interrupted-recovery" {
 				for i, p := range state.Targets {
 					copyVerified(context.Background(), p.Path, filepath.Join(dir, fmtPrevious(i)), func(int64) {})
 				}
@@ -110,7 +171,7 @@ func TestStandardUpdateNativePairedRollback(t *testing.T) {
 				t.Fatal(e)
 			}
 			expected, expectedHash := "rolled-back", oldHash
-			if mode == "success" {
+			if mode == "success" || normal {
 				expected, expectedHash = "committed", hash
 			}
 			if state.Phase != expected {
@@ -130,8 +191,12 @@ func TestStandardUpdateNativePairedRollback(t *testing.T) {
 			if blocked, e := store.forgotten(record); e != nil || !blocked {
 				t.Fatal("forgetting control lost", e)
 			}
-			if mode == "success" {
-				b, e := os.ReadFile(filepath.Join(root, "sessions", "analyzer.json"))
+			if mode == "success" || normal {
+				role := "analyzer"
+				if mode == "normal-chat-restart" {
+					role = "chat"
+				}
+				b, e := os.ReadFile(filepath.Join(root, "sessions", role+".json"))
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -157,12 +222,12 @@ func TestStandardUpdateNativePairedRollback(t *testing.T) {
 				resp.Body.Close()
 				deadline := time.Now().Add(35 * time.Second)
 				for time.Now().Before(deadline) {
-					if _, e = os.Stat(filepath.Join(root, "sessions", "analyzer.json")); os.IsNotExist(e) {
+					if _, e = os.Stat(filepath.Join(root, "sessions", role+".json")); os.IsNotExist(e) {
 						break
 					}
 					time.Sleep(50 * time.Millisecond)
 				}
-				if _, e = os.Stat(filepath.Join(root, "sessions", "analyzer.json")); !os.IsNotExist(e) {
+				if _, e = os.Stat(filepath.Join(root, "sessions", role+".json")); !os.IsNotExist(e) {
 					t.Fatal("updated process retained its session after controlled quit", e)
 				}
 			}
@@ -175,4 +240,40 @@ func fmtPrevious(i int) string {
 		return "previous-0"
 	}
 	return "previous-1"
+}
+
+func waitStandardRole(t *testing.T, root, role string) instanceInfo {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		b, e := os.ReadFile(filepath.Join(root, "sessions", role+".json"))
+		var info instanceInfo
+		if e == nil && json.Unmarshal(b, &info) == nil && instanceURLPattern.MatchString(info.URL) {
+			req, _ := http.NewRequest("POST", info.URL+"api/instance", nil)
+			req.Header.Set("X-LocalAI-Token", info.Token)
+			if response, e := localClient.Do(req); e == nil {
+				response.Body.Close()
+				if response.StatusCode == 200 {
+					return info
+				}
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("interface role did not become ready", role)
+	return instanceInfo{}
+}
+func quitStandardRole(t *testing.T, root, role string) {
+	t.Helper()
+	info := waitStandardRole(t, root, role)
+	req, _ := http.NewRequest("POST", info.URL+"api/quit", strings.NewReader(`{"CancelActive":true}`))
+	req.Header.Set("X-LocalAI-Token", info.Token)
+	response, e := localClient.Do(req)
+	if e != nil {
+		t.Fatal(e)
+	}
+	response.Body.Close()
+	if response.StatusCode != 200 {
+		t.Fatal("controlled exit failed", response.StatusCode)
+	}
 }

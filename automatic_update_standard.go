@@ -22,9 +22,11 @@ type standardUpdateState struct {
 	Chat                               bool
 }
 
-func standardUpdateDir(hash string) string { return filepath.Join(appDir(), "automatic-updates", hash) }
+func standardUpdateDir(hash string) string {
+	return filepath.Join(automaticUpdatePlatformDir(appDir()), hash)
+}
 func standardUpdateActive() string {
-	return filepath.Join(appDir(), "automatic-updates", "standard-active.json")
+	return filepath.Join(automaticUpdatePlatformDir(appDir()), "standard-active.json")
 }
 func saveStandardUpdate(s standardUpdateState) error {
 	b, _ := json.Marshal(s)
@@ -35,12 +37,15 @@ func readStandardUpdate(hash string) (standardUpdateState, error) {
 	if !hashPattern.MatchString(hash) {
 		return s, fmt.Errorf("Invalid Standard update reference")
 	}
-	b, e := os.ReadFile(filepath.Join(standardUpdateDir(hash), "standard-state.json"))
+	b, e := readUpdateJournal(filepath.Join(standardUpdateDir(hash), "standard-state.json"), 16<<20)
 	if e != nil {
 		return s, e
 	}
 	if len(b) > 16<<20 || json.Unmarshal(b, &s) != nil || s.Schema != 1 || s.Hash != hash || canonicalVersion(s.Version) == "" || len(s.Targets) < 1 || len(s.Targets) > 2 || !conversationID.MatchString(s.Token) {
 		return s, fmt.Errorf("Invalid Standard update state")
+	}
+	if !contains([]string{"prepared", "snapshotting", "snapshot-ready", "replacing", "trial", "committed", "rolled-back"}, s.Phase) {
+		return s, fmt.Errorf("Unsupported Standard update phase")
 	}
 	seen := map[string]bool{}
 	for _, p := range s.Targets {
@@ -445,12 +450,13 @@ func runStandardUpdate(hash string, recovery bool) error {
 	}
 	if st, e := os.Stat(chatExecutable()); e == nil && st.Mode().IsRegular() {
 		if e = recordChatVersion(chatExecutable(), s.Version); e != nil {
+			cause := e
 			_ = trial.Process.Kill()
 			sessions, e = waitUpdateSessions(ctx)
 			if e != nil {
 				return e
 			}
-			return rollback(e)
+			return rollback(cause)
 		}
 	}
 	s.Phase = "committed"
@@ -518,11 +524,14 @@ func handleStandardAutomaticUpdate() bool {
 		return false
 	}
 	p, e := readAutomaticUpdatePolicy(appDir())
-	if e != nil || !p.Enabled || p.Apply != "restart" {
+	if e != nil {
 		return false
 	}
 	ready, _, e := readPreparedAutomaticUpdate(appDir())
 	if e != nil || !newer(ready.Version, appVersion) {
+		return false
+	}
+	if !ready.Manual && (!p.Enabled || p.Apply != "restart") {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -550,16 +559,23 @@ func handleStandardAutomaticUpdate() bool {
 			f.Close()
 		}
 	}()
+	if e = launchStandardActivation(ctx, ready, chatLaunchMode()); e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		return true
+	}
+	return true
+}
+
+func launchStandardActivation(ctx context.Context, ready preparedAutomaticUpdate, chat bool) error {
 	targets, e := standardUpdateTargets()
 	if e != nil {
-		fmt.Fprintln(os.Stderr, e)
-		return false
+		return e
 	}
 	token, e := newConversationID()
 	if e != nil {
-		return false
+		return e
 	}
-	s := standardUpdateState{Schema: 1, Version: ready.Version, Hash: ready.Hash, Phase: "prepared", Token: token, Targets: targets, Chat: chatLaunchMode()}
+	s := standardUpdateState{Schema: 1, Version: ready.Version, Hash: ready.Hash, Phase: "prepared", Token: token, Targets: targets, Chat: chat}
 	dir := standardUpdateDir(ready.Hash)
 	helper := filepath.Join(dir, "updater")
 	if strings.HasSuffix(updateAsset(), ".exe") {
@@ -567,25 +583,23 @@ func handleStandardAutomaticUpdate() bool {
 	}
 	self, e := os.Executable()
 	if e != nil {
-		return false
+		return e
 	}
 	if e = copyVerified(ctx, self, helper, func(int64) {}); e != nil {
-		return false
+		return e
 	}
 	if e = saveStandardUpdate(s); e != nil {
-		return false
+		return e
 	}
 	if e = atomicWrite(standardUpdateActive(), []byte(ready.Hash)); e != nil {
-		return false
+		return e
 	}
 	c := exec.Command(helper, "--standard-apply-update", ready.Hash)
 	configureUpdateProcess(c)
 	if e = c.Start(); e != nil {
-		fmt.Fprintln(os.Stderr, e)
-		return true
+		return e
 	}
-	_ = c.Process.Release()
-	return true
+	return c.Process.Release()
 }
 
 // Used by the authenticated server middleware while the data snapshot is held.

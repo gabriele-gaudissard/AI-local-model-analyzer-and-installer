@@ -9,6 +9,7 @@ const conversationSchema=1
 type portableUpdateManifest struct{
  Version string
  MemorySchema,ConversationSchema,ConfigSchema int
+ UpdateProtocol,MemoryDeletionSchema int
  Assets map[string]struct{Asset,Hash string;Size int64}
 }
 type updateSnapshotFile struct{Path,Hash string;Mode uint32;Size int64}
@@ -23,13 +24,13 @@ func portableUpdateDir(id string)string{return filepath.Join(portableRoot,"updat
 func updateStatePath(id string)string{return filepath.Join(portableUpdateDir(id),"state.json")}
 func savePortableUpdate(s portableUpdateState)error{raw,_:=json.MarshalIndent(s,"","  ");return atomicWrite(updateStatePath(s.ID),raw)}
 func readPortableUpdate(id string)(portableUpdateState,error){
- var s portableUpdateState;if !conversationID.MatchString(id){return s,fmt.Errorf("Invalid portable update ID")};raw,e:=os.ReadFile(updateStatePath(id));if e!=nil{return s,e}
+ var s portableUpdateState;if !conversationID.MatchString(id){return s,fmt.Errorf("Invalid portable update ID")};raw,e:=readUpdateJournal(updateStatePath(id),16<<20);if e!=nil{return s,e}
  if len(raw)>16<<20||json.Unmarshal(raw,&s)!=nil||s.Schema!=1||s.ID!=id||s.InstallationID!=portableIdentity||s.MemorySchema!=memorySchema||s.ConversationSchema!=conversationSchema||s.Target!=filepath.ToSlash(relativePortableExecutable())||!hashPattern.MatchString(s.OldHash)||!hashPattern.MatchString(s.NewHash){return s,fmt.Errorf("Invalid portable update state")};return s,nil
 }
 func relativePortableExecutable()string{p,_:=filepath.Rel(portableRoot,portableExecutable(portableRoot));return p}
 func excludedSnapshotPath(rel string)bool{
  first:=strings.Split(filepath.ToSlash(rel),"/")[0]
- return contains([]string{"runtime","gguf","downloads","cache","temp","logs","sessions"},first)||strings.HasSuffix(rel,".lock")
+ return contains([]string{"runtime","gguf","downloads","cache","temp","logs","sessions","automatic-updates"},first)||strings.HasSuffix(rel,".lock")
 }
 func snapshotPortableData(ctx context.Context,s *portableUpdateState)error{
  data:=filepath.Join(portableRoot,"data");stage:=filepath.Join(portableUpdateDir(s.ID),"snapshot")

@@ -120,7 +120,7 @@ func TestPortableUpdateNativeRoundTrip(t *testing.T) {
 					t.Fatal(e)
 				}
 				u := &updateInfo{Version: version, Tag: "v" + version, Asset: updateAsset(), Hash: newHash, Size: int64(len(b))}
-				manifest := map[string]any{"Version": version, "MemorySchema": memorySchema, "ConversationSchema": conversationSchema, "ConfigSchema": profileSchema, "Channel": "stable", "SourceCommit": strings.Repeat("a", 40), "Assets": map[string]any{platformKey(): map[string]any{"Asset": u.Asset, "Hash": newHash, "Size": u.Size}}}
+				manifest := map[string]any{"Version": version, "MemorySchema": memorySchema, "ConversationSchema": conversationSchema, "ConfigSchema": profileSchema, "UpdateProtocol": 1, "MemoryDeletionSchema": 2, "Channel": "stable", "SourceCommit": strings.Repeat("a", 40), "Assets": map[string]any{platformKey(): map[string]any{"Asset": u.Asset, "Hash": newHash, "Size": u.Size}}}
 				raw, _ := json.Marshal(manifest)
 				originalClient, originalTransport := updateClient, http.DefaultTransport
 				transport := updateMetadataTransport(func(r *http.Request) (*http.Response, error) {

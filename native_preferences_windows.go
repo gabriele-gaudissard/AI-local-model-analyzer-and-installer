@@ -43,7 +43,7 @@ func nativeUpdateTick(){
  if hUpdate!=0{active(hUpdate,idle&&!busy);if busy{if staged{changedText(hUpdate,"Downloading update...")}else{changedText(hUpdate,"Checking for updates...")}}else{changedText(hUpdate,"Check for updates")}}
  if busy&&idle&&staged{if wizardMode{for _,h:=range []uintptr{wDetect,wAnalyze,wInstall,wInstallSelected,wChoice}{active(h,false)}}else if modeChat{active(hSend,false);active(hNew,false)};return}
  if !ready||!idle{return}
- if staged{if e==nil{destroy.Call(window);return};dialog("Update failed.\n"+e.Error(),0x30);return}
+ if staged{if e==nil{destroy.Call(window);return};if e==errUpdatePrepared{dialog(translateUI(errUpdatePrepared.Error()),0x40);return};dialog("Update failed.\n"+e.Error(),0x30);return}
  if e!=nil{if manual{dialog("Update check failed.\n"+e.Error(),0x30)};return}
  if u==nil{if manual{dialog("You have the latest version.",0x40)};return}
  if dialog("Update available: "+u.Version+"\r\nInstall update and restart?\r\nCurrent conversation and analysis will be closed.",0x24)!=6{return}

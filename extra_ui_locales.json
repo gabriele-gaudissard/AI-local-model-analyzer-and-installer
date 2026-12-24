@@ -1246,5 +1246,29 @@
     "zh": "设置适用于本次安装的分析器和聊天。",
     "ja": "設定はこの環境のアナライザーとチャットに共通です。",
     "hi": "सेटिंग इस स्थापना के एनालाइज़र और चैट पर लागू होती हैं।"
+  },
+  "Update prepared. Close both applications and restart to install it.": {
+    "en": "Update prepared. Close both applications and restart to install it.",
+    "it": "Aggiornamento preparato. Chiudi entrambe le applicazioni e riavvia per installarlo.",
+    "es": "Actualización preparada. Cierra ambas aplicaciones y reinicia para instalarla.",
+    "fr": "Mise à jour préparée. Fermez les deux applications et redémarrez pour l’installer.",
+    "de": "Update vorbereitet. Schließen Sie beide Anwendungen und starten Sie zur Installation neu.",
+    "pt": "Atualização preparada. Feche os dois aplicativos e reinicie para instalar.",
+    "ru": "Обновление подготовлено. Закройте оба приложения и перезапустите для установки.",
+    "zh": "更新已准备。请关闭两个应用并重新启动以安装。",
+    "ja": "更新の準備ができました。両方のアプリを閉じ、再起動してインストールしてください。",
+    "hi": "अपडेट तैयार है। दोनों ऐप बंद करें और स्थापित करने के लिए पुनः शुरू करें।"
+  },
+  "Update failed. Previous version restored.": {
+    "en": "Update failed. Previous version restored.",
+    "it": "Aggiornamento non riuscito. Versione precedente ripristinata.",
+    "es": "La actualización falló. Se restauró la versión anterior.",
+    "fr": "La mise à jour a échoué. Version précédente restaurée.",
+    "de": "Update fehlgeschlagen. Vorherige Version wiederhergestellt.",
+    "pt": "A atualização falhou. Versão anterior restaurada.",
+    "ru": "Обновление не удалось. Предыдущая версия восстановлена.",
+    "zh": "更新失败。已恢复以前的版本。",
+    "ja": "更新に失敗しました。以前のバージョンを復元しました。",
+    "hi": "अपडेट विफल हुआ। पिछला संस्करण बहाल कर दिया गया।"
   }
 }

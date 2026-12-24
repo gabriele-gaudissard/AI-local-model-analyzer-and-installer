@@ -31,7 +31,7 @@ import importlib.util
 _crt_spec=importlib.util.spec_from_file_location('windows_crt',source/'scripts/windows-crt.py')
 _crt=importlib.util.module_from_spec(_crt_spec);_crt_spec.loader.exec_module(_crt)
 windows_crt_files=_crt.prepare(cache)
-manifest={'Version':a.version,'SourceCommit':os.environ.get('GITHUB_SHA','development'),'MemorySchema':4,'ConversationSchema':1,'ConfigSchema':1,'Channel':'stable' if a.stable_only else 'development','Assets':{}}
+manifest={'Version':a.version,'SourceCommit':os.environ.get('GITHUB_SHA','development'),'MemorySchema':4,'MemoryDeletionSchema':2,'UpdateProtocol':1,'ConversationSchema':1,'ConfigSchema':1,'Channel':'stable' if a.stable_only else 'development','Assets':{}}
 staging=out/'package-staging';staging.mkdir(exist_ok=True)
 for platform,(label,asset,hash_,size) in variants.items():
  binary=binaries/('LocalAI-'+platform)

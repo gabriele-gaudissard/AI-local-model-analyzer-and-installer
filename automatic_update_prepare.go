@@ -14,15 +14,20 @@ type preparedAutomaticUpdate struct {
 	Schema                                    int
 	Version, Asset, Hash, SourceCommit, Phase string
 	Size                                      int64
+	Manual                                    bool
 }
 
 func prepareAutomaticUpdate(ctx context.Context, root string, u *updateInfo) (preparedAutomaticUpdate, error) {
+	return prepareVerifiedUpdate(ctx, root, u, false)
+}
+
+func prepareVerifiedUpdate(ctx context.Context, root string, u *updateInfo, manual bool) (preparedAutomaticUpdate, error) {
 	var ready preparedAutomaticUpdate
 	policy, e := readAutomaticUpdatePolicy(root)
 	if e != nil {
 		return ready, e
 	}
-	if !policy.Enabled || !policy.Download {
+	if !manual && (!policy.Enabled || !policy.Download) {
 		return ready, fmt.Errorf("Automatic update downloads are disabled")
 	}
 	st, e := os.Lstat(root)
@@ -60,6 +65,9 @@ func prepareAutomaticUpdate(ctx context.Context, root string, u *updateInfo) (pr
 	if e != nil {
 		return ready, e
 	}
+	if m.UpdateProtocol != 1 || m.MemoryDeletionSchema != 2 {
+		return ready, fmt.Errorf("Update application protocol or deletion controls are incompatible")
+	}
 	var provenance struct{ Channel, SourceCommit string }
 	if json.Unmarshal(raw, &provenance) != nil || provenance.Channel != "stable" || len(provenance.SourceCommit) != 40 {
 		return ready, fmt.Errorf("Update is not an approved stable artifact")
@@ -73,10 +81,10 @@ func prepareAutomaticUpdate(ctx context.Context, root string, u *updateInfo) (pr
 	if asset.Hash != u.Hash || asset.Size != u.Size {
 		return ready, fmt.Errorf("Update manifest and release checksums disagree")
 	}
-	dir := filepath.Join(root, "automatic-updates", u.Hash)
-	if _, e = os.Lstat(filepath.Join(dir, "blocked.json")); e == nil {
+	dir := filepath.Join(automaticUpdatePlatformDir(root), u.Hash)
+	if _, e = os.Lstat(filepath.Join(dir, "blocked.json")); e == nil && !manual {
 		return ready, fmt.Errorf("This update previously failed startup verification; manual recovery is required")
-	} else if !os.IsNotExist(e) {
+	} else if e != nil && !os.IsNotExist(e) {
 		return ready, e
 	}
 	if e = os.MkdirAll(dir, 0700); e != nil {
@@ -92,7 +100,7 @@ func prepareAutomaticUpdate(ctx context.Context, root string, u *updateInfo) (pr
 	if e = os.Chmod(path, 0700); e != nil {
 		return ready, e
 	}
-	ready = preparedAutomaticUpdate{1, canonicalVersion(u.Version), u.Asset, u.Hash, provenance.SourceCommit, "prepared", u.Size}
+	ready = preparedAutomaticUpdate{1, canonicalVersion(u.Version), u.Asset, u.Hash, provenance.SourceCommit, "prepared", u.Size, manual}
 	raw, e = json.Marshal(ready)
 	if e != nil {
 		return preparedAutomaticUpdate{}, e
@@ -103,7 +111,20 @@ func prepareAutomaticUpdate(ctx context.Context, root string, u *updateInfo) (pr
 	if e = atomicWrite(filepath.Join(dir, "manifest.json"), manifestForPreparedUpdate(m, provenance.Channel, provenance.SourceCommit)); e != nil {
 		return preparedAutomaticUpdate{}, e
 	}
-	if e = atomicWrite(filepath.Join(root, "automatic-updates", "current.json"), []byte(u.Hash)); e != nil {
+	if manual {
+		blocked := filepath.Join(dir, "blocked.json")
+		if b, e := readUpdatePolicyBytes(blocked); e == nil {
+			if e = atomicWrite(blocked+".previous", b); e != nil {
+				return ready, e
+			}
+			if e = os.Remove(blocked); e != nil {
+				return ready, e
+			}
+		} else if !os.IsNotExist(e) {
+			return ready, e
+		}
+	}
+	if e = atomicWrite(automaticUpdateIndexPath(root), []byte(u.Hash)); e != nil {
 		return preparedAutomaticUpdate{}, e
 	}
 	return ready, nil

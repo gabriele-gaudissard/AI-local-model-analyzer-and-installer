@@ -13,7 +13,7 @@ import (
 
 func readPreparedAutomaticUpdate(root string) (preparedAutomaticUpdate, string, error) {
 	var p preparedAutomaticUpdate
-	b, e := readUpdatePolicyBytes(filepath.Join(root, "automatic-updates", "current.json"))
+	b, e := readUpdatePolicyBytes(automaticUpdateIndexPath(root))
 	if e != nil {
 		return p, "", e
 	}
@@ -21,7 +21,12 @@ func readPreparedAutomaticUpdate(root string) (preparedAutomaticUpdate, string, 
 	if !hashPattern.MatchString(hash) {
 		return p, "", fmt.Errorf("Invalid prepared update reference")
 	}
-	dir := filepath.Join(root, "automatic-updates", hash)
+	dir := filepath.Join(automaticUpdatePlatformDir(root), hash)
+	if _, e = os.Lstat(filepath.Join(dir, "blocked.json")); e == nil {
+		return p, "", fmt.Errorf("This update previously failed startup verification; manual recovery is required")
+	} else if !os.IsNotExist(e) {
+		return p, "", e
+	}
 	b, e = readUpdatePolicyBytes(filepath.Join(dir, "state.json"))
 	if e != nil {
 		return p, "", e
@@ -36,6 +41,9 @@ func readPreparedAutomaticUpdate(root string) (preparedAutomaticUpdate, string, 
 	m, e := checkPortableUpdateCompatibility(b, p.Version)
 	if e != nil {
 		return p, "", e
+	}
+	if m.UpdateProtocol != 1 || m.MemoryDeletionSchema != 2 {
+		return p, "", fmt.Errorf("Prepared update application protocol is incompatible")
 	}
 	var provenance struct{ Channel, SourceCommit string }
 	if json.Unmarshal(b, &provenance) != nil || provenance.Channel != "stable" || provenance.SourceCommit != p.SourceCommit {
@@ -165,7 +173,7 @@ func handleAutomaticPortableRestart() bool {
 }
 
 func recordAutomaticActivation(root, hash, phase, detail string) error {
-	index := filepath.Join(root, "automatic-updates", "current.json")
+	index := automaticUpdateIndexPath(root)
 	b, e := readUpdatePolicyBytes(index)
 	if os.IsNotExist(e) {
 		return nil
@@ -176,7 +184,7 @@ func recordAutomaticActivation(root, hash, phase, detail string) error {
 	if string(b) != hash {
 		return nil
 	}
-	dir := filepath.Join(root, "automatic-updates", hash)
+	dir := filepath.Join(automaticUpdatePlatformDir(root), hash)
 	if phase == "rolled-back" {
 		raw, _ := json.Marshal(struct {
 			Schema int
@@ -185,6 +193,38 @@ func recordAutomaticActivation(root, hash, phase, detail string) error {
 		if e = atomicWrite(filepath.Join(dir, "blocked.json"), raw); e != nil {
 			return e
 		}
+	}
+	b, e = readUpdatePolicyBytes(filepath.Join(dir, "state.json"))
+	if e != nil {
+		return e
+	}
+	var cached preparedAutomaticUpdate
+	if json.Unmarshal(b, &cached) != nil || cached.Hash != hash {
+		return fmt.Errorf("Prepared activation metadata changed")
+	}
+	cached.Phase = phase
+	raw, _ := json.Marshal(cached)
+	if e = atomicWrite(filepath.Join(dir, "state.json"), raw); e != nil {
+		return e
+	}
+	state, e := readAutomaticUpdateStatus(root)
+	if e != nil {
+		return e
+	}
+	state.Phase = phase
+	state.Error = detail
+	if phase == "committed" {
+		policy, e := readAutomaticUpdatePolicy(root)
+		if e != nil {
+			return e
+		}
+		state.LastAttempt = time.Now().Unix()
+		state.NextAttempt = time.Now().Add(time.Duration(policy.IntervalMinutes) * time.Minute).Unix()
+		state.AvailableVersion = ""
+	}
+	raw, _ = json.Marshal(state)
+	if e = atomicWrite(automaticUpdateStatusPath(root), raw); e != nil {
+		return e
 	}
 	// Retain the verified candidate and diagnostics for an explicit recovery.
 	return os.Remove(index)

@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 )
 
 // The worker belongs to the interface process. Stop joins it before application
 // shutdown releases storage; it never creates an updater service.
 func startAutomaticUpdateWorker(root string) func() {
-	if skipAutoUpdate() || bootstrapRoot != "" || portableTrialID() != "" || standardTrialHash() != "" {
+	trial := portableTrialID() != "" || standardTrialHash() != ""
+	if bootstrapRoot != "" || os.Getenv("GITHUB_ACTIONS") == "true" || !trial && skipAutoUpdate() {
 		return func() {}
 	}
 	if isPortable() {
@@ -25,16 +27,51 @@ func startAutomaticUpdateWorker(root string) func() {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	go func() { defer close(done); runAutomaticUpdateChecks(ctx, root, checkUpdate, prepareAutomaticUpdate) }()
+	go func() {
+		defer close(done)
+		if trial {
+			// The health trial becomes the live interface. Internal --skip-update
+			// must not disable its periodic checks for the rest of that session.
+			tick := time.NewTicker(100 * time.Millisecond)
+			defer tick.Stop()
+			for {
+				committed := false
+				if id := portableTrialID(); id != "" {
+					s, e := readPortableUpdate(id)
+					committed = e == nil && s.Phase == "committed"
+					if committed {
+						_, activeError := os.Lstat(filepath.Join(portableRoot, "updates", "active.json"))
+						committed = os.IsNotExist(activeError)
+					}
+				} else {
+					s, e := readStandardUpdate(standardTrialHash())
+					committed = e == nil && s.Phase == "committed"
+					if committed {
+						_, activeError := os.Lstat(standardUpdateActive())
+						committed = os.IsNotExist(activeError)
+					}
+				}
+				if committed {
+					break
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-tick.C:
+				}
+			}
+		}
+		runAutomaticUpdateChecks(ctx, root, checkUpdate, prepareAutomaticUpdate)
+	}()
 	var once sync.Once
 	return func() { once.Do(func() { cancel(); <-done }) }
 }
 
 func readAutomaticUpdateStatus(root string) (automaticUpdateCheckState, error) {
 	s := automaticUpdateCheckState{Schema: 1, Phase: "idle"}
-	b, e := readUpdatePolicyBytes(filepath.Join(root, "automatic-update-check.json"))
+	b, e := readUpdatePolicyBytes(automaticUpdateStatusPath(root))
 	if os.IsNotExist(e) {
-		return s, nil
+		return preparedUpdateStatus(root, s), nil
 	}
 	if e != nil {
 		return s, e
@@ -42,7 +79,24 @@ func readAutomaticUpdateStatus(root string) (automaticUpdateCheckState, error) {
 	if json.Unmarshal(b, &s) != nil || s.Schema != 1 {
 		return s, fmt.Errorf("Invalid automatic update status")
 	}
-	return s, nil
+	return preparedUpdateStatus(root, s), nil
+}
+
+func preparedUpdateStatus(root string, s automaticUpdateCheckState) automaticUpdateCheckState {
+	b, e := readUpdatePolicyBytes(automaticUpdateIndexPath(root))
+	if e != nil || !hashPattern.MatchString(string(b)) {
+		return s
+	}
+	b, e = readUpdatePolicyBytes(filepath.Join(automaticUpdatePlatformDir(root), string(b), "state.json"))
+	if e != nil {
+		return s
+	}
+	var p preparedAutomaticUpdate
+	if json.Unmarshal(b, &p) == nil && p.Schema == 1 && p.Phase == "prepared" && newer(p.Version, appVersion) {
+		s.Phase = "prepared-restart-required"
+		s.AvailableVersion = p.Version
+	}
+	return s
 }
 
 func registerAutomaticUpdates(mux *http.ServeMux, s *session, root string) {

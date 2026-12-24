@@ -78,7 +78,7 @@ async function checkForUpdate(manual){
  try{const u=await json('update/check');if(!u.available){$('updateStatus').textContent=manual?tr('You have the latest version.'):'';return}
  $('updateStatus').textContent=tr('Update available')+': '+u.version;
  if(!confirm(tr('Update available')+': '+u.version+'\n'+tr('Install update and restart?')+'\n'+tr('Current conversation and analysis will be closed.')))return;
- $('updateStatus').textContent=tr('Downloading update...');await json('update/apply',{Chat:chatOnly});$('updateStatus').textContent=tr('Restarting to install update...');
+ $('updateStatus').textContent=tr('Downloading update...');const applied=await json('update/apply',{Chat:chatOnly});$('updateStatus').textContent=tr(applied.prepared?'Update prepared. Close both applications and restart to install it.':'Restarting to install update...');
  }catch(e){$('updateStatus').textContent=manual?tr('Update check failed.')+' '+e.message:''}
  finally{setBusy(false)}
 }
@@ -120,7 +120,7 @@ $('prepareBackend').onclick=async()=>{if(busy)return;setBusy(true);try{await eve
 init();
 
 let automaticPolicy=null;
-async function loadAutomaticUpdateSettings(){try{const v=await json('update/settings');automaticPolicy=v.Policy;$('automaticUpdateEnabled').checked=v.Policy.Enabled;$('automaticUpdateDownload').checked=v.Policy.Download;let text=tr('Installed version')+': '+v.InstalledVersion;if(v.State.Phase==='prepared-restart-required')text+=' · '+tr('Update prepared; installation is pending');else if(v.State.Phase==='checking')text+=' · '+tr('Checking for updates...');else if(v.State.Phase==='downloading')text+=' · '+tr('Downloading update...');else if(v.State.Phase==='error')text+=' · '+tr('Update check failed.');$('automaticUpdateState').textContent=text}catch(e){$('automaticUpdateState').textContent=tr('Update status unavailable')}}
+async function loadAutomaticUpdateSettings(){try{const v=await json('update/settings');automaticPolicy=v.Policy;$('automaticUpdateEnabled').checked=v.Policy.Enabled;$('automaticUpdateDownload').checked=v.Policy.Download;let text=tr('Installed version')+': '+v.InstalledVersion;if(v.State.AvailableVersion)text+=' · '+tr('Update available')+': '+v.State.AvailableVersion;if(v.State.Phase==='prepared-restart-required')text+=' · '+tr('Update prepared; installation is pending');else if(v.State.Phase==='checking')text+=' · '+tr('Checking for updates...');else if(v.State.Phase==='downloading')text+=' · '+tr('Downloading update...');else if(v.State.Phase==='rolled-back')text+=' · '+tr('Update failed. Previous version restored.');else if(v.State.Phase==='error')text+=' · '+tr('Update check failed.');$('automaticUpdateState').textContent=text}catch(e){$('automaticUpdateState').textContent=tr('Update status unavailable')}}
 $('automaticUpdateSettings').ontoggle=()=>{if($('automaticUpdateSettings').open)loadAutomaticUpdateSettings()};
 $('automaticUpdateSave').onclick=async()=>{if(!automaticPolicy||busy)return;const b=$('automaticUpdateSave');b.disabled=true;try{const v=await json('update/settings',{Policy:{...automaticPolicy,Enabled:$('automaticUpdateEnabled').checked,Download:$('automaticUpdateDownload').checked}});automaticPolicy=v.Policy;$('automaticUpdateState').textContent=tr('Update settings saved')}catch(e){$('automaticUpdateState').textContent=e.message}finally{b.disabled=busy}};
 </script></body></html>

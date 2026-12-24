@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -54,7 +53,7 @@ func TestAutomaticUpdatePreparationIsNotReportedInstalled(t *testing.T) {
 	if e := automaticUpdateCheckOnce(context.Background(), root, time.Now(), probe, prepare); e != nil {
 		t.Fatal(e)
 	}
-	b, _ := os.ReadFile(filepath.Join(root, "automatic-update-check.json"))
+	b, _ := os.ReadFile(automaticUpdateStatusPath(root))
 	var state automaticUpdateCheckState
 	json.Unmarshal(b, &state)
 	if state.Phase != "prepared-restart-required" {

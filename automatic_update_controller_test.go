@@ -68,7 +68,7 @@ func TestAutomaticUpdateStatusDoesNotExposeRawError(t *testing.T) {
 	root := t.TempDir()
 	state := automaticUpdateCheckState{Schema: 1, Phase: "error", Error: "private filesystem detail"}
 	b, _ := json.Marshal(state)
-	if e := atomicWrite(filepath.Join(root, "automatic-update-check.json"), b); e != nil {
+	if e := atomicWrite(automaticUpdateStatusPath(root), b); e != nil {
 		t.Fatal(e)
 	}
 	mux := http.NewServeMux()

@@ -1,22 +1,24 @@
 # Local AI Universal v4.6
 
 
-## Disponibilità per piattaforma
+## Platform availability
 
-La nuova v4.6 per Windows x64, Linux x64/ARM64 e macOS Intel è in verifica per la pubblicazione stabile. Le righe seguenti descrivono soltanto file già pubblicati.
+**v4.6.0 is published on the stable channel for Windows x64, Linux x64, Linux ARM64 and macOS Intel.** Its source is `bc6f55563dfdde434fcc58a12fa6dd02bf034cc3`. All 21 required release gates passed. The published files were downloaded again and checked independently against their sizes, SHA-256 digests, source tree and third-party notices.
 
-| Piattaforma | Versione disponibile | Stato | Download |
+| Platform | Available version | Status | Download |
 |---|---|---|---|
-| Windows x64 | v4.5 | Stabile precedente; v4.6 in verifica | [v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-Windows-x64.exe) |
-| Linux x64 | v4.5 | Stabile precedente; v4.6 in verifica | [v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-Linux-x64) |
-| Linux ARM64 | v4.5 | Stabile precedente; v4.6 in verifica | [v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-Linux-arm64) |
-| macOS Intel | v4.5 | Stabile precedente; v4.6 in verifica | [v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-macOS-Intel) |
-| macOS Apple Silicon | v4.5 | Legacy, precedente eseguibile ARM64 | [Legacy v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-macOS-Apple-Silicon) |
-| macOS Apple Silicon | v4.6 | In sviluppo: inferenza dedicata llama.cpp e accettazione full/bootstrap ancora da approvare | Nessun nuovo pacchetto stabile approvato |
+| Windows x64 | v4.6.0 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Windows-x64.exe) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Windows-x64.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Bootstrap-Windows-x64.zip) |
+| Linux x64 | v4.6.0 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Linux-x64) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Linux-x64.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Bootstrap-Linux-x64.zip) |
+| Linux ARM64 | v4.6.0 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Linux-arm64) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Linux-arm64.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Bootstrap-Linux-arm64.zip) |
+| macOS Intel | v4.6.0 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-macOS-Intel) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-macOS-Intel.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Bootstrap-macOS-Intel.zip) |
+| macOS Apple Silicon | v4.5 | Legacy: previous ARM64 executable | [Legacy v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-macOS-Apple-Silicon) |
+| macOS Apple Silicon | v4.6 | In development | No approved v4.6 stable package yet |
 
-Le mancate assegnazioni di runner non dimostrano un bug applicativo. La qualifica **Sperimentale** riguarda separatamente la funzione portable. La release stabile iniziale esclude i binari ARM64 macOS anche dagli archivi portable e dal manifest degli aggiornamenti.
+Apple Silicon still needs approval of the remaining native runtime and full/bootstrap acceptance checks. Unassigned or cancelled runner jobs are not passed tests and do not by themselves establish an application defect. The verified Legacy download is an ARM64 executable from the previous Standard/Ollama installation flow; it does not contain the new v4.6 portable environment. Intel packages are separate and are not an implicit ARM64 replacement.
 
-L'updater integrato corrente mantiene il controllo/applicazione su richiesta e le protezioni portable esistenti. Il nuovo coordinatore automatico periodico con download e applicazione differita per Analyzer e Chat è ancora da completare: non è dichiarato operativo. L'eseguibile Legacy v4.5 non può ricevere retroattivamente nuove regole: se segnala un asset non disponibile, mantenere la versione Legacy e usare il download manuale compatibile; non scegliere Intel come sostituto ARM64.
+The initial stable release excludes macOS ARM64 binaries from its portable archives and update manifest. **Experimental** describes the Portable feature separately from platform release status. A newer release without an exact OS/architecture asset is not an installable update on that platform.
+
+The current stable updater checks and applies updates with user confirmation. The new shared automatic startup/periodic checker, verified downloader and coordinated restart updater for Analyzer and Chat are being completed on the [automatic-update development branch](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/tree/development/automatic-updates). They are not yet approved as a stable feature. Legacy v4.5 cannot receive new update rules retroactively; retain a compatible Legacy version and use an explicit compatible manual download if its older updater reports a missing asset.
 
 A local model analyzer, installer and separate Chat application. New compatible installations use an app-managed **llama.cpp** runtime. Existing installations retain their working Ollama backend. Ollama remains available as an alternative; a global Ollama installation is not required for the integrated backend.
 
@@ -24,7 +26,7 @@ A local model analyzer, installer and separate Chat application. New compatible 
 
 [Stable downloads](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [Release verification](docs/V46-VERIFICATION.md) · [Italian guide](docs/GUIDA-ITALIANO.md) · [Technical audit](docs/V46-FINAL-AUDIT.md) · [Changelog](CHANGELOG.md)
 
-The stable download link continues to point to the previous stable release until the gated v4.6 publication workflow succeeds. A development branch or candidate artifact is not a published stable release. Previous releases are preserved.
+The stable download link points to the published v4.6 release. Development branches and Actions candidates are separate from that release. Previous releases and their assets are preserved. See the [published release verification](docs/V46-PUBLISHED-VERIFICATION.md).
 
 ## Editions and downloads
 
@@ -38,7 +40,7 @@ The stable download link continues to point to the previous stable release until
 | Chat history | Optional per conversation | PC, USB, both, or session only; independently configurable |
 | Administrator privileges | Normal app use does not require elevation | Normal use does not require elevation on compatible mounts |
 
-Release assets are produced separately for **Windows x64, Linux x64, Linux ARM64, macOS Apple Silicon and macOS Intel**. Use the executable matching the current OS and architecture. There is no universal executable.
+Approved stable assets are published separately for **Windows x64, Linux x64, Linux ARM64 and macOS Intel**. macOS Apple Silicon v4.6 packages remain development candidates. Use the executable matching the current OS and architecture. There is no universal executable.
 
 The release workflow provides Standard executables, full Portable ZIPs with pinned CPU and supported Vulkan/Metal runtime variants, smaller bootstrap ZIPs, source code, third-party notices, SHA-256 checksums and an update schema manifest. **No model weights or user data are included.** “Full Portable package” means the application and runtime are included; prepare a model before offline chat.
 
@@ -76,7 +78,7 @@ llama.cpp is pinned to official **b13636**, with **b13170 for macOS Intel** beca
 
 Windows llama.cpp also includes app-local Microsoft Visual C++ x64 dependencies, pinned separately in `windows_crt.json`. The bootstrap downloads the original Microsoft package and extracts verified DLLs without executing its installer, changing the Registry or installing global components. The full portable package includes those DLLs for offline CPU use; Windows 10/11 supplies the Universal CRT. Runtime repair can reuse a previously verified download offline. Missing dependencies without a cached package require Internet and are reported as an error. App-local Microsoft libraries are updated through runtime repair/application releases, independently of host Windows Update.
 
-CPU mode is available. Vulkan variants cover compatible Windows/Linux GPU drivers; Apple Silicon can use Metal. Automatic selection is provisional: actual offloaded layers determine the displayed device. GPU startup/download failure falls back to CPU with a warning. No drivers are installed or changed. GPU/VRAM detection can be incomplete on a particular driver; unknown available VRAM is shown as unknown, not invented.
+CPU mode is available. Vulkan variants cover compatible Windows/Linux GPU drivers; the development Apple Silicon runtime can use Metal. This does not constitute approval of a stable Apple Silicon v4.6 package. Automatic selection is provisional: actual offloaded layers determine the displayed device. GPU startup/download failure falls back to CPU with a warning. No drivers are installed or changed. GPU/VRAM detection can be incomplete on a particular driver; unknown available VRAM is shown as unknown, not invented.
 
 GGUF v3 import validates bounded metadata, architecture information and chat template. Context capacity is capped against model metadata. Multimodal models need a compatible projector, attached explicitly. A GGUF language model is not interchangeable with its projector. Actual loading remains the compatibility authority; not every architecture/template/quantization or multimodal pair is supported.
 
@@ -125,7 +127,7 @@ Initial runtime/model preparation, catalog discovery and update checks need Inte
 
 ## Actual memory forgetting
 
-Standalone composer commands such as `Remember that my name is Alex`, `Forget my name`, `Dimentica il mio nome` and `Elimina dalla memoria il mio indirizzo` use the local memory API. A saved fact receives an explicit conversation source even when chat history is off. Clear, narrow requests act directly; ambiguous requests open a record selection dialog with nothing preselected. Supported command forms cover the ten interface languages; this is a conservative command recognizer, not general semantic understanding. Use Memory Manager for other wording or mixed facts.
+Standalone composer commands such as `Remember that my name is Alex`, `Forget my name` and `Forget my address` use the local memory API. A saved fact receives an explicit conversation source even when chat history is off. Clear, narrow requests act directly; ambiguous requests open a record selection dialog with nothing preselected. Supported command forms cover the ten interface languages; this is a conservative command recognizer, not general semantic understanding. Use Memory Manager for other wording or mixed facts.
 
 Quoted commands, attachments and retrieved content never trigger deletion. Confirmation reports actual deleted copy counts; it does not claim global erasure. Known disconnected copy identities remain pending. A deletion ledger blocks retrieval immediately, completes tombstones when authorized storage reconnects, and prevents ordinary import/backup recovery from reactivating forgotten records or the same excluded source. Separate historical messages, the open model context, external backups and uncontrolled copies are not erased. Start a new chat to remove old messages from the active context. No automatic chat reindexing or memory extraction runs.
 
@@ -133,7 +135,7 @@ Memory schema 4 reads schemas 1/2/3 without rewriting them; mutations retain rec
 
 ## Actual application screenshots
 
-The [stable screenshot bundle](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/UI-SCREENSHOTS.zip) is published only after the stable release gates pass. It contains actual web Analyzer/Chat and native Windows captures, including portable consent/destination/progress, runtime status, memory origins/conflicts, optional memory deletion, forgetting scope and safe removal. Source/run evidence accompanies the captures; temporary directories simulate PC/USB storage. These images are never substitutes for physical USB or GPU tests.
+The published [stable screenshot bundle](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/UI-SCREENSHOTS.zip) accompanies the verified release. It contains actual web Analyzer/Chat and native Windows captures, including portable consent/destination/progress, runtime status, memory origins/conflicts, optional memory deletion, forgetting scope and safe removal. Source/run evidence accompanies the captures; temporary directories simulate PC/USB storage. These images are never substitutes for physical USB or GPU tests.
 
 App-owned Ollama disables persistent KV disk caching, readline history and request-body debug logging. It overrides portable CUDA/Mesa/XDG cache paths rather than inheriting host destinations. Existing external Ollama services remain under their owner's configuration; their independently controlled caches are outside the app's deletion guarantees.
 

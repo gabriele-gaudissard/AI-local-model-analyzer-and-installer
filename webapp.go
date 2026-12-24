@@ -110,7 +110,7 @@ func webMain(chatOnly bool){
 		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return}
 		s.Lock();u:=s.pendingUpdate;s.Unlock()
 		q,cancel:=context.WithTimeout(ctx,2*time.Minute);defer cancel()
-		if e:=stageUpdate(q,u,chatOnly);e!=nil{done();problem(w,e);return}
+		if e:=stageUpdate(q,u,chatOnly);e!=nil{done();if e==errUpdatePrepared{jsonOut(w,map[string]any{"ok":true,"prepared":true,"restartRequired":true});return};problem(w,e);return}
 		jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()}
 		// Hold operation lock until this process exits.
 		done();requestExit()

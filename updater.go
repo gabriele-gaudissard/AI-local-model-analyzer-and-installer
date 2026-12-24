@@ -79,27 +79,8 @@ func fileDigest(path string)(string,error){f,e:=os.Open(path);if e!=nil{return "
 func isAppBinary(path string)bool{b,e:=buildinfo.ReadFile(path);if e!=nil||b.Path!="localai"{return false};var goos,arch string;for _,s:=range b.Settings{if s.Key=="GOOS"{goos=s.Value};if s.Key=="GOARCH"{arch=s.Value}};return goos==runtime.GOOS&&arch==runtime.GOARCH}
 type applyRequest struct{ Target, OldHash, NewHash, Version string; Size int64; Chat bool }
 func stageUpdate(ctx context.Context,u *updateInfo,chat bool)error{
- if isPortable(){return stagePortableUpdate(ctx,u,chat)}
- if u==nil||!newer(u.Tag,appVersion)||u.Asset!=updateAsset()||u.Size<1||u.Size>maxUpdateSize||!hashPattern.MatchString(u.Hash){return fmt.Errorf("Invalid update metadata")}
- target,e:=os.Executable();if e!=nil{return e};target,e=filepath.EvalSymlinks(target);if e!=nil{return e}
- if !isAppBinary(target){return fmt.Errorf("Invalid update destination")}
- oldHash,e:=fileDigest(target);if e!=nil{return e}
- // Same volume as destination for atomic replacement. No admin rights requested.
- dir,e:=os.MkdirTemp(filepath.Dir(target),".localai-update-");if e!=nil{return e}
- success:=false;defer func(){if !success{_ = os.RemoveAll(dir)}}()
- b,e:=updateRead(ctx,updateURL(u.Tag,u.Asset),u.Size);if e!=nil{return e}
- if int64(len(b))!=u.Size||digest(b)!=u.Hash{return fmt.Errorf("Update integrity check failed")}
- suffix:="";if runtime.GOOS=="windows"{suffix=".exe"}
- candidate:=filepath.Join(dir,"new"+suffix);helper:=filepath.Join(dir,"updater"+suffix)
- if e=os.WriteFile(candidate,b,0700);e!=nil{return e}
- if !isAppBinary(candidate){return fmt.Errorf("Update is not the expected application")}
- old,e:=os.ReadFile(target);if e!=nil{return e}
- if digest(old)!=oldHash{return fmt.Errorf("Application changed during update")}
- if e=os.WriteFile(helper,old,0700);e!=nil{return e}
- req:=applyRequest{target,oldHash,u.Hash,u.Tag,u.Size,chat};raw,_:=json.Marshal(req)
- if e=os.WriteFile(filepath.Join(dir,"request.json"),raw,0600);e!=nil{return e}
- c:=exec.Command(helper,"--apply-update");configureUpdateProcess(c)
- if e=c.Start();e!=nil{return e};_ = c.Process.Release();success=true;return nil
+ if isPortable(){gate,e:=lockStorage(ctx,filepath.Join(appDir(),"automatic-update.lock"));if e!=nil{return e};defer gate.Close();return stagePortableUpdate(ctx,u,chat)}
+ return stageCoordinatedStandardUpdate(ctx,u,chat)
 }
 func applyUpdate()error{
  self,e:=os.Executable();if e!=nil{return e};dir:=filepath.Dir(self)

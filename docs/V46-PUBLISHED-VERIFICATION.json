@@ -1,0 +1,103 @@
+{
+  "Version": "4.6.0",
+  "ReleasedCommit": "bc6f55563dfdde434fcc58a12fa6dd02bf034cc3",
+  "ReleaseID": 495958648,
+  "ReleaseURL": "https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/tag/v4.6",
+  "PublishedFilesDownloadedAndVerified": [
+    {
+      "Name": "LocalAI-Linux-arm64",
+      "Size": 13126541,
+      "SHA256": "6bde62a89b251bb152d2c16aa4fba5b39612875bc1be809dbca434d63a213ad2"
+    },
+    {
+      "Name": "LocalAI-Linux-x64",
+      "Size": 14215766,
+      "SHA256": "7ac6b416ba7bf7f0eeb5e8e72794b620cf6f8ecd15055170bc43d3dad68b2e1e"
+    },
+    {
+      "Name": "LocalAI-macOS-Intel",
+      "Size": 14501728,
+      "SHA256": "294ce1598cfe0e009545ea8ea9c453570e6405b0b701ad5ad2e925c74146d05d"
+    },
+    {
+      "Name": "LocalAI-Portable-Bootstrap-Linux-arm64.zip",
+      "Size": 7151716,
+      "SHA256": "7cd88ac1a2bcef0e3f5303943d9d19339fda302ce536a7b687787fc6b8533eca"
+    },
+    {
+      "Name": "LocalAI-Portable-Bootstrap-Linux-x64.zip",
+      "Size": 7843408,
+      "SHA256": "0ce6b0248185b11ac43fa7f8e7f3733ce36f6c2e842724369409ee8e8d612028"
+    },
+    {
+      "Name": "LocalAI-Portable-Bootstrap-macOS-Intel.zip",
+      "Size": 8006557,
+      "SHA256": "13529972e6a22563b812721021876b693657d7d7a85b1d63f2532e4ed137906d"
+    },
+    {
+      "Name": "LocalAI-Portable-Bootstrap-Windows-x64.zip",
+      "Size": 8022378,
+      "SHA256": "dc3fff6b52c4063aedc1e711a39b4c2d18d20081bb6ab32ef6616714270dea51"
+    },
+    {
+      "Name": "LocalAI-Portable-Linux-arm64.zip",
+      "Size": 92236785,
+      "SHA256": "1932c177b8d7f95dff4831ccfedfc26d6cdf902355419661d22f8dd9de7488ba"
+    },
+    {
+      "Name": "LocalAI-Portable-Linux-x64.zip",
+      "Size": 104415288,
+      "SHA256": "e8e0e569ceece3867d820317e1cf19960e1a77ac1f942a1f08824292d44bfdd9"
+    },
+    {
+      "Name": "LocalAI-Portable-macOS-Intel.zip",
+      "Size": 50646083,
+      "SHA256": "55f33a2e085c60e0b220e13fe9a09652bf25c8d7d72f1e99358593dcfdaa3b55"
+    },
+    {
+      "Name": "LocalAI-Portable-Windows-x64.zip",
+      "Size": 86068224,
+      "SHA256": "2b040b42b4e5306fbbdc00d498679b0f92f95d2bfd91a98c4280eb14ddfce8b9"
+    },
+    {
+      "Name": "LocalAI-v4.6.0-source.zip",
+      "Size": 4222704,
+      "SHA256": "30a28188093752627136353364d62bba6f86379f7b40ee61292ad59b0460d7ee"
+    },
+    {
+      "Name": "LocalAI-Windows-x64.exe",
+      "Size": 14616576,
+      "SHA256": "6a1a900aab4119f2b66a00bf4814efadd40f6917e6b498a7c81fa2a2ca8bebeb"
+    },
+    {
+      "Name": "SHA256SUMS.txt",
+      "Size": 1612,
+      "SHA256": "cfc880c091a8eb04369f8f18f53914eb712a66e7ad61f3ee38f0e773d46fb0fa"
+    },
+    {
+      "Name": "THIRD-PARTY-NOTICES.zip",
+      "Size": 55409,
+      "SHA256": "578564deaf9dc019212e37298bd502309da1dc2a79c6fc9f0baa75963b14c871"
+    },
+    {
+      "Name": "UI-SCREENSHOTS.zip",
+      "Size": 2253807,
+      "SHA256": "b4a4df9ba795ceb9afd189abd3a447d9521462074e66db4766f54c97e8750f05"
+    },
+    {
+      "Name": "UPDATE-MANIFEST.json",
+      "Size": 886,
+      "SHA256": "b9da2c4fe9ce360ad038d00a09c1f56cd04a0528177c534d1ad9a5fed7262fbc"
+    },
+    {
+      "Name": "VERIFICATION.json",
+      "Size": 5533,
+      "SHA256": "4e4c0d07f49fc1b3ea62e85cdb2e24d7b4bf85907b0e3fa67b065e884aeccf5c"
+    }
+  ],
+  "AdvertisedSHA256Checksums": 17,
+  "SourceGitBlobsVerified": 304,
+  "SuccessfulMainGates": 21,
+  "ActualUIImages": 15,
+  "PublishedNotDraft": true
+}

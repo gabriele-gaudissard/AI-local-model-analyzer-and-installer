@@ -38,13 +38,13 @@ func automaticUpdateCheckOnce(ctx context.Context, root string, now time.Time, p
 		return fmt.Errorf("Automatic update storage is unavailable")
 	}
 	q, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
-	gate, e := lockStorage(q, filepath.Join(root, "automatic-update-check.lock"))
+	gate, e := lockStorage(q, filepath.Join(automaticUpdatePlatformDir(root), "check.lock"))
 	cancel()
 	if e != nil {
 		return e
 	}
 	defer gate.Close()
-	path := filepath.Join(root, "automatic-update-check.json")
+	path := automaticUpdateStatusPath(root)
 	state := automaticUpdateCheckState{Schema: 1}
 	b, e := readUpdatePolicyBytes(path)
 	if e == nil {
