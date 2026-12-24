@@ -141,6 +141,8 @@ func main() {
 	if handleUpdateHelper() {
 		return
 	}
+	if handleStandardAutomaticUpdate() { return }
+	if handleAutomaticPortableRestart() { return }
 	if e := initializeBackendUnlessTrial(); e != nil {
 		fmt.Fprintln(os.Stderr, e)
 		return

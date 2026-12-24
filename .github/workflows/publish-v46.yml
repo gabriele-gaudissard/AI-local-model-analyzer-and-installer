@@ -2,7 +2,7 @@ name: Publish verified Local AI v4.6 stable
 on:
   push:
     branches: [main]
-    paths-ignore: ['README.md', 'docs/**']
+    paths-ignore: ['*.md', 'docs/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,9 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v4
+      - name: Validate release version metadata
+        id: release
+        run: python3 scripts/release_context.py --github-output >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: v46-release-candidate-packages
@@ -34,36 +37,48 @@ jobs:
       - name: Verify the exact release source and artifact set
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_NOTES: ${{ steps.release.outputs.notes }}
         run: |
           test "$(gh api repos/$GITHUB_REPOSITORY/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
-          python3 -c 'import json,os; m=json.load(open("release-assets/UPDATE-MANIFEST.json")); assert m["Version"]=="4.6.0"; assert m["SourceCommit"]==os.environ["GITHUB_SHA"]; assert len(m["Assets"])==4'
+          python3 -c 'import json,os; m=json.load(open("release-assets/UPDATE-MANIFEST.json")); assert m["Version"]==os.environ["RELEASE_VERSION"]; assert m["SourceCommit"]==os.environ["GITHUB_SHA"]; assert len(m["Assets"])==4'
           cd release-assets
           sha256sum -c SHA256SUMS.txt
       - name: Collect actual screenshot evidence
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_NOTES: ${{ steps.release.outputs.notes }}
         run: gh run download "$GITHUB_RUN_ID" --pattern 'v46-*screenshots' --dir release-screenshots
       - name: Record actual gate results and final asset hashes
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_NOTES: ${{ steps.release.outputs.notes }}
         run: python3 scripts/release-verification.py
       - name: Publish new assets without replacing a previous release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_NOTES: ${{ steps.release.outputs.notes }}
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view v4.6 >/dev/null 2>&1; then
-            echo 'Release v4.6 already exists. Refusing to overwrite any existing release.' >&2
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists. Refusing to overwrite any existing release." >&2
             exit 1
           fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v4.6" >/dev/null 2>&1; then
-            echo 'Tag v4.6 already exists. Refusing to reuse a tag without an explicit source audit.' >&2
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag $RELEASE_TAG already exists. Refusing to reuse a tag without an explicit source audit." >&2
             exit 1
           fi
-          gh release create v4.6 release-assets/* --target "$GITHUB_SHA" --draft --title 'Local AI Universal v4.6' --notes-file docs/RELEASE-v4.6.md
+          gh release create "$RELEASE_TAG" release-assets/* --target "$GITHUB_SHA" --draft --title "Local AI Universal $RELEASE_TAG" --notes-file "$RELEASE_NOTES"
           mkdir published-verification
-          gh release download v4.6 --dir published-verification
+          gh release download "$RELEASE_TAG" --dir published-verification
           cd published-verification
           sha256sum -c SHA256SUMS.txt
           cd ..
@@ -71,8 +86,41 @@ jobs:
           # A draft does not create its pending tag. Create it only after the
           # uploaded bytes are verified; POST refuses an existing ref.
           test "$(gh api repos/$GITHUB_REPOSITORY/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
-          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/v4.6 -f sha="$GITHUB_SHA"
-          test "$(gh api repos/$GITHUB_REPOSITORY/commits/v4.6 --jq .sha)" = "$GITHUB_SHA"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA"
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG --jq .sha)" = "$GITHUB_SHA"
           test "$(gh api repos/$GITHUB_REPOSITORY/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
-          gh release edit v4.6 --draft=false --latest
-          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v4.6
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = "$RELEASE_TAG"
+
+  published-update-acceptance:
+    if: github.ref == 'refs/heads/main'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Validate immutable published source and download actual public assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(python3 scripts/release_context.py --field Tag)"
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/$tag --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = "$tag"
+          gh release download "$tag" --dir published-assets
+          cd published-assets
+          sha256sum -c SHA256SUMS.txt
+      - name: Real published-channel automatic and previous-version upgrade acceptance
+        run: python3 scripts/test-published-automatic-update.py --assets published-assets --version "$(python3 scripts/release_context.py --field Version)" --tag "$(python3 scripts/release_context.py --field Tag)" --out published-update-evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v46-published-update-acceptance
+          path: published-update-evidence/VERIFICATION.json
+          if-no-files-found: error

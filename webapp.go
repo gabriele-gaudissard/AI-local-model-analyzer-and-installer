@@ -75,6 +75,7 @@ func webMain(chatOnly bool){
 	s:=&session{historyHostAllowed:!isPortable(),historyDestination:"local"};if isPortable(){s.historyDestination="usb"};if b,e:=os.ReadFile(filepath.Join(appDir(),"history-destination.txt"));e==nil{p:=strings.TrimSpace(string(b));if contains([]string{"local","usb","ask"},p){s.historyDestination=p}}
 	if cfg,e:=readSavedConfig();e==nil{s.cfg=cfg;s.hasConfig=true};if chatOnly{if name:=preferredBackendModel();name!=""{if c,ok:=savedProfile(name);ok{s.cfg=c;s.hasConfig=true}}}
 	mux:=http.NewServeMux()
+ registerAutomaticUpdates(mux,s,appDir())
  mux.HandleFunc("/api/runtime/release",func(w http.ResponseWriter,r *http.Request){s.Lock();defer s.Unlock();if s.busy{problem(w,fmt.Errorf("Another operation is running."));return};stopLlama();jsonOut(w,map[string]bool{"ok":true})})
  mux.HandleFunc("/api/instance",func(w http.ResponseWriter,r *http.Request){jsonOut(w,map[string]bool{"ok":true})})
  mux.HandleFunc("/api/heartbeat",func(w http.ResponseWriter,r *http.Request){var a struct{Tab string; Closed bool};if e:=decode(w,r,&a);e!=nil||!lifecycle.touch(a.Tab,a.Closed,time.Now()){http.Error(w,"Invalid session",400);return};jsonOut(w,map[string]any{"ok":true,"backend":backendName()})})
@@ -91,7 +92,7 @@ func webMain(chatOnly bool){
 		w.Header().Set("Content-Type","text/html; charset=utf-8");if chatOnly{_,_=io.WriteString(w,chatPage)}else{_,_=io.WriteString(w,page)}
 	})
 	mux.HandleFunc("/api/preferences",func(w http.ResponseWriter,r *http.Request){
-		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"commit":buildCommit,"autoUpdate":!skipAutoUpdate(),"chatOnly":chatOnly,"bootstrap":bootstrapRoot!="","portable":isPortable(),"legacyLayout":isPortable()&&filepath.Base(portableRoot)!=portableInternal,"portableSetup":contains(os.Args,"--portable-setup"),"portableInfo":contains(os.Args,"--portable-info"),"portableNotice":portableNoticeFor(languageID())})
+		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"commit":buildCommit,"autoUpdate":!skipAutoUpdate(),"chatOnly":chatOnly,"bootstrap":bootstrapRoot!="","portable":isPortable(),"legacyLayout":isPortable()&&filepath.Base(portableRoot)!=portableInternal,"portableSetup":contains(os.Args,"--portable-setup"),"portableInfo":contains(os.Args,"--portable-info"),"portableNotice":portableNoticeFor(languageID()),"updateRestored":contains(os.Args,"--update-restored")})
 	})
 	mux.HandleFunc("/api/language",func(w http.ResponseWriter,r *http.Request){
 		var a struct{Language string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
@@ -109,7 +110,7 @@ func webMain(chatOnly bool){
 		ctx,done,ok:=s.acquire();if !ok{problem(w,fmt.Errorf("Another operation is running."));return}
 		s.Lock();u:=s.pendingUpdate;s.Unlock()
 		q,cancel:=context.WithTimeout(ctx,2*time.Minute);defer cancel()
-		if e:=stageUpdate(q,u,chatOnly);e!=nil{done();problem(w,e);return}
+		if e:=stageUpdate(q,u,chatOnly);e!=nil{done();if e==errUpdatePrepared{jsonOut(w,map[string]any{"ok":true,"prepared":true,"restartRequired":true});return};problem(w,e);return}
 		jsonOut(w,map[string]bool{"ok":true});if f,ok:=w.(http.Flusher);ok{f.Flush()}
 		// Hold operation lock until this process exits.
 		done();requestExit()
@@ -220,20 +221,23 @@ func webMain(chatOnly bool){
 			if r.Method!="POST"||subtle.ConstantTimeCompare([]byte(r.Header.Get("X-LocalAI-Token")),[]byte(token))!=1{http.Error(w,"Forbidden",403);return}
 		}
 		if isolatedStorageRoot()!=""&&r.URL.Path!="/api/quit"&&r.URL.Path!="/api/heartbeat"{if e:=verifyPortablePresence();e!=nil{problem(w,e);return}}
-        if portableTrialID()!=""&&strings.HasPrefix(r.URL.Path,"/api/")&&!contains([]string{"/api/instance","/api/heartbeat","/api/quit"},r.URL.Path){if _,e:=os.Stat(filepath.Join(portableRoot,"updates","active.json"));e==nil{http.Error(w,"Portable update trial is read-only until committed",503);return}}
+        if portableTrialID()!=""&&strings.HasPrefix(r.URL.Path,"/api/")&&!contains([]string{"/api/instance","/api/heartbeat","/api/quit"},r.URL.Path){if _,e:=os.Stat(filepath.Join(portableRoot,"updates","active.json"));e==nil{w.Header().Set("Content-Type","application/json");w.WriteHeader(503);jsonOut(w,map[string]any{"error":"Update startup verification is in progress"});return}}
+        if !standardTrialAllows(r){w.Header().Set("Content-Type","application/json");w.WriteHeader(503);jsonOut(w,map[string]any{"error":"Update startup verification is in progress"});return}
         mux.ServeHTTP(w,r)
 	})}
 	url:="http://"+host+"/#"+token
 	if chatOnly{url="http://"+host+"/?chat=1#"+token}
 	binfo,_:=json.Marshal(instanceInfo{URL:"http://"+host+"/",Token:token});if e:=atomicWrite(instancePath,binfo);e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
 	if e:=acknowledgePortableTrial();e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
+ if e:=acknowledgeStandardTrial();e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
+ stopUpdates:=startAutomaticUpdateWorker(appDir());defer stopUpdates()
  fmt.Println(url)
 	if !contains(os.Args,"--no-browser"){
 		_ = launchBrowser(url)
 	}
 	go func(){ticker:=time.NewTicker(time.Second);defer ticker.Stop();lastTick:=time.Now();for {select{case <-exit:return;case <-ticker.C:now:=time.Now();if now.Sub(lastTick)>30*time.Second{lifecycle.resumeAfterPause(now)};lastTick=now;if isolatedStorageRoot()!=""&&verifyPortablePresence()!=nil{requestExit();return};if lifecycle.scheduleClose(now){requestExit();return}}}}()
  shutdownDone:=make(chan struct{})
- go func(){defer close(shutdownDone);<-exit;s.Lock();s.closing=true;if s.cancel!=nil{s.cancel()};s.Unlock();ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second);defer cancel();_ = server.Shutdown(ctx);_ = server.Close()}()
+ go func(){defer close(shutdownDone);<-exit;stopUpdates();s.Lock();s.closing=true;if s.cancel!=nil{s.cancel()};s.Unlock();ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second);defer cancel();_ = server.Shutdown(ctx);_ = server.Close()}()
  if e:=server.Serve(ln);e!=nil&&e!=http.ErrServerClosed{fmt.Fprintln(os.Stderr,e);requestExit()}
  <-shutdownDone
  localClient.CloseIdleConnections();stopPortableRuntime();stopLlama()

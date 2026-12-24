@@ -1,8 +1,28 @@
 # Persistent v4.6 completion checklist
 
-Current continuation: version 4.6.0, existing branch `development/v4.6`.
-PR #1 merged as42ef4fe; stable remains v4.5 until gated publication. See the latest
-publication follow-up below; preceding source-specific results are historical.
+Current publication status, 24 December 2026: stable **v4.6.0** is published for
+Windows x64, Linux x64/ARM64 and macOS Intel at immutable source
+`bc6f55563dfdde434fcc58a12fa6dd02bf034cc3`, tag `v4.6`.
+All 18 published files were downloaded and verified after publication, together
+with 17 checksums, 304 source Git blobs, 21 successful exact-main gates and the
+preservation of seven older releases / 69 assets. See the
+[published verification record](docs/V46-PUBLISHED-VERIFICATION.md).
+
+Apple Silicon v4.5 remains **Legacy**; the new ARM64 package remains **In development**.
+Its source-3f089d26 native runtime/update gate passed on ARM64 runner1000002191,
+but full-package approval remains open. Coordinated Analyzer/Chat automatic
+updates continue toward v4.6.1 in [PR #6](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/pull/6).
+They are not described as an already released feature. The main README is entirely
+English; all interface translations are retained. The overall task remains incomplete.
+
+The sections below retain dated source-specific development evidence. References
+to unpublished candidates, draft PRs or v4.5 as the then-current stable are
+historical, not the current publication state. They must not be used to attribute
+old tests to a later source. New release tags and assets never replace the earlier
+stable releases.
+
+
+## Historical development checklist and consolidation evidence
 No repository AGENTS.md was found. All original local files were backed up outside
 the repository before consolidation; no reset, clean or force push was used.
 

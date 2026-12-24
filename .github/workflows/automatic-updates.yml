@@ -1,0 +1,67 @@
+name: Validate coordinated automatic updates
+on:
+  push:
+    branches: ['development/automatic-updates']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: automatic-update-development-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  native-and-runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, ubuntu-24.04-arm, macos-26-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Require actual native OS, CPU and Go process architecture
+        run: node scripts/verify-native-runner.cjs "${{ matrix.os }}" --go
+      - run: go test -v ./...
+      - run: go vet ./...
+      - run: go test -race ./...
+      - name: Native paired application/data update and portable recovery
+        env:
+          LOCALAI_UPDATE_INTEGRATION: '1'
+        run: go test -v -run 'TestStandardUpdateNativePairedRollback|TestPortableUpdateNativeRoundTrip|TestPortableShellNativeRestoreAndMove|TestPortableLayoutMigration' .
+      - name: Build current interface for actual runtime acceptance
+        shell: bash
+        run: go build -ldflags "-X main.edition=universal -X main.buildCommit=$GITHUB_SHA" -o localai-ci.exe .
+      - name: Actual llama.cpp inference and portable bootstrap
+        shell: bash
+        run: |
+          node scripts/test-llama-real.cjs localai-ci.exe
+          node scripts/test-portable-llama-bootstrap.cjs localai-ci.exe
+      - name: Actual isolated Ollama bootstrap and CPU inference
+        shell: bash
+        run: node scripts/test-v46-windows-bootstrap.cjs localai-ci.exe
+      - name: Existing browser and lifecycle regressions
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          node scripts/test-v46-lifecycle.cjs ./localai-ci.exe
+          npm install --no-save playwright
+          npx playwright install chrome
+          node scripts/test-suite.cjs ./localai-ci.exe "$RUNNER_TEMP/automatic-update-screenshots"
+  dependency-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+  packages:
+    uses: ./.github/workflows/package-v46.yml
+    with:
+      stable_only: false
+      macos_arm64_runner: macos-26
+      macos_intel_runner: macos-26-intel

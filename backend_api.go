@@ -32,4 +32,4 @@ func registerBackend(mux *http.ServeMux,s *session){
  })
 }
 
-func initializeBackendUnlessTrial()error{if portableTrialID()!=""{return nil};return initializeBackend()}
+func initializeBackendUnlessTrial()error{if portableTrialID()!=""||standardTrialHash()!=""{return nil};return initializeBackend()}

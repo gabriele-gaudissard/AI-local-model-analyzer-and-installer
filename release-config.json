@@ -1,0 +1,13 @@
+{
+  "Schema": 1,
+  "Version": "4.6.1",
+  "Tag": "v4.6.1",
+  "Channel": "stable",
+  "NotesFile": "docs/RELEASE-v4.6.1.md",
+  "ApprovedPlatforms": ["windows-amd64", "linux-amd64", "linux-arm64", "darwin-amd64"],
+  "UpdateProtocol": 1,
+  "MemorySchema": 4,
+  "MemoryDeletionSchema": 2,
+  "ConversationSchema": 1,
+  "ConfigSchema": 1
+}

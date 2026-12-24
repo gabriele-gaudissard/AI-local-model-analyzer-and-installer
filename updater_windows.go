@@ -1,3 +1,4 @@
 package main
 import("os/exec";"syscall")
-func configureUpdateProcess(c *exec.Cmd){c.SysProcAttr=&syscall.SysProcAttr{HideWindow:true,CreationFlags:0x08000000}}
+// Suppress a console without hiding a user-facing native GUI after relaunch.
+func configureUpdateProcess(c *exec.Cmd){c.SysProcAttr=&syscall.SysProcAttr{CreationFlags:0x08000000}}

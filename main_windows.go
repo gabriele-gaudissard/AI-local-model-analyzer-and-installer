@@ -815,9 +815,11 @@ func main() {
  detectBootstrap();if e:=initPortable();e!=nil{if portableConsentCancelled(e){return};dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
 	if handlePortableUpdate(){return};if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return}
  defer stopPortableRuntime();defer stopLlama()
+ if handleStandardAutomaticUpdate(){return}
+ if handleAutomaticPortableRestart(){return}
  if e:=initializeBackendUnlessTrial();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
 	loadLanguage()
-	if universal()&&(isPortable()||chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
+	if universal()&&(isPortable()||standardTrialHash()!=""||chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
 	if universal(){cleanup,ok:=nativeAnalyzerInstance();if !ok{return};defer cleanup()}
 	runtime.LockOSThread()
 	modeChat = len(os.Args) > 1 && os.Args[1] == "--chat"
@@ -890,9 +892,15 @@ func main() {
 	}
 	layout()
 	show.Call(window, 5)
+	// Historical updater/language relays set STARTF_USESHOWWINDOW to hidden.
+	// Their first ShowWindow overrides SW_SHOW. These explicit UI relaunches
+	// need a subsequent call so upgrading the original helper stays visible.
+	if contains(os.Args, "--skip-update") || contains(os.Args, "--update-restored") {
+		show.Call(window, 5)
+	}
 	update.Call(window)
 	timer.Call(window, 1, 350, 0)
-	if universal()&&!skipAutoUpdate(){startNativeCheck(false)}
+	stopUpdates:=startAutomaticUpdateWorker(appDir());defer stopUpdates()
 	var m winmsg
 	for {
 		r, _, _ := getmsg.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
