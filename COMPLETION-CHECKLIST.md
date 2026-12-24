@@ -176,3 +176,10 @@ The original workspace was accessed again with exactly six pending correction fi
 No v4.6 stable publication is claimed by this checkpoint. The source change is
 limited to publication, its regression test and current verification documentation;
 application functionality, runtime pins and data schemas are unchanged.
+
+
+## Rilascio stabile per piattaforma e continuazione
+
+La prima v4.6 stabile è limitata a Windows x64, Linux x64/ARM64 e macOS Intel, dopo verifiche native/runtime/package sullo SHA effettivo di main. Apple Silicon resta in sviluppo, con v4.5 pubblicata come Legacy. Il publisher usa un manifest di quattro piattaforme e non pubblica binari Apple Silicon. Le pipeline di sviluppo mantengono le prove ARM64, senza continue-on-error. La mancata acquisizione del runner non viene classificata come bug applicativo.
+
+Il requisito aggiuntivo di aggiornamento automatico periodico, download e applicazione differita coordinata di Analyzer/Chat è aperto. Il sistema esistente esegue controlli e applicazione con conferma; non viene presentato come automazione completa. Le preferenze, il rollback e la protezione dei dati esistenti devono essere mantenuti nella continuazione. La pubblicazione iniziale non conclude l'incarico.

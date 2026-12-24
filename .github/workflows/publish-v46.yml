@@ -2,6 +2,7 @@ name: Publish verified Local AI v4.6 stable
 on:
   push:
     branches: [main]
+    paths-ignore: ['README.md', 'docs/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,8 +12,12 @@ concurrency:
 jobs:
   validate:
     uses: ./.github/workflows/validate-v46.yml
+    with:
+      stable_only: true
   packages:
     uses: ./.github/workflows/package-v46.yml
+    with:
+      stable_only: true
   publish:
     if: github.ref == 'refs/heads/main'
     needs: [validate, packages]
@@ -31,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api repos/$GITHUB_REPOSITORY/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
-          python3 -c 'import json,os; m=json.load(open("release-assets/UPDATE-MANIFEST.json")); assert m["Version"]=="4.6.0"; assert m["SourceCommit"]==os.environ["GITHUB_SHA"]; assert len(m["Assets"])==5'
+          python3 -c 'import json,os; m=json.load(open("release-assets/UPDATE-MANIFEST.json")); assert m["Version"]=="4.6.0"; assert m["SourceCommit"]==os.environ["GITHUB_SHA"]; assert len(m["Assets"])==4'
           cd release-assets
           sha256sum -c SHA256SUMS.txt
       - name: Collect actual screenshot evidence

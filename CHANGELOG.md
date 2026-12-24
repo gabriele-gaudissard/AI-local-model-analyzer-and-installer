@@ -2,6 +2,10 @@
 
 ## 4.6.0
 
+- Separate approved four-platform stable gates/assets from Apple Silicon development; retain v4.5 ARM64 Legacy.
+- Treat a release without a compatible update asset as unavailable, without choosing another architecture.
+- Periodic coordinated automatic download/application for Analyzer and Chat remains an explicit follow-up requirement.
+
 - Added integrated llama.cpp and optional verified Vulkan/Metal runtime variants.
 - Preserved Ollama and isolated app-owned Standard/Portable runtime coordination.
 - Added revision-protected chat persistence, idempotent operations and delete tombstones.

@@ -68,6 +68,7 @@ func checkUpdate(ctx context.Context)(*updateInfo,error){
  if rel.Draft||rel.Prerelease||!newer(rel.Tag,appVersion){return nil,nil}
  var size int64
  for _,a:=range rel.Assets{if a.Name==asset{size=a.Size}}
+ if size==0{return nil,nil} // A newer release may intentionally support other platforms only.
  if size<1||size>maxUpdateSize{return nil,fmt.Errorf("Update asset unavailable")}
  b,e=updateRead(ctx,updateURL(rel.Tag,"SHA256SUMS.txt"),64<<10);if e!=nil{return nil,e}
  hash,e:=manifestHash(b,asset);if e!=nil{return nil,e}

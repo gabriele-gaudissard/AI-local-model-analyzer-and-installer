@@ -1,6 +1,10 @@
 name: Package Local AI v4.6 candidates
 on:
   workflow_call:
+    inputs:
+      stable_only:
+        type: boolean
+        default: false
   push:
     branches: ['development/v4.6']
   workflow_dispatch:
@@ -25,7 +29,7 @@ jobs:
             GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -trimpath -ldflags "$flags" -o "binaries/LocalAI-${target/\//-}" .
           done
       - name: Assemble verified runtime packages
-        run: python3 scripts/package-v46.py --binaries binaries --out dist --version 4.6.0
+        run: python3 scripts/package-v46.py --binaries binaries --out dist --version 4.6.0 ${{ inputs.stable_only && '--stable-only' || '' }}
       - name: Check release manifests and every advertised artifact
         run: |
           cd dist
@@ -52,17 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            label: Linux-x64
-          - os: windows-latest
-            label: Windows-x64
-          - os: ubuntu-24.04-arm
-            label: Linux-arm64
-          - os: macos-15
-            label: macOS-Apple-Silicon
-          - os: macos-15-intel
-            label: macOS-Intel
+        include: ${{ fromJSON(inputs.stable_only && '[{"os":"ubuntu-latest","label":"Linux-x64"},{"os":"windows-latest","label":"Windows-x64"},{"os":"ubuntu-24.04-arm","label":"Linux-arm64"},{"os":"macos-15-intel","label":"macOS-Intel"}]' || '[{"os":"ubuntu-latest","label":"Linux-x64"},{"os":"windows-latest","label":"Windows-x64"},{"os":"ubuntu-24.04-arm","label":"Linux-arm64"},{"os":"macos-15","label":"macOS-Apple-Silicon"},{"os":"macos-15-intel","label":"macOS-Intel"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

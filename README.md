@@ -1,5 +1,23 @@
 # Local AI Universal v4.6
 
+
+## Disponibilità per piattaforma
+
+La nuova v4.6 per Windows x64, Linux x64/ARM64 e macOS Intel è in verifica per la pubblicazione stabile. Le righe seguenti descrivono soltanto file già pubblicati.
+
+| Piattaforma | Versione disponibile | Stato | Download |
+|---|---|---|---|
+| Windows x64 | v4.5 | Stabile precedente; v4.6 in verifica | [v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-Windows-x64.exe) |
+| Linux x64 | v4.5 | Stabile precedente; v4.6 in verifica | [v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-Linux-x64) |
+| Linux ARM64 | v4.5 | Stabile precedente; v4.6 in verifica | [v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-Linux-arm64) |
+| macOS Intel | v4.5 | Stabile precedente; v4.6 in verifica | [v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-macOS-Intel) |
+| macOS Apple Silicon | v4.5 | Legacy, precedente eseguibile ARM64 | [Legacy v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-macOS-Apple-Silicon) |
+| macOS Apple Silicon | v4.6 | In sviluppo: inferenza dedicata llama.cpp e accettazione full/bootstrap ancora da approvare | Nessun nuovo pacchetto stabile approvato |
+
+Le mancate assegnazioni di runner non dimostrano un bug applicativo. La qualifica **Sperimentale** riguarda separatamente la funzione portable. La release stabile iniziale esclude i binari ARM64 macOS anche dagli archivi portable e dal manifest degli aggiornamenti.
+
+L'updater integrato corrente mantiene il controllo/applicazione su richiesta e le protezioni portable esistenti. Il nuovo coordinatore automatico periodico con download e applicazione differita per Analyzer e Chat è ancora da completare: non è dichiarato operativo. L'eseguibile Legacy v4.5 non può ricevere retroattivamente nuove regole: se segnala un asset non disponibile, mantenere la versione Legacy e usare il download manuale compatibile; non scegliere Intel come sostituto ARM64.
+
 A local model analyzer, installer and separate Chat application. New compatible installations use an app-managed **llama.cpp** runtime. Existing installations retain their working Ollama backend. Ollama remains available as an alternative; a global Ollama installation is not required for the integrated backend.
 
 **Portable Mode is experimental.** Read the full warning before selecting a destination. Keep independent backups. The application does not encrypt memories or conversations at rest.
