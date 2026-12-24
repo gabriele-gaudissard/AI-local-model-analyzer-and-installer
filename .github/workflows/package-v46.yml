@@ -57,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.stable_only && '[{"os":"ubuntu-latest","label":"Linux-x64"},{"os":"windows-latest","label":"Windows-x64"},{"os":"ubuntu-24.04-arm","label":"Linux-arm64"},{"os":"macos-15-intel","label":"macOS-Intel"}]' || '[{"os":"ubuntu-latest","label":"Linux-x64"},{"os":"windows-latest","label":"Windows-x64"},{"os":"ubuntu-24.04-arm","label":"Linux-arm64"},{"os":"macos-15","label":"macOS-Apple-Silicon"},{"os":"macos-15-intel","label":"macOS-Intel"}]') }}
+        include: ${{ fromJSON(inputs.stable_only && '[{"os":"ubuntu-latest","label":"Linux-x64"},{"os":"windows-latest","label":"Windows-x64"},{"os":"ubuntu-24.04-arm","label":"Linux-arm64"},{"os":"macos-26-intel","label":"macOS-Intel"}]' || '[{"os":"ubuntu-latest","label":"Linux-x64"},{"os":"windows-latest","label":"Windows-x64"},{"os":"ubuntu-24.04-arm","label":"Linux-arm64"},{"os":"macos-15","label":"macOS-Apple-Silicon"},{"os":"macos-26-intel","label":"macOS-Intel"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

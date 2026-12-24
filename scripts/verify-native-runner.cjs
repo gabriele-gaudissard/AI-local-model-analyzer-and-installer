@@ -9,6 +9,7 @@ const targets = {
   'windows-latest': ['win32', 'x64', 'amd64'],
   'macos-15': ['darwin', 'arm64', 'arm64'],
   'macos-15-intel': ['darwin', 'x64', 'amd64'],
+  'macos-26-intel': ['darwin', 'x64', 'amd64'],
 };
 const label = process.argv[2];
 const target = targets[label];

@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((inputs.stable_only || github.event_name == 'pull_request') && '["ubuntu-latest","windows-latest","macos-15-intel","ubuntu-24.04-arm"]' || '["ubuntu-latest","windows-latest","macos-15","macos-15-intel","ubuntu-24.04-arm"]') }}
+        os: ${{ fromJSON((inputs.stable_only || github.event_name == 'pull_request') && '["ubuntu-latest","windows-latest","macos-26-intel","ubuntu-24.04-arm"]' || '["ubuntu-latest","windows-latest","macos-15","macos-26-intel","ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -136,7 +136,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((inputs.stable_only || github.event_name == 'pull_request') && '["ubuntu-latest","windows-latest","macos-15-intel","ubuntu-24.04-arm"]' || '["ubuntu-latest","windows-latest","macos-15","macos-15-intel","ubuntu-24.04-arm"]') }}
+        os: ${{ fromJSON((inputs.stable_only || github.event_name == 'pull_request') && '["ubuntu-latest","windows-latest","macos-26-intel","ubuntu-24.04-arm"]' || '["ubuntu-latest","windows-latest","macos-15","macos-26-intel","ubuntu-24.04-arm"]') }}
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -159,7 +159,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((inputs.stable_only || github.event_name == 'pull_request') && '["ubuntu-latest","windows-latest","macos-15-intel","ubuntu-24.04-arm"]' || '["ubuntu-latest","windows-latest","macos-15","macos-15-intel","ubuntu-24.04-arm"]') }}
+        os: ${{ fromJSON((inputs.stable_only || github.event_name == 'pull_request') && '["ubuntu-latest","windows-latest","macos-26-intel","ubuntu-24.04-arm"]' || '["ubuntu-latest","windows-latest","macos-15","macos-26-intel","ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
