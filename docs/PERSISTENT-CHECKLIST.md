@@ -1,3 +1,5 @@
+> Current publication update (24 December 2026): v4.6.1 is published at tag v4.6.1, source074e9c0e80ecd06411ee702b3bf9e8ca49b8fc29, after PR #6 and21 exact-main gates. All18 public assets and the corrected real Linux public-channel update acceptance passed independent verification. The original post-publication Actions job failed a test-fixture assertion and remains recorded as failed. See [v4.6.1 evidence](V461-PUBLISHED-VERIFICATION.md). Historical statements below are dated evidence, not the current release status. New physical-USB model requirements and final Apple Silicon approval remain open.
+
 # Persistent completion checklist — 24 December 2026
 
 Earlier specifications, audits and checklists remain part of the task. This table
