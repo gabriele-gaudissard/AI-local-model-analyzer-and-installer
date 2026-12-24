@@ -65,11 +65,17 @@ func deleteLlamaModel(ctx context.Context, name string) error {
 	if e = os.Remove(metadata); e != nil && !os.IsNotExist(e) {
 		return e
 	}
+	if e = finishModelImport(name); e != nil {
+		return e
+	}
 	for _, candidate := range []string{m.File, m.ProjectorFile} {
 		if candidate == "" {
 			continue
 		}
-		shared := false
+		shared, e := pendingModelImportReferences(candidate, name)
+		if e != nil {
+			return e
+		}
 		for _, other := range llamaModels() {
 			if other.File == candidate || other.ProjectorFile == candidate {
 				shared = true

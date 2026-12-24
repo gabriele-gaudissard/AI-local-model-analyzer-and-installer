@@ -208,12 +208,20 @@ func largestMigrationFile(files []migrationFile) uint64 {
 
 func storageErrorEvent(e error) map[string]any {
 	result := map[string]any{"error": e.Error()}
+	var runtimeFailure *llamaFailure
+	if errors.As(e, &runtimeFailure) {
+		result["code"] = runtimeFailure.Code
+		result["technical"] = runtimeFailure.technical()
+	}
 	var failure *storageFailure
 	if errors.As(e, &failure) {
 		result["code"] = failure.Code
 		result["storage"] = failure.Storage
 		result["required"] = failure.Required
 		result["largestFile"] = failure.LargestFile
+		if failure.Cause != nil {
+			result["technical"] = failure.Cause.Error()
+		}
 	}
 	return result
 }

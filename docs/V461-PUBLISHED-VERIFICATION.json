@@ -1,0 +1,40 @@
+{
+  "Version": "4.6.1",
+  "ReleasedSource": "074e9c0e80ecd06411ee702b3bf9e8ca49b8fc29",
+  "Tag": "v4.6.1",
+  "PublishedFiles": {
+    "LocalAI-Portable-macOS-Intel.zip": "c493cf3ecb7a31e584223a8312fbe2feee2f8833bf53fecd1b1d2849669465d8",
+    "VERIFICATION.json": "0d80e5ece46e513dff86f78e4b428181f1c707257061baff9c22473a789b14d6",
+    "LocalAI-Portable-Bootstrap-Linux-arm64.zip": "f3d152626d855ff9a4d74855a7e4543caa3709a8e1fc839e9738b9b46c1ccd65",
+    "LocalAI-Linux-arm64": "c2e89ef270385068f788c9fb0044a09b5e1d1f1875c3dac5d8a5c0b80796de8e",
+    "LocalAI-macOS-Intel": "64c9c209c692ba0feb6077ad2adfcda71769450b695c52051bb196b2e23c99f9",
+    "LocalAI-Portable-Linux-x64.zip": "e757dd856ad1ed64665fde9f119437e007482909ae5fc8a2c75b3149ea1ccdb2",
+    "LocalAI-Portable-Bootstrap-macOS-Intel.zip": "ae909b2bf15ac2a910a4f7690a34ad5da27601e44e29cd2e72f2ae57ef5b1082",
+    "LocalAI-Portable-Bootstrap-Windows-x64.zip": "35e598bf3824e8af5166a75383e8ae7edc88d4364a13df76f17084aa5517b649",
+    "LocalAI-Windows-x64.exe": "d001c1ffed88a5032ce56002426c1f63042bd7c4ed320182cbb64278d29723cb",
+    "LocalAI-Portable-Windows-x64.zip": "3be7e80834261cf8caf27f7750275450e43c5b0826bb51555ef3f498068fe368",
+    "LocalAI-v4.6.1-source.zip": "68cc23e24231bfe7513b807450930e8a1e536966bd47f39b19a1ec127ca3adea",
+    "LocalAI-Portable-Bootstrap-Linux-x64.zip": "6983964f226d8f1e19a1ccead39ec66d80f8ca5cbe5879e91d01201d84ce9925",
+    "SHA256SUMS.txt": "814af824a5fcdb1a8ee1fa0ae92e669de436bb07032ff6319400a151ea07359a",
+    "LocalAI-Linux-x64": "4fbf758cbeb305ddbf6f762dc36c8fcb3f156639ec37f955942300c591f49d97",
+    "UPDATE-MANIFEST.json": "c3e61a40b38b73a80841fbf6f5725dfe7e92fab2d61352b40bffb843319be459",
+    "THIRD-PARTY-NOTICES.zip": "f6c47799b0b41a3fd7d2bb53a64741dab3754e7be3dd4e9ee6cc00c75bbff170",
+    "UI-SCREENSHOTS.zip": "c3fc7ba01ed5fec05d0475ef29d107cd6425baf0f2a81bcf46e69f2ca596866a",
+    "LocalAI-Portable-Linux-arm64.zip": "23248414b96d6ad8cf7874da31eafdbf31284eee04467691cc93c7362fa63879"
+  },
+  "SourceGitBlobs": 337,
+  "PhysicalGPUUSB": "Not tested by this native Linux update acceptance",
+  "ActualHistoricalUpgrade": "Verified published v4.6 helper -> published current executable; old backup, live version, existing synthetic data and controlled shutdown verified",
+  "AutomaticPublishedChannel": {
+    "Predecessor": "Released coordinator source with explicit 4.6.0 version override; synthetic predecessor, not historical v4.6 code",
+    "Transport": "Production GitHub stable metadata/checksum/manifest and application download; no mocked transport",
+    "DownloadedSHA256": "4fbf758cbeb305ddbf6f762dc36c8fcb3f156639ec37f955942300c591f49d97",
+    "PairedReplacement": true,
+    "LivePeerDeferred": true,
+    "PreparedCopies": 1,
+    "InstalledVersionVerifiedByLiveAPI": true,
+    "ExplicitDisablePreserved": true,
+    "Preservation": "Synthetic history/profile/config/language/backend and model-storage sentinel",
+    "Lifecycle": "Real processes and controlled shutdown; synthetic tab heartbeats, not browser/GPU/physical USB acceptance"
+  }
+}

@@ -12,11 +12,12 @@ func desiredAcceleration()string{
  h:=portableHardware();if h.VRAM>0&&!strings.Contains(strings.ToLower(h.GPU),"basic display"){return "vulkan"};return "cpu"
 }
 func llamaDistributionMode(mode string)(llamaAsset,error){
+ if llamaRuntimeVersion()=="b13636"{return legacyLlamaDistributionMode(mode)}
  if mode=="cpu"||mode=="metal"&&platformKey()=="darwin-arm64"{return llamaDistribution()}
  if mode=="vulkan"{switch platformKey(){
- case "windows-amd64":return llamaAsset{"llama-b13636-bin-win-vulkan-x64.zip","53b2798a10f5a336992037d8801986596dfb0050c068c7cfff16e9ee789596eb",31155240},nil
- case "linux-amd64":return llamaAsset{"llama-b13636-bin-ubuntu-vulkan-x64.tar.gz","3bf050c0099229be0faef2627cf56e345a7c101e05122d2d0cc6abb7c1c19b7c",29495405},nil
- case "linux-arm64":return llamaAsset{"llama-b13636-bin-ubuntu-vulkan-arm64.tar.gz","600d60ae26529885c207fda6146c8db98d0602ef1191fbedf8343d926e3bcd52",24923981},nil
+ case "windows-amd64":return llamaAsset{"llama-b13698-bin-win-vulkan-x64.zip","3df0a4dc7baa7a341b331b5469bca1d5bbb0550456388e2f40f7de7c2f72d8ec",31177446},nil
+ case "linux-amd64":return llamaAsset{"llama-b13698-bin-ubuntu-vulkan-x64.tar.gz","1bab57d478dc29b2889b559330733677c9562c18b2deb7fc175a74e8518bb41e",29511965},nil
+ case "linux-arm64":return llamaAsset{"llama-b13698-bin-ubuntu-vulkan-arm64.tar.gz","59ab8a1066b63c0e6e8f4ccbc17d3538fa707da20e20a8afaeab42451503e725",24948827},nil
  }}
  return llamaAsset{},fmt.Errorf("Requested acceleration runtime is unavailable for this platform")
 }

@@ -20,3 +20,33 @@ All preceding specifications remain required. This checklist records new physica
 | Apple Silicon | Previous source-specific native passes retained; final full package/bootstrap approval incomplete | Cancelled/unassigned jobs do not pass | Read current runs, obtain authorized native runner and finish acceptance; no unapproved stable ARM64 asset |
 | Physical evidence | User reports real Windows USB failure on FAT32, resolution after filesystem change; Qwen3 4B works, reported large model fails | User-provided evidence, not reproduced hardware validation by assistant | No assistant GPU, physical USB, power-loss or cross-computer test claimed |
 | Next release | v4.6.1 and previous releases immutable | New changes not yet published | Use a new v4.6.x version after source-specific tests and packaging; partial publication is not full task completion |
+
+## Model-manager continuation checkpoint
+
+- Stable v4.6.1 source074e9c0 remains immutable. PR #8 merged as main20acc71179f7f0b427d9297c37917c839119c6e3 with the entirely English current README/downloads. All18 actual public assets were verified again. The corrected independent published-channel workflow51662076096/job159693508498 passed on an actual Linux runner; original publisher post-job failure remains recorded as failed.
+- The first model foundation is remote4467cd6fae700d26e0da220278cb3ec01b08bdda in draft PR #9. Subsequent implementation must be associated with its successor commit and fresh CI, not this foundation hash.
+- Chat Add model now implements repository/file search, explicit size review, direct current-installation download, offline multi-file picker upload and installed-list refresh. Existing conversation/config/profile/backend data is preserved by the shared installation helper. The current backend must explicitly be llama.cpp for this new GGUF manager; Ollama and its existing workflows are preserved.
+- A dedicated-directory scan waits for stable files, validates tensor bounds/types and registers complete GGUFs. It skips application-hashed retained backups, detects duplicate weights, handles missing files and never scans the whole computer. Version1 import journals recover registration after verified weights are moved; selected deletion clears only that identity’s import journal.
+- Pinned source-derived runtime capability names and a bounded in-memory metadata preview reject detected unsupported architectures/components before full download. A metadata preview is not full integrity or inference approval. Quantization, actual memory/context estimates, split groups and all requested compatibility states still need final acceptance/completion.
+- Runtime startup diagnosis classifies supported evidence, records an actual exit code when available, redacts local API keys and stores bounded startup-only diagnostics inside the installation. Unknown causes stay unknown. The Chat exposes technical details/copy controls.
+- The reviewed official b13698 snapshot (upstream prerelease flag true), commit38eff1303a14f3a2e8fd0f8a3258622b5d633299, is now explicitly pinned for four current architectures. Intel retains official b13170. All20 upstream source notice files were fetched at the exact new commit; the source/hash manifest is bundled. New native/runtime/package gates are required.
+- Actual local Linux x64 CPU tests downloaded official Qwen3 4B Q4_K_M (2,497,280,256 bytes, SHA2567485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5) directly into a simulated portable directory with spaces/Unicode and ran inference under b13636. Reusing the same weights, inference also passed under b13698. Synthetic independent settings/profile/history/memory storage sentinels remained byte-identical while adding the model. These were development binary tests, not final-commit/package certification or physical USB evidence.
+- Local Chrome wrapper lacked its actual binary; the Playwright CDN returned403. An official Google Chrome payload was extracted privately without system installation but this executor denies its AF_UNIX singleton socket. No reconstructed screenshot is substituted. A new native CI browser test exercises actual controls/API import with explicitly synthetic catalog/tensors and captures actual running screenshots.
+- The candidate version is4.6.2; it is not published by this checkpoint. The new five-platform workflow includes real llama.cpp/Ollama, recovery, browser and full/bootstrap acceptance. Apple Silicon remains unapproved until that exact source passes native and package checks.
+
+### Still open; do not mark complete
+
+1. Run the new exact-source CI and fix actual failures. Repeat Qwen regression on the committed source; retain separate old/new runtime evidence.
+2. Complete direct selection/reuse of a completed portable destination from the Standard installer. The existing current-portable Chat addition path is implemented; it does not by itself prove the Standard-to-existing-portable path.
+3. Implement safe split-GGUF group registry/runtime/update/delete/migration handling. Individual shards are currently rejected explicitly, never shown as complete models.
+4. Complete hardware/context/quantization compatibility estimates and the remaining localized recovery/error states. Do not equate an architecture-name table with successful inference.
+5. Update the actual installer/package/screenshots, English guides/changelog and final audit only for verified behavior. The user’s exact selected large GGUF/quantization has not been confirmed. Its likely14.66GB main file exceeds this executor’s available storage; no large-model inference is claimed.
+6. Finish Apple Silicon source-specific native/full/bootstrap approval and stable publication, then all-platform published-asset/update verification. Preserve all earlier memory/lifecycle/update/data requirements.
+
+No TASK FINITA claim is justified.
+
+### Offline runtime continuity correction
+
+An application-only update must not force a new CPU download before offline chat. The continuation therefore recognizes a previously prepared official b13636 CPU runtime and retains it until explicit successful preparation/repair of b13698. Platform-scoped selected-version records are committed only after verification; canceled preparation keeps the prior pin. New full packages retain the current pin and CPU payload. Marker/header fixtures test this selection separately from real Qwen inference. A real offline legacy-runtime round trip and final-source CI are still due.
+
+The local browser limitation is now established as an executor AF_UNIX socket denial, not an application test failure. Do not retry the same Chrome invocation; use the authorized native CI browser job for actual UI screenshots and acceptance.

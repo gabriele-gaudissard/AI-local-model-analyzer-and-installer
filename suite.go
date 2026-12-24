@@ -54,7 +54,7 @@ func recordChatVersion(target,version string)error{
  return atomicWrite(target+".version",b)
 }
 
-type localModel struct { Name string; Size int64; Digest string; SizeVRAM int64 `json:"size_vram"`; ExpiresAt string `json:"expires_at"` }
+type localModel struct { Name string; Architecture,Origin,State,Compatibility string `json:",omitempty"`; Quantization uint32 `json:",omitempty"`; Size int64; Digest string; SizeVRAM int64 `json:"size_vram"`; ExpiresAt string `json:"expires_at"` }
 func listEngine(ctx context.Context,path string)([]localModel,error){
  q,cancel:=context.WithTimeout(ctx,10*time.Second);defer cancel()
  r,e:=api(q,"GET",path,nil);if e!=nil{return nil,e};defer r.Body.Close()

@@ -176,6 +176,7 @@ func extractRuntime(archive, destination string) error {
 		if total > 8<<30 {
 			return fmt.Errorf("Runtime archive too large")
 		}
+		if _,e=preflightStorage(destination,uint64(size)+(64<<20),uint64(size),false);e!=nil{return e}
 		if e = os.MkdirAll(filepath.Dir(p), 0700); e != nil {
 			return e
 		}

@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/base64"
 	"encoding/json"
- "errors"
 	"fmt"
 	"io"
 	"net"
@@ -45,7 +44,7 @@ type session struct {
 }
 
 func jsonOut(w http.ResponseWriter,v any){if m,ok:=v.(map[string]any);ok{if raw,ok:=m["error"].(string);ok{if detail,exists:=m["technical"].(string);!exists||detail==""{m["technical"]=raw};m["error"]=localizedError(raw)}};w.Header().Set("Content-Type","application/json");_ = json.NewEncoder(w).Encode(v)}
-func problem(w http.ResponseWriter,e error){w.Header().Set("Content-Type","application/json");w.WriteHeader(400);payload:=map[string]any{"error":e.Error()};var failure *storageFailure;if errors.As(e,&failure){payload["code"]=failure.Code;payload["storage"]=failure.Storage;payload["required"]=failure.Required;payload["largestFile"]=failure.LargestFile;if failure.Cause!=nil{payload["technical"]=failure.Cause.Error()}};jsonOut(w,payload)}
+func problem(w http.ResponseWriter,e error){w.Header().Set("Content-Type","application/json");w.WriteHeader(400);jsonOut(w,storageErrorEvent(e))}
 func decode(w http.ResponseWriter,r *http.Request,v any)error{return json.NewDecoder(http.MaxBytesReader(w,r.Body,2<<20)).Decode(v)}
 func validInput(a analysisInput)bool{
 	return a.Available>=0&&a.Available<=a.RAM&&a.RAM>=2&&a.RAM<=4096&&a.VRAM>=0&&a.VRAM<=1024&&a.Disk>0&&a.Disk<=100000&&a.Cores>=1&&a.Cores<=1024&&(!a.Integrated||a.VRAM==0)&&(a.Kind=="Standard"||a.Kind=="Uncensored")&&contains([]string{"Daily use","Coding","Research / reasoning","Creative writing"},a.Use)&&contains([]string{"Balanced","Speed","Capability"},a.Priority)
@@ -122,7 +121,7 @@ func webMain(chatOnly bool){
         if _,e:=installChatShortcut();e!=nil{problem(w,e);return}
         if e:=startInstalledChat();e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
     })
-    registerSuite(mux,s,chatOnly);registerBackend(mux,s);registerLlamaModels(mux,s);registerModelDeletion(mux,s)
+    registerModelDiscovery(mux,s);registerModelManager(mux,s);registerSuite(mux,s,chatOnly);registerBackend(mux,s);registerLlamaModels(mux,s);registerModelDeletion(mux,s)
  if !chatOnly{
  registerPortablePreflight(mux,s);registerLayoutMigration(mux,s,chatOnly,requestExit)
  mux.HandleFunc("/api/portable/pick",func(w http.ResponseWriter,r *http.Request){path,e:=pickPortableDirectory();if e!=nil{problem(w,e);return};jsonOut(w,map[string]string{"path":path})})
@@ -200,7 +199,7 @@ func webMain(chatOnly bool){
         if isPortable()&&a.Adapt{var size int64;if rows,e:=listEngine(ctx,"/api/tags");e==nil{for _,m:=range rows{if m.Name==cfg.Model{size=m.Size;break}}};var warning string;cfg,warning=adaptPortableProfile(cfg,portableHardware(),size);if warning!=""{send(map[string]any{"warning":warning})}}
         send(map[string]any{"model":cfg.Model})
         e:=chat(ctx,cfg,injectMemory(cfg,a.Messages,memories),func(v ChatEvent){send(map[string]any{"warning":v.Warning,"content":v.Message.Content,"thinking":v.Message.Thinking,"done":v.Done,"evalCount":v.EvalCount,"evalDuration":v.EvalDuration})})
-		if e!=nil{send(map[string]any{"error":normalizeUI(e.Error())})}
+		if e!=nil{send(storageErrorEvent(e))}
 	})
 	mux.HandleFunc("/api/shortcut",func(w http.ResponseWriter,r *http.Request){
 		s.Lock();configured:=s.hasConfig;s.Unlock()
@@ -232,6 +231,7 @@ func webMain(chatOnly bool){
 	if e:=acknowledgePortableTrial();e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
  if e:=acknowledgeStandardTrial();e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
  stopUpdates:=startAutomaticUpdateWorker(appDir());defer stopUpdates()
+ stopDiscovery:=startModelDiscoveryWorker(s);defer stopDiscovery()
  fmt.Println(url)
 	if !contains(os.Args,"--no-browser"){
 		_ = launchBrowser(url)
