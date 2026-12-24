@@ -109,14 +109,15 @@ function Find-UpdateMenuItem([string]$name) {
 function Invoke-UpdateMenuItem($item) {
     $invoke=$null
     if ($item.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) { $invoke.Invoke(); return }
-    $legacy=$item.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)
-    $legacy.DoDefaultAction()
+    $toggle=$null
+    if ($item.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern,[ref]$toggle)) { $toggle.Toggle(); return }
+    throw ('Accessible menu action is unavailable; patterns: '+(($item.GetSupportedPatterns()|ForEach-Object {$_.ProgrammaticName}) -join ', '))
 }
 function Test-NativeUpdateSettings {
     Click-Control $script:hwnd 411
     if (-not (Wait-Until { $script:automaticItem=Find-UpdateMenuItem 'Automatically check for stable updates'; $null -ne $script:automaticItem } 10)) { throw 'Accessible update menu unavailable' }
-    $legacy=$script:automaticItem.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)
-    if (($legacy.Current.State -band 0x10) -eq 0) { throw 'Automatic updates are not enabled by default' }
+    $toggle=$script:automaticItem.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) { throw 'Automatic updates are not enabled by default' }
     if ($null -eq (Find-UpdateMenuItem 'Check for updates')) { throw 'Manual update check command missing' }
     Save-Window 'native-windows-update-settings.png' -KeepPopup
     Invoke-UpdateMenuItem $script:automaticItem
