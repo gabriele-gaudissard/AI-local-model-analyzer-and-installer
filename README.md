@@ -1,16 +1,16 @@
-# Local AI Universal v4.6
+# Local AI Universal v4.6.1
 
 
 ## Platform availability
 
-**v4.6.0 is published on the stable channel for Windows x64, Linux x64, Linux ARM64 and macOS Intel.** Its source is `bc6f55563dfdde434fcc58a12fa6dd02bf034cc3`. All 21 required release gates passed. The published files were downloaded again and checked independently against their sizes, SHA-256 digests, source tree and third-party notices.
+**v4.6.1 is published on the stable channel for Windows x64, Linux x64, Linux ARM64 and macOS Intel.** Its source is `074e9c0e80ecd06411ee702b3bf9e8ca49b8fc29`. All 21 required release gates passed. The published files were downloaded again and checked independently against their sizes, SHA-256 digests, source tree and third-party notices.
 
 | Platform | Available version | Status | Download |
 |---|---|---|---|
-| Windows x64 | v4.6.0 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Windows-x64.exe) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Windows-x64.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Bootstrap-Windows-x64.zip) |
-| Linux x64 | v4.6.0 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Linux-x64) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Linux-x64.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Bootstrap-Linux-x64.zip) |
-| Linux ARM64 | v4.6.0 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Linux-arm64) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Linux-arm64.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Bootstrap-Linux-arm64.zip) |
-| macOS Intel | v4.6.0 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-macOS-Intel) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-macOS-Intel.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/LocalAI-Portable-Bootstrap-macOS-Intel.zip) |
+| Windows x64 | v4.6.1 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Windows-x64.exe) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Portable-Windows-x64.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Portable-Bootstrap-Windows-x64.zip) |
+| Linux x64 | v4.6.1 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Linux-x64) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Portable-Linux-x64.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Portable-Bootstrap-Linux-x64.zip) |
+| Linux ARM64 | v4.6.1 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Linux-arm64) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Portable-Linux-arm64.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Portable-Bootstrap-Linux-arm64.zip) |
+| macOS Intel | v4.6.1 | Stable | [Standard](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-macOS-Intel) · [Full Portable](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Portable-macOS-Intel.zip) · [Portable bootstrap](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/LocalAI-Portable-Bootstrap-macOS-Intel.zip) |
 | macOS Apple Silicon | v4.5 | Legacy: previous ARM64 executable | [Legacy v4.5](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.5/LocalAI-macOS-Apple-Silicon) |
 | macOS Apple Silicon | v4.6 | In development | No approved v4.6 stable package yet |
 
@@ -18,7 +18,9 @@ Apple Silicon still needs approval of the remaining native runtime and full/boot
 
 The initial stable release excludes macOS ARM64 binaries from its portable archives and update manifest. **Experimental** describes the Portable feature separately from platform release status. A newer release without an exact OS/architecture asset is not an installable update on that platform.
 
-The current stable updater checks and applies updates with user confirmation. The new shared automatic startup/periodic checker, verified downloader and coordinated restart updater for Analyzer and Chat are being completed on the [automatic-update development branch](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/tree/development/automatic-updates). They are not yet approved as a stable feature. Legacy v4.5 cannot receive new update rules retroactively; retain a compatible Legacy version and use an explicit compatible manual download if its older updater reports a missing asset.
+Stable v4.6.1 includes one coordinated updater for Analyzer and Chat. New installations check at startup and periodically, download verified compatible stable updates, and apply a prepared update on the next safe restart after both application roles close. Open **Automatic updates** in either web interface, or **Updates** in the native Windows analyzer, to change the shared settings or use **Check for updates**. Explicit preferences are preserved. No permanent updater service is installed.
+
+Versions v4.5/v4.6 need an initial explicit compatible download to receive the new coordinator. Close both applications, run the new Analyzer from the installation location, and open Chat once to refresh its installed companion. Models and data do not need to be downloaded again. Apple Silicon keeps its compatible Legacy package; no Intel or unapproved ARM64 package is selected automatically. See [published v4.6.1 verification](docs/V461-PUBLISHED-VERIFICATION.md) for the actual native and published-channel tests.
 
 A local model analyzer, installer and separate Chat application. New compatible installations use an app-managed **llama.cpp** runtime. Existing installations retain their working Ollama backend. Ollama remains available as an alternative; a global Ollama installation is not required for the integrated backend.
 
@@ -26,7 +28,7 @@ A local model analyzer, installer and separate Chat application. New compatible 
 
 [Stable downloads](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/latest) · [Release verification](docs/V46-VERIFICATION.md) · [Italian guide](docs/GUIDA-ITALIANO.md) · [Technical audit](docs/V46-FINAL-AUDIT.md) · [Changelog](CHANGELOG.md)
 
-The stable download link points to the published v4.6 release. Development branches and Actions candidates are separate from that release. Previous releases and their assets are preserved. See the [published release verification](docs/V46-PUBLISHED-VERIFICATION.md).
+The stable download link points to the published v4.6.1 release. Development branches and Actions candidates are separate from that release. Previous releases and their assets are preserved. See the [v4.6.1 published verification](docs/V461-PUBLISHED-VERIFICATION.md) and [original v4.6 verification](docs/V46-PUBLISHED-VERIFICATION.md).
 
 ## Editions and downloads
 
@@ -117,7 +119,7 @@ Use a suitable external SSD for large models and sustained writes. FAT32/vfat de
 
 ## Updates, privacy and verification
 
-Application updates retain user confirmation. Portable updates download/verify first, freeze participating writers, snapshot compatible application data, keep the old executable, run a startup health trial, and either commit or restore both executable and data. Models are excluded from data snapshots and retained. Unsupported future memory/history schemas are rejected; an old executable alone is not used as a substitute for data rollback. See [update/recovery details](docs/GUIDA-ITALIANO.md#recupero-e-backup).
+Automatic checks and downloads are enabled by default for new installations and can be disabled in the shared settings. Prepared application updates activate on the next safe restart after both roles close; manual update checks retain their confirmation flow. Standard and Portable updates download/verify first, freeze participating writers, snapshot compatible application data, keep the old executable, run a startup health trial, and either commit or restore both executable and data. Models are excluded from data snapshots and retained. Unsupported future memory/history schemas are rejected; an old executable alone is not used as a substitute for data rollback. See [update/recovery details](docs/GUIDA-ITALIANO.md#recupero-e-backup).
 
 Portable-controlled settings, models, memory, history, logs, caches, temporary downloads, backups and update staging stay inside the portable root. Explicitly authorized local memory/history and user-selected exports are exceptions. The OS, browser, GPU driver or security software may independently retain traces, caches, paging files and logs. Memory/history are plaintext. There is no telemetry, mandatory account or network exposure by default. Interfaces bind to loopback and use session tokens; cloud/proxy Ollama models are rejected before chat. Checksums obtained from the same GitHub release channel do not provide independent publisher identity assurance.
 
@@ -135,7 +137,7 @@ Memory schema 4 reads schemas 1/2/3 without rewriting them; mutations retain rec
 
 ## Actual application screenshots
 
-The published [stable screenshot bundle](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6/UI-SCREENSHOTS.zip) accompanies the verified release. It contains actual web Analyzer/Chat and native Windows captures, including portable consent/destination/progress, runtime status, memory origins/conflicts, optional memory deletion, forgetting scope and safe removal. Source/run evidence accompanies the captures; temporary directories simulate PC/USB storage. These images are never substitutes for physical USB or GPU tests.
+The published [stable screenshot bundle](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/releases/download/v4.6.1/UI-SCREENSHOTS.zip) accompanies the verified release. It contains actual web Analyzer/Chat and native Windows captures, including portable consent/destination/progress, runtime status, memory origins/conflicts, optional memory deletion, forgetting scope and safe removal. Source/run evidence accompanies the captures; temporary directories simulate PC/USB storage. These images are never substitutes for physical USB or GPU tests.
 
 App-owned Ollama disables persistent KV disk caching, readline history and request-body debug logging. It overrides portable CUDA/Mesa/XDG cache paths rather than inheriting host destinations. Existing external Ollama services remain under their owner's configuration; their independently controlled caches are outside the app's deletion guarantees.
 
