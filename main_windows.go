@@ -612,7 +612,8 @@ func layout() {
 	if modeChat {
 		pos(hLogo, 20, 14, 32, 32)
 		pos(hTitle, 62, 14, w-390, 33)
-		pos(hLang,w-310,14,115,230)
+		pos(hAutomaticUpdate,w-480,15,160,34)
+	pos(hLang,w-310,14,115,230)
 		pos(hUpdate,w-185,14,165,33)
 		pos(hSub, 20, 52, w-40, 24)
 		pos(hNew, 20, 82, 120, 31)
@@ -815,9 +816,11 @@ func main() {
  detectBootstrap();if e:=initPortable();e!=nil{if portableConsentCancelled(e){return};dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
 	if handlePortableUpdate(){return};if contains(os.Args,"--portable-runtime"){runPortableBroker();return};if handleUpdateHelper(){return}
  defer stopPortableRuntime();defer stopLlama()
+ if handleStandardAutomaticUpdate(){return}
+ if handleAutomaticPortableRestart(){return}
  if e:=initializeBackendUnlessTrial();e!=nil{dialog(localizedError(e.Error())+"\r\n\r\n"+translateUI("Technical details")+":\r\n"+e.Error(),0x10);return}
 	loadLanguage()
-	if universal()&&(isPortable()||chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
+	if universal()&&(isPortable()||standardTrialHash()!=""||chatLaunchMode()||contains(os.Args,"--web-advisor")){webMain(chatLaunchMode());return}
 	if universal(){cleanup,ok:=nativeAnalyzerInstance();if !ok{return};defer cleanup()}
 	runtime.LockOSThread()
 	modeChat = len(os.Args) > 1 && os.Args[1] == "--chat"

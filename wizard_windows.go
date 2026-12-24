@@ -90,7 +90,8 @@ func wizardLayout() {
 	clientRect.Call(window, uintptr(unsafe.Pointer(&r)))
 	w, h := int(r.R), int(r.B)
 	pos(wLogo, 20, 16, 32, 32)
-	pos(wTitle, 62, 15, w-390, 34)
+	pos(wTitle, 62, 15, w-560, 34)
+	pos(hAutomaticUpdate,w-480,15,160,34)
 	pos(hLang,w-310,15,115,230)
 	pos(hUpdate,w-185,15,165,34)
 	pos(wIntro, 20, 56, w-40, 43)
@@ -366,7 +367,7 @@ func installCandidate(i int) {
 		destroy.Call(h)
 	}
 	wizardMode = false
-	hLang,hUpdate=0,0
+	hLang,hUpdate,hAutomaticUpdate=0,0,0
 	hLogo = child("STATIC", "", 3, 0, 0)
 	send.Call(hLogo, 0x170, makeLogo(), 0)
 	hTitle = child("STATIC", "LOCAL AI UNIVERSAL", 0, 0, 0)

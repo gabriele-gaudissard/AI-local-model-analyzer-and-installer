@@ -66,6 +66,22 @@ func TestAutomaticPreparationVerifiesExecutableButDoesNotInstall(t *testing.T) {
 	if _, e := os.Stat(filepath.Join(root, "automatic-updates", u.Hash, "state.json")); e != nil {
 		t.Fatal(e)
 	}
+	// Prepared metadata and bytes are sufficient offline, independent of the
+	// network transport used during preparation.
+	updateClient = &http.Client{Transport: updateMetadataTransport(func(*http.Request) (*http.Response, error) {
+		t.Fatal("restart attempted network access")
+		return nil, nil
+	})}
+	got, candidate, e := readPreparedAutomaticUpdate(root)
+	if e != nil || got.Hash != u.Hash || candidate != path {
+		t.Fatal(got, candidate, e)
+	}
+	if e = os.WriteFile(path, []byte("corrupt candidate"), 0700); e != nil {
+		t.Fatal(e)
+	}
+	if _, _, e = readPreparedAutomaticUpdate(root); e == nil {
+		t.Fatal("corrupt prepared update accepted")
+	}
 }
 
 func TestAutomaticPreparationHonorsDisabledAndMissingStorage(t *testing.T) {

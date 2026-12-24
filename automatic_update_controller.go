@@ -13,7 +13,7 @@ import (
 // The worker belongs to the interface process. Stop joins it before application
 // shutdown releases storage; it never creates an updater service.
 func startAutomaticUpdateWorker(root string) func() {
-	if skipAutoUpdate() || bootstrapRoot != "" || portableTrialID() != "" {
+	if skipAutoUpdate() || bootstrapRoot != "" || portableTrialID() != "" || standardTrialHash() != "" {
 		return func() {}
 	}
 	if isPortable() {

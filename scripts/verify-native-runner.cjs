@@ -8,6 +8,8 @@ const targets = {
   'ubuntu-24.04-arm': ['linux', 'arm64', 'arm64'],
   'windows-latest': ['win32', 'x64', 'amd64'],
   'macos-15': ['darwin', 'arm64', 'arm64'],
+  'macos-26': ['darwin', 'arm64', 'arm64'],
+  'macos-26-intel': ['darwin', 'x64', 'amd64'],
   'macos-15-intel': ['darwin', 'x64', 'amd64'],
 };
 const label = process.argv[2];

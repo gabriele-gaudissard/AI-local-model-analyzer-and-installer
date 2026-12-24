@@ -74,6 +74,11 @@ func prepareAutomaticUpdate(ctx context.Context, root string, u *updateInfo) (pr
 		return ready, fmt.Errorf("Update manifest and release checksums disagree")
 	}
 	dir := filepath.Join(root, "automatic-updates", u.Hash)
+	if _, e = os.Lstat(filepath.Join(dir, "blocked.json")); e == nil {
+		return ready, fmt.Errorf("This update previously failed startup verification; manual recovery is required")
+	} else if !os.IsNotExist(e) {
+		return ready, e
+	}
 	if e = os.MkdirAll(dir, 0700); e != nil {
 		return ready, e
 	}
@@ -95,5 +100,21 @@ func prepareAutomaticUpdate(ctx context.Context, root string, u *updateInfo) (pr
 	if e = atomicWrite(filepath.Join(dir, "state.json"), raw); e != nil {
 		return preparedAutomaticUpdate{}, e
 	}
+	if e = atomicWrite(filepath.Join(dir, "manifest.json"), manifestForPreparedUpdate(m, provenance.Channel, provenance.SourceCommit)); e != nil {
+		return preparedAutomaticUpdate{}, e
+	}
+	if e = atomicWrite(filepath.Join(root, "automatic-updates", "current.json"), []byte(u.Hash)); e != nil {
+		return preparedAutomaticUpdate{}, e
+	}
 	return ready, nil
+}
+
+func manifestForPreparedUpdate(m portableUpdateManifest, channel, source string) []byte {
+	// Retain the checked metadata for an offline restart; no network fallback is
+	// needed to activate a completely prepared portable update.
+	raw, _ := json.Marshal(struct {
+		portableUpdateManifest
+		Channel, SourceCommit string
+	}{m, channel, source})
+	return raw
 }

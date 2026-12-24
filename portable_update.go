@@ -98,7 +98,7 @@ func runPortableUpdate(id string,recovery bool)error{
  rollback:=func(cause error)error{
   if s.Phase!="prepared"{if e:=restorePortableData(ctx,s);e!=nil{return fmt.Errorf("Rollback data recovery failed: %w (original: %v)",e,cause)}
    h,e:=fileDigest(previous);if e!=nil||h!=s.OldHash{return fmt.Errorf("Rollback executable missing or corrupt")};current,_:=fileDigest(target);if current!=s.OldHash{if e=replaceUpdateFile(ctx,previous,target,current);e!=nil{return e}}}
-  if e=restorePortableShellSnapshot(ctx,s);e!=nil{return e};s.Phase="rolled-back";s.Error=cause.Error();if e:=savePortableUpdate(s);e!=nil{return e};return os.Remove(filepath.Join(portableRoot,"updates","active.json"))
+  if e=restorePortableShellSnapshot(ctx,s);e!=nil{return e};s.Phase="rolled-back";s.Error=cause.Error();if e:=savePortableUpdate(s);e!=nil{return e};if e:=recordAutomaticActivation(appDir(),s.NewHash,"rolled-back",s.Error);e!=nil{return e};return os.Remove(filepath.Join(portableRoot,"updates","active.json"))
  }
  if recovery{return rollback(fmt.Errorf("Interrupted portable update recovered"))}
  if s.Phase!="prepared"{return rollback(fmt.Errorf("Interrupted portable update recovered"))}
@@ -116,6 +116,7 @@ func runPortableUpdate(id string,recovery bool)error{
  if !healthy{_ = trial.Process.Kill();select{case <-done:case <-time.After(5*time.Second):};sessions,e=waitUpdateSessions(ctx);if e!=nil{return e};return rollback(fmt.Errorf("New application failed startup health check"))}
  if e=writePortableShell(portableRoot,portableIdentity,s.Version);e!=nil{_ = trial.Process.Kill();select{case <-done:case <-time.After(5*time.Second):};sessions,e=waitUpdateSessions(ctx);if e!=nil{return e};return rollback(fmt.Errorf("Portable launcher update failed"))}
  s.Phase="committed";if e=savePortableUpdate(s);e!=nil{_ = trial.Process.Kill();return e}
+ if e=recordAutomaticActivation(appDir(),s.NewHash,"committed","");e!=nil{_ = trial.Process.Kill();return e}
  if e=os.Remove(filepath.Join(portableRoot,"updates","active.json"));e!=nil{return e}
  // The trial server becomes the live session after the maintenance lock is released.
  _ = existingInstance(filepath.Join(appDir(),"sessions",map[bool]string{true:"chat.json",false:"analyzer.json"}[s.Chat]),s.Chat)

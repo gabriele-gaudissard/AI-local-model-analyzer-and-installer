@@ -7,7 +7,7 @@ import(
  "time"
  "unsafe"
 )
-var hLang,hUpdate uintptr
+var hLang,hUpdate,hAutomaticUpdate uintptr
 var nativeUpdates struct{
  sync.Mutex
  busy,manual,ready,staged bool
@@ -16,6 +16,7 @@ var nativeUpdates struct{
 }
 func createPreferences(wizard bool){
  if wizard{hLang=add("COMBOBOX","",wsTab|wsVScroll|3,0,410);hUpdate=add("BUTTON","Check for updates",wsTab,0,411)}else{hLang=child("COMBOBOX","",wsTab|wsVScroll|3,0,410);hUpdate=child("BUTTON","Check for updates",wsTab,0,411)}
+ if wizard{hAutomaticUpdate=add("BUTTON","Automatic updates",wsTab,0,412)}else{hAutomaticUpdate=child("BUTTON","Automatic updates",wsTab,0,412)}
  for _,s:=range languageNames{send.Call(hLang,0x143,0,uintptr(unsafe.Pointer(u16(s))))}
  send.Call(hLang,0x14e,uintptr(currentLanguage.Load()),0)
 }
@@ -51,8 +52,9 @@ func nativeUpdateTick(){
 }
 func preferenceCommand(w uintptr)bool{
  id:=w&0xffff
- if id!=410&&id!=411{return false}
+ if id!=410&&id!=411&&id!=412{return false}
  if !nativeIdle()||updateInProgress(){return true}
+ if id==412&&w>>16==0{nativeAutomaticUpdateMenu();return true}
  if id==411&&w>>16==0{startNativeCheck(true);return true}
  if id==410&&w>>16==1{
   n,_,_:=send.Call(hLang,0x147,0,0);if n>=uintptr(len(languageCodes))||int32(n)==currentLanguage.Load(){return true}
@@ -62,4 +64,16 @@ func preferenceCommand(w uintptr)bool{
   dialog("Cannot restart application.",0x30);send.Call(hLang,0x14e,uintptr(currentLanguage.Load()),0)
  }
  return true
+}
+
+func nativeAutomaticUpdateMenu(){
+ p,e:=readAutomaticUpdatePolicy(appDir());if e!=nil{dialog(localizedError(e.Error()),0x30);return}
+ menu,_,_:=user32.NewProc("CreatePopupMenu").Call();if menu==0{return};defer user32.NewProc("DestroyMenu").Call(menu)
+ appendItem:=user32.NewProc("AppendMenuW")
+ for _,item:=range []struct{id uintptr;label string;checked bool}{{1001,"Automatically check for stable updates",p.Enabled},{1002,"Automatically download verified updates",p.Download}}{flags:=uintptr(0);if item.checked{flags=8};appendItem.Call(menu,flags,item.id,uintptr(unsafe.Pointer(u16(translateUI(item.label)))))}
+ appendItem.Call(menu,2,1003,uintptr(unsafe.Pointer(u16(translateUI("Installed version")+": "+appVersion))))
+ var bounds rect;user32.NewProc("GetWindowRect").Call(hAutomaticUpdate,uintptr(unsafe.Pointer(&bounds)))
+ choice,_,_:=user32.NewProc("TrackPopupMenu").Call(menu,0x100|2,uintptr(bounds.L),uintptr(bounds.B),0,window,0)
+ switch choice{case 1001:p.Enabled=!p.Enabled;case 1002:p.Download=!p.Download;default:return}
+ if e=saveAutomaticUpdatePolicy(appDir(),p);e!=nil{dialog(localizedError(e.Error()),0x30)}
 }

@@ -222,12 +222,14 @@ func webMain(chatOnly bool){
 		}
 		if isolatedStorageRoot()!=""&&r.URL.Path!="/api/quit"&&r.URL.Path!="/api/heartbeat"{if e:=verifyPortablePresence();e!=nil{problem(w,e);return}}
         if portableTrialID()!=""&&strings.HasPrefix(r.URL.Path,"/api/")&&!contains([]string{"/api/instance","/api/heartbeat","/api/quit"},r.URL.Path){if _,e:=os.Stat(filepath.Join(portableRoot,"updates","active.json"));e==nil{http.Error(w,"Portable update trial is read-only until committed",503);return}}
+        if !standardTrialAllows(r){http.Error(w,"Update startup verification is in progress",503);return}
         mux.ServeHTTP(w,r)
 	})}
 	url:="http://"+host+"/#"+token
 	if chatOnly{url="http://"+host+"/?chat=1#"+token}
 	binfo,_:=json.Marshal(instanceInfo{URL:"http://"+host+"/",Token:token});if e:=atomicWrite(instancePath,binfo);e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
 	if e:=acknowledgePortableTrial();e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
+ if e:=acknowledgeStandardTrial();e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
  stopUpdates:=startAutomaticUpdateWorker(appDir());defer stopUpdates()
  fmt.Println(url)
 	if !contains(os.Args,"--no-browser"){
