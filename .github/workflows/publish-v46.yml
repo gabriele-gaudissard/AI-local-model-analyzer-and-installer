@@ -91,3 +91,36 @@ jobs:
           test "$(gh api repos/$GITHUB_REPOSITORY/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
           gh release edit "$RELEASE_TAG" --draft=false --latest
           test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = "$RELEASE_TAG"
+
+  published-update-acceptance:
+    if: github.ref == 'refs/heads/main'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Validate immutable published source and download actual public assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(python3 scripts/release_context.py --field Tag)"
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/$tag --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = "$tag"
+          gh release download "$tag" --dir published-assets
+          cd published-assets
+          sha256sum -c SHA256SUMS.txt
+      - name: Real published-channel automatic and previous-version upgrade acceptance
+        run: python3 scripts/test-published-automatic-update.py --assets published-assets --version "$(python3 scripts/release_context.py --field Version)" --tag "$(python3 scripts/release_context.py --field Tag)" --out published-update-evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v46-published-update-acceptance
+          path: published-update-evidence/VERIFICATION.json
+          if-no-files-found: error

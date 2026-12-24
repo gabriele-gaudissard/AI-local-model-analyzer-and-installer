@@ -199,8 +199,7 @@ function Test-NativeAutomaticRestart([string]$predecessor) {
         if ((Get-Content -Raw (Join-Path $dir 'standard-state.json')|ConvertFrom-Json).Phase -ne 'committed') { throw 'Native update did not commit' }
         if (Test-Path (Join-Path $root 'automatic-updates/windows-amd64/standard-active.json')) { throw 'Native maintenance marker leaked' }
         foreach ($file in @($target,$chat)) { if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash) { throw 'Analyzer/Chat pair differs after native update' } }
-        $script:hwnd=[NativeCapture]::Find($updated.Id,'LocalAIWindowsClass')
-        if ($script:hwnd -eq [IntPtr]::Zero) { throw 'Native Analyzer window missing after commit' }
+        if (-not (Wait-Until { $script:hwnd=[NativeCapture]::Find($updated.Id,'LocalAIWindowsClass'); return $script:hwnd -ne [IntPtr]::Zero } 25)) { throw 'Native Analyzer window did not become visible after commit' }
         Save-Window 'native-windows-after-coordinated-update.png'
         $check=Join-Path $root 'automatic-updates/windows-amd64/check.json'
         $schedule=Get-Content -Raw $check|ConvertFrom-Json

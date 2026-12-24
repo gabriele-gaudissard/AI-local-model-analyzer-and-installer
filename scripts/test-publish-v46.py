@@ -8,7 +8,7 @@ import hashlib,json,os,pathlib,subprocess,tempfile,textwrap
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 workflow=(ROOT/'.github/workflows/publish-v46.yml').read_text()
 section=workflow.split('      - name: Publish new assets without replacing a previous release\n',1)[1]
-script=textwrap.dedent(section.split('        run: |\n',1)[1])
+script=textwrap.dedent(section.split('        run: |\n',1)[1].split('\n  published-update-acceptance:',1)[0])
 create='gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA"'
 assert create in script
 fake_gh=r'''#!/usr/bin/env python3

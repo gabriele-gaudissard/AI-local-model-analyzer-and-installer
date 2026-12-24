@@ -9,7 +9,7 @@ while True:
  jobs.extend(items)
  if len(items)<100:break
  page+=1
-checks=[j for j in jobs if j['name']!='publish']
+checks=[j for j in jobs if j['name'] not in {'publish','published-update-acceptance'}]
 assert len(checks)==21 and not any('(macos-15)' in j['name'] or 'macOS-Apple-Silicon' in j['name'] for j in checks)
 assert checks and all(j['status']=='completed' and j['conclusion']=='success' for j in checks),[(j['name'],j['status'],j['conclusion']) for j in checks]
 root=pathlib.Path('release-assets');screens=pathlib.Path('release-screenshots')

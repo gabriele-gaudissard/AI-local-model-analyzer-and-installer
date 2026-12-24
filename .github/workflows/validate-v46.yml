@@ -99,6 +99,7 @@ jobs:
       - name: Cross compile five target binaries
         shell: bash
         run: |
+          python3 -m py_compile scripts/test-published-automatic-update.py
           mkdir -p dist
           for target in windows/amd64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -trimpath -ldflags '-X main.edition=universal' -o "dist/LocalAI-${target/\//-}" .
