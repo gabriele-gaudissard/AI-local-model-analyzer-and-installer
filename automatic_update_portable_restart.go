@@ -142,7 +142,7 @@ func activatePreparedPortableUpdate(ctx context.Context, root string, chat bool)
 	if e = savePortableUpdate(s); e != nil {
 		return e
 	}
-	if e = atomicWrite(filepath.Join(portableRoot, "updates", "active.json"), []byte(id)); e != nil {
+	if e = createUpdateMarker(ctx, filepath.Join(portableRoot, "updates", "active.json"), id); e != nil {
 		return e
 	}
 	c := exec.Command(helper, "--portable-apply", id)

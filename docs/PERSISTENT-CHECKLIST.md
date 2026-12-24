@@ -12,10 +12,10 @@ records current evidence without retroactively assigning old results to new code
 | Hidden portable layout / Restore Launcher | Existing layout migration, native launcher and offline repair retained | bc6f555 native/package acceptance | Verified within stated VM/directory test scope; physical USB not available |
 | Memory and chat data protection | Hybrid stores, selected-identity deletion, forgetting ledger, optional chat memory deletion, destination transfers retained | bc6f555 automated/native suites | Existing acceptance evidence retained; repeat affected tests for update changes |
 | Sessions and owned processes | Role locks, heartbeats, reconnect timeout, cancellation and safe-removal shutdown | bc6f555 native/lifecycle/runtime gates | Passed within documented bounded browser timeout; no unrelated process termination claimed |
-| Automatic startup/periodic updates | Shared default-enabled policy, scheduler, resumable verified download, cancellation and settings | 5b1acdee baseline; local d2bdbe4 successor | Four native targets passed on baseline; successor Linux/race tests passed; fresh remote CI due, not yet released |
+| Automatic startup/periodic updates | Shared default-enabled policy, scheduler, resumable verified download, cancellation and settings | 3f089d26 baseline; v4.6.1 successor | Source 3f native runtime checks passed on Windows/Linux ARM64/macOS Intel/Apple Silicon; Linux x64 hit a readiness assertion race. The successor fixes the wait/marker ownership and needs fresh native CI; not yet released |
 | Coherent Standard / portable activation | Paired Standard journal/data rollback; cached portable restart and shell recovery | Local d2bdbe4; four-target baseline 5b1acdee | Linux normal Analyzer/Chat restart, peer deferral and Chat-metadata rollback passed. Manual path unified; repeat final-source checks and finish native UI / published-channel acceptance |
 | Preserve deletion controls through updates | Snapshots, rollback validation, candidate blocking after failed startup | 5b1acdee integration scenarios | Verified forgetting controls in Linux tests and native CI; extend final acceptance to all requested data and failure cases |
-| Apple Silicon | ARM64 binaries and architecture assertions preserved; Legacy v4.5 download verified | 5b1acdee jobs 159368522256 / 159369684857 | Both cancelled without runner/steps; native runtime/full-bootstrap approval remains open; no stable v4.6 ARM64 asset |
+| Apple Silicon | ARM64 binaries and architecture assertions preserved; Legacy v4.5 download verified | 3f089d26: native 159512043367; package 159513649124 | Native ARM64 Go/race/update/runtime/bootstrap passed on runner 1000002191. Package cancelled without runner/steps; full-package approval remains open; no stable v4.6 ARM64 asset |
 | README entirely English | Platform availability, actual stable links, Legacy/development distinctions, examples and captions reviewed | This documentation change | Completed on main d457de15 through PR #5; interface translations and Italian guides retained |
 | Documentation / audit | Published verification record, development audit and this checklist | Source-specific records | Keep updated with subsequent real checks; documents do not substitute for implementation |
 | GPU / physical storage | Software paths and CPU fallback preserved | See exact runtime logs | Physical discrete GPU, USB transfer and power interruption unverified; never inferred from compilation |
@@ -24,3 +24,21 @@ records current evidence without retroactively assigning old results to new code
 The temporary Intel runner-alternative PR #4 was closed without merging once the
 original main retry succeeded. Its tested branch remains available. No existing
 release or release tag is replaced by documentation changes.
+
+## v4.6.1 successor checkpoint
+
+- Main remains d457de153f32f38388bf3bc1cf7ee8b90b9e2e51; released v4.6 stays
+  bc6f55563dfdde434fcc58a12fa6dd02bf034cc3. PR #6 is the automatic-updater successor.
+- The versioned publisher/configuration target a new v4.6.1 tag and never reuse
+  v4.6. A future release must pass exact-main gates and independent asset checks.
+- Local Go/race/vet and Windows cross-compilation passed for the successor.
+  Actual native Windows menu interaction/screenshots and final-source CI are due.
+- Native Linux paired update/rollback, interrupted recovery and real post-update
+  timer checks use disposable installation data. They are distinct from an update
+  downloaded through the published stable channel, which remains to be tested.
+- The Windows settings test exercises the actual native menu and shared Chat API;
+  web screenshots exercise real running interfaces. These tests are not claimed
+  passed until their successor workflow executes them.
+- Private recovery archive recovery-auto-release-ave2yun6 was read back (1,133
+  regular files; SHA256 30c2a563b1830970c179487203a5ef6d555649761d3aeab87e76647863dfd6fb).
+  No private backup or user data is included in the repository.

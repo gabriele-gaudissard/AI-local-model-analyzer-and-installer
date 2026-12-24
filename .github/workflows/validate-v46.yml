@@ -35,10 +35,10 @@ jobs:
         env:
           LOCALAI_TEST_WINDOWS_CRT: '1'
         run: go test -v -run '^TestWindowsCRTProvisionAndRecovery$' .
-      - name: Native portable update success and rollback
+      - name: Native coordinated application/data update and recovery
         env:
           LOCALAI_UPDATE_INTEGRATION: '1'
-        run: go test -v -run 'TestPortableUpdateNativeRoundTrip|TestPackagedActivationNativeConsent|TestPortableShellNativeRestoreAndMove|TestPortableLayoutMigration' .
+        run: go test -v -run 'TestStandardUpdateNativePairedRollback|TestPortableUpdateNativeRoundTrip|TestPackagedActivationNativeConsent|TestPortableShellNativeRestoreAndMove|TestPortableLayoutMigration' .
       - run: go vet ./...
       - name: Data race detector
         run: go test -race ./...
@@ -61,7 +61,8 @@ jobs:
         shell: pwsh
         run: |
           go build -ldflags '-X main.edition=universal -H windowsgui' -o localai-native.exe .
-          ./scripts/capture-v46-native.ps1 ./localai-native.exe "$env:RUNNER_TEMP/native-screenshots"
+          powershell -NoProfile -File ./scripts/capture-v46-native.ps1 ./localai-native.exe "$env:RUNNER_TEMP/native-screenshots"
+          if ($LASTEXITCODE -ne 0) { throw "Native UI acceptance failed" }
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:

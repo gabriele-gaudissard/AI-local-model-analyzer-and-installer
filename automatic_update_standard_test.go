@@ -136,7 +136,9 @@ func TestStandardUpdateNativePairedRollback(t *testing.T) {
 				for time.Now().Before(deadline) {
 					current, e := readStandardUpdate(hash)
 					if e == nil && current.Phase == "committed" {
-						break
+						if _, maintenance := os.Stat(standardUpdateActive()); os.IsNotExist(maintenance) {
+							break
+						}
 					}
 					if e == nil && current.Phase == "rolled-back" {
 						t.Fatal(current.Error)
@@ -202,6 +204,15 @@ func TestStandardUpdateNativePairedRollback(t *testing.T) {
 				}
 				var info instanceInfo
 				json.Unmarshal(b, &info)
+				t.Cleanup(func() {
+					q, stop := context.WithTimeout(context.Background(), 3*time.Second)
+					defer stop()
+					req, _ := http.NewRequestWithContext(q, "POST", info.URL+"api/quit", strings.NewReader(`{"CancelActive":true}`))
+					req.Header.Set("X-LocalAI-Token", info.Token)
+					if response, e := localClient.Do(req); e == nil {
+						response.Body.Close()
+					}
+				})
 				// After commit the live trial accepts normal API calls again.
 				req, _ := http.NewRequest("POST", info.URL+"api/preferences", nil)
 				req.Header.Set("X-LocalAI-Token", info.Token)
@@ -212,6 +223,32 @@ func TestStandardUpdateNativePairedRollback(t *testing.T) {
 				resp.Body.Close()
 				if resp.StatusCode != 200 {
 					t.Fatal("committed server remained read-only", resp.StatusCode)
+				}
+				if mode == "normal-chat-restart" {
+					state, e := readAutomaticUpdateStatus(root)
+					if e != nil {
+						t.Fatal(e)
+					}
+					state.NextAttempt = time.Now().Add(-time.Minute).Unix()
+					state.Phase = "committed"
+					raw, _ := json.Marshal(state)
+					if e = atomicWrite(automaticUpdateStatusPath(root), raw); e != nil {
+						t.Fatal(e)
+					}
+					deadline := time.Now().Add(85 * time.Second)
+					observed := false
+					for time.Now().Before(deadline) {
+						current, e := readAutomaticUpdateStatus(root)
+						if e == nil && current.Phase != "committed" {
+							observed = true
+							t.Log("Native post-update periodic check observed:", current.Phase, "(remote download/application is verified separately)")
+							break
+						}
+						time.Sleep(200 * time.Millisecond)
+					}
+					if !observed {
+						t.Fatal("internal trial flags disabled periodic checks for the live updated session")
+					}
 				}
 				req, _ = http.NewRequest("POST", info.URL+"api/quit", strings.NewReader(`{}`))
 				req.Header.Set("X-LocalAI-Token", info.Token)

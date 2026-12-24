@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.6.1 — coordinated automatic updates (release candidate)
+
+- One installation-scoped updater checks at startup and periodically, prepares verified stable downloads and applies them on a safe restart for Analyzer and Chat together. New installations enable checks/downloads; explicit preferences are preserved.
+- Standard and portable activation use owned process coordination, version/schema checks, application/data snapshots, health trials and recoverable rollback. Portable launcher and Restore Launcher remain a coherent set.
+- The Windows Updates menu and web settings share the same policy. Background workers terminate with the interface; no permanent updater service is installed.
+- Prepared caches and scheduling are scoped to OS/architecture. Unapproved Apple Silicon assets cannot be selected as stable updates.
+- Update ownership markers reject stale cleanup; post-update periodic checks resume only after the committed trial releases maintenance.
+- Versioned release metadata produces a new immutable v4.6.1 tag; v4.6 and previous releases/assets are retained. The final source, native UI and published-channel acceptance remain release gates.
+- Existing v4.5/v4.6 installations need an initial explicit upgrade to receive this coordinator. In Standard mode, close both applications, run the new Analyzer and open Chat once to refresh its installed companion. Models and data do not need to be downloaded again.
+
 ## 4.6.0
 
 - Separate approved four-platform stable gates/assets from Apple Silicon development; retain v4.5 ARM64 Legacy.

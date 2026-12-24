@@ -46,7 +46,7 @@ func TestStablePublicationKeepsVerificationAndPreviousReleaseGuards(t *testing.T
 		t.Fatal(err)
 	}
 	s := strings.ReplaceAll(string(raw), "\r\n", "\n")
-	for _, required := range []string{"needs: [validate, packages]", "gh release view v4.6", "git/ref/tags/v4.6", "Refusing to overwrite", "gh release download v4.6", "sha256sum -c SHA256SUMS.txt", "commits/v4.6", "releases/latest"} {
+	for _, required := range []string{"needs: [validate, packages]", `gh release view "$RELEASE_TAG"`, "git/ref/tags/$RELEASE_TAG", "Refusing to overwrite", `gh release download "$RELEASE_TAG"`, "sha256sum -c SHA256SUMS.txt", "commits/$RELEASE_TAG", "releases/latest", "scripts/release_context.py --github-output", "RELEASE_TAG: ${{ steps.release.outputs.tag }}"} {
 		if !strings.Contains(s, required) {
 			t.Errorf("stable publication lost guard %q", required)
 		}

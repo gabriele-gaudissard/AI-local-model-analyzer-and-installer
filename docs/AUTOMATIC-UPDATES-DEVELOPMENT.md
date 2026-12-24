@@ -58,3 +58,42 @@ The coordinator refuses an incompatible candidate before activation. Existing
 legacy update-helper entry points remain available for the initial upgrade.
 Internal health-trial flags no longer disable periodic checks for the entire
 post-update session; checks resume after commit and use the persisted interval.
+
+## Successor v4.6.1 acceptance
+
+Versioned release metadata now binds the application version, tag, notes, platform
+scope and update/data protocols. The previous v4.6 tag and assets are immutable.
+Actual publisher shell tests reject existing refs/releases and corrupt downloads;
+these API fixtures are simulated publication, not evidence of a published v4.6.1.
+
+The Linux native Chat restart test runs the real production minute timer after a
+committed update and observes another scheduled check. Its elapsed interval is
+prepared in the disposable scheduling record; no successful network result is
+assumed. A readiness test race on source 3f089d26 (HTTP 503 while maintenance was
+being released) is fixed by waiting for both commit and removal of the owned
+maintenance marker. The ownership check also prevents stale recovery from clearing
+a newer transaction's marker. New source-specific CI remains required.
+
+Source 3f089d26 acquired ARM64 runner 1000002191: job 159512043367 passed native
+Go/race/vet, paired update recovery, llama.cpp inference/bootstrap and isolated
+Ollama inference. Package job 159513649124 was cancelled without a runner or
+executed steps. This is progress, not approval of a stable ARM64 package.
+
+### Initial upgrade and normal use
+
+Versions published before this coordinator cannot acquire its behavior
+retroactively. Close Analyzer and Chat; install/run the new Analyzer explicitly.
+For a Standard installation, use Open Chat once to replace its older companion
+through the existing installed-Chat flow. Keep the executable at its installation
+path. Subsequent coordinated updates verify both known executables; ambiguous or
+mixed-version files require explicit repair rather than a guessed replacement.
+Portable installation updates preserve the visible launcher and internal repair
+payload. A failed trial restores app/data before reopening the prior interface;
+headless and CI helpers do not open windows.
+
+The native Windows Updates menu exposes Check for updates and checked automatic
+check/download preferences. Web Analyzer and Chat expose the same settings.
+Check/download defaults are enabled, application occurs on a later safe launch
+when both roles have closed. Users can defer that restart. Offline launches keep
+working with existing models; metadata checks report a recoverable network error,
+and a fully prepared verified update can activate without downloading again.

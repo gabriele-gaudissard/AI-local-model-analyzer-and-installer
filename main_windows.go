@@ -612,8 +612,7 @@ func layout() {
 	if modeChat {
 		pos(hLogo, 20, 14, 32, 32)
 		pos(hTitle, 62, 14, w-390, 33)
-		pos(hAutomaticUpdate,w-480,15,160,34)
-	pos(hLang,w-310,14,115,230)
+		pos(hLang,w-310,14,115,230)
 		pos(hUpdate,w-185,14,165,33)
 		pos(hSub, 20, 52, w-40, 24)
 		pos(hNew, 20, 82, 120, 31)

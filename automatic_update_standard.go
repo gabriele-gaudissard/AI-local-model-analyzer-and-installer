@@ -312,7 +312,7 @@ func runStandardUpdate(hash string, recovery bool) error {
 		return e
 	}
 	if s.Phase == "committed" || s.Phase == "rolled-back" {
-		return os.Remove(standardUpdateActive())
+		return clearUpdateMarker(ctx, standardUpdateActive(), hash)
 	}
 	mutation, e := lockStorage(ctx, filepath.Join(appDir(), "mutation.lock"))
 	if e != nil {
@@ -361,7 +361,7 @@ func runStandardUpdate(hash string, recovery bool) error {
 		if e := recordAutomaticActivation(appDir(), hash, "rolled-back", s.Error); e != nil {
 			return e
 		}
-		return os.Remove(standardUpdateActive())
+		return clearUpdateMarker(ctx, standardUpdateActive(), hash)
 	}
 	if recovery || s.Phase != "prepared" {
 		return rollback(fmt.Errorf("Interrupted Standard update recovered"))
@@ -467,7 +467,7 @@ func runStandardUpdate(hash string, recovery bool) error {
 	if e = recordAutomaticActivation(appDir(), hash, "committed", ""); e != nil {
 		return e
 	}
-	if e = os.Remove(standardUpdateActive()); e != nil {
+	if e = clearUpdateMarker(ctx, standardUpdateActive(), hash); e != nil {
 		return e
 	}
 	if runtime.GOOS == "windows" && !s.Chat && !contains(os.Args, "--no-browser") {
@@ -506,6 +506,8 @@ func handleStandardAutomaticUpdate() bool {
 			}
 			if e != nil {
 				fmt.Fprintln(os.Stderr, e)
+			} else if restored, x := readStandardUpdate(hash); x == nil && restored.Phase == "rolled-back" {
+				reopenAfterVerifiedRollback(restored.Targets[0].Path, restored.Chat, restored.Error)
 			}
 			return true
 		}
@@ -591,7 +593,7 @@ func launchStandardActivation(ctx context.Context, ready preparedAutomaticUpdate
 	if e = saveStandardUpdate(s); e != nil {
 		return e
 	}
-	if e = atomicWrite(standardUpdateActive(), []byte(ready.Hash)); e != nil {
+	if e = createUpdateMarker(ctx, standardUpdateActive(), ready.Hash); e != nil {
 		return e
 	}
 	c := exec.Command(helper, "--standard-apply-update", ready.Hash)

@@ -70,7 +70,7 @@ func stagePortableUpdate(ctx context.Context,u *updateInfo,chat bool)error{
  helper:=filepath.Join(dir,"updater");if strings.HasSuffix(target,".exe"){helper+=".exe"};if e=copyVerified(ctx,target,helper,func(int64){});e!=nil{return e}
  token,e:=newConversationID();if e!=nil{return e}
  state:=portableUpdateState{Schema:1,ID:id,InstallationID:portableIdentity,Version:canonicalVersion(m.Version),Target:filepath.ToSlash(relativePortableExecutable()),OldHash:old,NewHash:a.Hash,Phase:"prepared",MemorySchema:memorySchema,ConversationSchema:conversationSchema,Chat:chat,TrialToken:token}
- if e=savePortableUpdate(state);e!=nil{return e};if e=atomicWrite(filepath.Join(portableRoot,"updates","active.json"),[]byte(id));e!=nil{return e}
+ if e=savePortableUpdate(state);e!=nil{return e};if e=createUpdateMarker(ctx,filepath.Join(portableRoot,"updates","active.json"),id);e!=nil{return e}
  if e=portablePeerRequest(chat,"quit");e!=nil{return e}
  c:=exec.Command(helper,"--portable-apply",id);configureUpdateProcess(c);if e=c.Start();e!=nil{return e};return c.Process.Release()
 }
@@ -91,7 +91,7 @@ func replaceUpdateFile(ctx context.Context,source,target,expected string)error{
 func runPortableUpdate(id string,recovery bool)error{
  ctx,cancel:=context.WithTimeout(context.Background(),3*time.Minute);defer cancel()
  gate,e:=lockStorage(ctx,filepath.Join(portableRoot,"updates","operation.lock"));if e!=nil{return e};defer gate.Close()
- s,e:=readPortableUpdate(id);if e!=nil{return e};if s.Phase=="committed"||s.Phase=="rolled-back"{_ = os.Remove(filepath.Join(portableRoot,"updates","active.json"));return nil}
+ s,e:=readPortableUpdate(id);if e!=nil{return e};if s.Phase=="committed"||s.Phase=="rolled-back"{return clearUpdateMarker(ctx,filepath.Join(portableRoot,"updates","active.json"),id)}
  // Freeze every participating application writer before snapshot/replacement.
  mutate,e:=lockStorage(ctx,filepath.Join(portableRoot,"mutation.lock"));if e!=nil{return e};defer mutate.Close()
  sessions,e:=waitUpdateSessions(ctx);if e!=nil{return e};defer func(){for _,f:=range sessions{f.Close()}}()
@@ -99,7 +99,7 @@ func runPortableUpdate(id string,recovery bool)error{
  rollback:=func(cause error)error{
   if s.Phase!="prepared"{if e:=restorePortableData(ctx,s);e!=nil{return fmt.Errorf("Rollback data recovery failed: %w (original: %v)",e,cause)}
    h,e:=fileDigest(previous);if e!=nil||h!=s.OldHash{return fmt.Errorf("Rollback executable missing or corrupt")};current,_:=fileDigest(target);if current!=s.OldHash{if e=replaceUpdateFile(ctx,previous,target,current);e!=nil{return e}}}
-  if e=restorePortableShellSnapshot(ctx,s);e!=nil{return e};s.Phase="rolled-back";s.Error=cause.Error();if e:=savePortableUpdate(s);e!=nil{return e};if e:=recordAutomaticActivation(appDir(),s.NewHash,"rolled-back",s.Error);e!=nil{return e};return os.Remove(filepath.Join(portableRoot,"updates","active.json"))
+  if e=restorePortableShellSnapshot(ctx,s);e!=nil{return e};s.Phase="rolled-back";s.Error=cause.Error();if e:=savePortableUpdate(s);e!=nil{return e};if e:=recordAutomaticActivation(appDir(),s.NewHash,"rolled-back",s.Error);e!=nil{return e};return clearUpdateMarker(ctx,filepath.Join(portableRoot,"updates","active.json"),id)
  }
  if recovery{return rollback(fmt.Errorf("Interrupted portable update recovered"))}
  if s.Phase!="prepared"{return rollback(fmt.Errorf("Interrupted portable update recovered"))}
@@ -118,7 +118,7 @@ func runPortableUpdate(id string,recovery bool)error{
  if e=writePortableShell(portableRoot,portableIdentity,s.Version);e!=nil{_ = trial.Process.Kill();select{case <-done:case <-time.After(5*time.Second):};sessions,e=waitUpdateSessions(ctx);if e!=nil{return e};return rollback(fmt.Errorf("Portable launcher update failed"))}
  s.Phase="committed";if e=savePortableUpdate(s);e!=nil{_ = trial.Process.Kill();return e}
  if e=recordAutomaticActivation(appDir(),s.NewHash,"committed","");e!=nil{_ = trial.Process.Kill();return e}
- if e=os.Remove(filepath.Join(portableRoot,"updates","active.json"));e!=nil{return e}
+ if e=clearUpdateMarker(ctx,filepath.Join(portableRoot,"updates","active.json"),id);e!=nil{return e}
  // The trial server becomes the live session after the maintenance lock is released.
  _ = existingInstance(filepath.Join(appDir(),"sessions",map[bool]string{true:"chat.json",false:"analyzer.json"}[s.Chat]),s.Chat)
  return nil
@@ -138,10 +138,10 @@ func validatePortableData()error{
 }
 func handlePortableUpdate()bool{
  if !isPortable(){return false}
- for i,a:=range os.Args{if (a=="--portable-apply"||a=="--portable-recover")&&i+1<len(os.Args){if e:=runPortableUpdate(os.Args[i+1],a=="--portable-recover");e!=nil{fmt.Fprintln(os.Stderr,e)};return true}}
+ for i,a:=range os.Args{if (a=="--portable-apply"||a=="--portable-recover")&&i+1<len(os.Args){if e:=runPortableUpdate(os.Args[i+1],a=="--portable-recover");e!=nil{fmt.Fprintln(os.Stderr,e)}else if restored,x:=readPortableUpdate(os.Args[i+1]);x==nil&&restored.Phase=="rolled-back"{reopenAfterVerifiedRollback(portableExecutable(portableRoot),restored.Chat,restored.Error)};return true}}
  if portableTrialID()!=""{return false}
  raw,e:=os.ReadFile(filepath.Join(portableRoot,"updates","active.json"));if os.IsNotExist(e){return false};if e!=nil{fmt.Fprintln(os.Stderr,e);return true};id:=string(raw);s,e:=readPortableUpdate(id);if e!=nil{fmt.Fprintln(os.Stderr,e);return true}
- if s.Phase=="committed"||s.Phase=="rolled-back"{_ = os.Remove(filepath.Join(portableRoot,"updates","active.json"));return false}
+ if s.Phase=="committed"||s.Phase=="rolled-back"{q,stop:=context.WithTimeout(context.Background(),100*time.Millisecond);defer stop();gate,e:=lockStorage(q,filepath.Join(portableRoot,"updates","operation.lock"));if e!=nil{fmt.Fprintln(os.Stderr,"Portable update is in progress");return true};defer gate.Close();if e=clearUpdateMarker(q,filepath.Join(portableRoot,"updates","active.json"),id);e!=nil{fmt.Fprintln(os.Stderr,e);return true};return false}
  ctx,cancel:=context.WithTimeout(context.Background(),100*time.Millisecond);gate,e:=lockStorage(ctx,filepath.Join(portableRoot,"updates","operation.lock"));cancel();if e!=nil{fmt.Fprintln(os.Stderr,"Portable update is in progress");return true};gate.Close()
  helper:=filepath.Join(portableUpdateDir(id),"updater");if strings.HasSuffix(portableExecutable(portableRoot),".exe"){helper+=".exe"}
  if h,e:=fileDigest(helper);e!=nil||h!=s.OldHash{fmt.Fprintln(os.Stderr,"Portable recovery helper is missing or corrupt");return true}

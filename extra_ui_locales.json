@@ -1270,5 +1270,29 @@
     "zh": "更新失败。已恢复以前的版本。",
     "ja": "更新に失敗しました。以前のバージョンを復元しました。",
     "hi": "अपडेट विफल हुआ। पिछला संस्करण बहाल कर दिया गया।"
+  },
+  "Updates": {
+    "en": "Updates",
+    "it": "Aggiornamenti",
+    "es": "Actualizaciones",
+    "fr": "Mises à jour",
+    "de": "Updates",
+    "pt": "Atualizações",
+    "ru": "Обновления",
+    "zh": "更新",
+    "ja": "更新",
+    "hi": "अपडेट"
+  },
+  "Update startup verification is in progress": {
+    "en": "Update startup verification is in progress",
+    "it": "Verifica di avvio dell’aggiornamento in corso",
+    "es": "Verificación de inicio de la actualización en curso",
+    "fr": "Vérification du démarrage de la mise à jour en cours",
+    "de": "Startprüfung des Updates läuft",
+    "pt": "Verificação de inicialização da atualização em andamento",
+    "ru": "Выполняется проверка запуска обновления",
+    "zh": "正在验证更新启动",
+    "ja": "更新の起動を検証しています",
+    "hi": "अपडेट के प्रारंभ की जाँच जारी है"
   }
 }

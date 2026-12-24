@@ -26,6 +26,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Validate release version metadata
+        id: release
+        run: python3 scripts/release_context.py --github-output >> "$GITHUB_OUTPUT"
       - name: Build explicit application targets
         run: |
           mkdir -p binaries
@@ -35,7 +38,7 @@ jobs:
             GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -trimpath -ldflags "$flags" -o "binaries/LocalAI-${target/\//-}" .
           done
       - name: Assemble verified runtime packages
-        run: python3 scripts/package-v46.py --binaries binaries --out dist --version 4.6.0 ${{ inputs.stable_only && '--stable-only' || '' }}
+        run: python3 scripts/package-v46.py --binaries binaries --out dist --version ${{ steps.release.outputs.version }} ${{ inputs.stable_only && '--stable-only' || '' }}
       - name: Check release manifests and every advertised artifact
         run: |
           cd dist

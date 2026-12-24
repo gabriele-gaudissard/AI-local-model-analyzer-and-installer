@@ -16,6 +16,9 @@ import (
 )
 
 func TestPortableUpdateNativeRoundTrip(t *testing.T) {
+	previousVersion := appVersion
+	appVersion = "4.6.0"
+	defer func() { appVersion = previousVersion }()
 	if os.Getenv("LOCALAI_UPDATE_INTEGRATION") != "1" {
 		t.Skip("requires native Go build toolchain; enabled in CI")
 	}

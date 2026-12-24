@@ -92,7 +92,7 @@ func webMain(chatOnly bool){
 		w.Header().Set("Content-Type","text/html; charset=utf-8");if chatOnly{_,_=io.WriteString(w,chatPage)}else{_,_=io.WriteString(w,page)}
 	})
 	mux.HandleFunc("/api/preferences",func(w http.ResponseWriter,r *http.Request){
-		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"commit":buildCommit,"autoUpdate":!skipAutoUpdate(),"chatOnly":chatOnly,"bootstrap":bootstrapRoot!="","portable":isPortable(),"legacyLayout":isPortable()&&filepath.Base(portableRoot)!=portableInternal,"portableSetup":contains(os.Args,"--portable-setup"),"portableInfo":contains(os.Args,"--portable-info"),"portableNotice":portableNoticeFor(languageID())})
+		jsonOut(w,map[string]any{"language":languageID(),"codes":languageCodes,"names":languageNames,"dictionary":dictionaries[currentLanguage.Load()],"version":appVersion,"commit":buildCommit,"autoUpdate":!skipAutoUpdate(),"chatOnly":chatOnly,"bootstrap":bootstrapRoot!="","portable":isPortable(),"legacyLayout":isPortable()&&filepath.Base(portableRoot)!=portableInternal,"portableSetup":contains(os.Args,"--portable-setup"),"portableInfo":contains(os.Args,"--portable-info"),"portableNotice":portableNoticeFor(languageID()),"updateRestored":contains(os.Args,"--update-restored")})
 	})
 	mux.HandleFunc("/api/language",func(w http.ResponseWriter,r *http.Request){
 		var a struct{Language string};if e:=decode(w,r,&a);e!=nil{problem(w,e);return}
@@ -221,8 +221,8 @@ func webMain(chatOnly bool){
 			if r.Method!="POST"||subtle.ConstantTimeCompare([]byte(r.Header.Get("X-LocalAI-Token")),[]byte(token))!=1{http.Error(w,"Forbidden",403);return}
 		}
 		if isolatedStorageRoot()!=""&&r.URL.Path!="/api/quit"&&r.URL.Path!="/api/heartbeat"{if e:=verifyPortablePresence();e!=nil{problem(w,e);return}}
-        if portableTrialID()!=""&&strings.HasPrefix(r.URL.Path,"/api/")&&!contains([]string{"/api/instance","/api/heartbeat","/api/quit"},r.URL.Path){if _,e:=os.Stat(filepath.Join(portableRoot,"updates","active.json"));e==nil{http.Error(w,"Portable update trial is read-only until committed",503);return}}
-        if !standardTrialAllows(r){http.Error(w,"Update startup verification is in progress",503);return}
+        if portableTrialID()!=""&&strings.HasPrefix(r.URL.Path,"/api/")&&!contains([]string{"/api/instance","/api/heartbeat","/api/quit"},r.URL.Path){if _,e:=os.Stat(filepath.Join(portableRoot,"updates","active.json"));e==nil{w.Header().Set("Content-Type","application/json");w.WriteHeader(503);jsonOut(w,map[string]any{"error":"Update startup verification is in progress"});return}}
+        if !standardTrialAllows(r){w.Header().Set("Content-Type","application/json");w.WriteHeader(503);jsonOut(w,map[string]any{"error":"Update startup verification is in progress"});return}
         mux.ServeHTTP(w,r)
 	})}
 	url:="http://"+host+"/#"+token
