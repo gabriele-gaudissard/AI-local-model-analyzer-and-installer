@@ -40,11 +40,14 @@ func TestLegacyCPUPinRetainedUntilExplicitVerifiedPreparation(t *testing.T) {
 	atomicWrite(runtimeSelectionPath(root), []byte("b13636"))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, e = provisionLatestLlama(ctx, func(int64, int64) {}); e == nil {
+	if _, e = provisionLatestLlama(ctx, func(int64, int64) {}, true); e == nil {
 		t.Fatal("canceled runtime preparation claimed success")
 	}
 	if got := installedLlamaRuntimeVersion(root); got != "b13636" {
 		t.Fatal("failed preparation replaced selected CPU pin", got)
+	}
+	if _, e = os.Stat(filepath.Join(old, "verified.json")); e != nil {
+		t.Fatal("failed repair removed working CPU marker", e)
 	}
 	if v := runtimePinOverride.Load(); v != nil && v.(string) != "" {
 		t.Fatal("runtime override leaked across operations")

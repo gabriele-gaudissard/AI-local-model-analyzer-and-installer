@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: portable-model-manager-${{ github.ref }}
+  group: portable-model-manager-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   native-and-runtime:

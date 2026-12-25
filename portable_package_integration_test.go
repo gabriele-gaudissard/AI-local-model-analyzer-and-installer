@@ -1,5 +1,5 @@
 package main
-import("bufio";"context";"encoding/json";"net/http";"os";"os/exec";"path/filepath";"strings";"testing";"time")
+import("bufio";"context";"encoding/json";"io";"net/http";"os";"os/exec";"path/filepath";"strings";"testing";"time")
 func TestPackagedActivationNativeConsent(t *testing.T){
  if os.Getenv("LOCALAI_UPDATE_INTEGRATION")!="1"{t.Skip("native toolchain integration enabled in CI")}
  root:=t.TempDir();exe:=portableExecutable(root);if e:=os.MkdirAll(filepath.Dir(exe),0700);e!=nil{t.Fatal(e)}
@@ -15,7 +15,7 @@ func TestPackagedActivationNativeConsent(t *testing.T){
   if _,e=os.Stat(filepath.Join(root,"data"));!os.IsNotExist(e){cancel();t.Fatal("data written before consent")}
   if _,e=os.Stat(host);!os.IsNotExist(e){cancel();t.Fatal("host data written before consent")}
   requestBody:=strings.NewReader(string(mustJSON(map[string]any{"Accept":accept,"Language":"it"})));req,_:=http.NewRequestWithContext(ctx,"POST",parts[0]+"decision",requestBody);req.Header.Set("X-LocalAI-Token",parts[1]);resp,e:=localClient.Do(req);if e!=nil{cancel();t.Fatal(e)};resp.Body.Close()
-  if accept{live:=next();p:=strings.SplitN(live,"#",2);req,_=http.NewRequestWithContext(ctx,"POST",p[0]+"api/quit",strings.NewReader("{}"));req.Header.Set("X-LocalAI-Token",p[1]);resp,e=localClient.Do(req);if e!=nil{cancel();t.Fatal(e)};resp.Body.Close()}
+  if accept{live:=next();p:=strings.SplitN(live,"#",2);req,_=http.NewRequestWithContext(ctx,"POST",p[0]+"api/quit",strings.NewReader("{}"));req.Header.Set("X-LocalAI-Token",p[1]);resp,e=localClient.Do(req);if e!=nil{cancel();t.Fatal(e)};body,_:=io.ReadAll(io.LimitReader(resp.Body,4096));resp.Body.Close();if resp.StatusCode!=200{cancel();t.Fatalf("controlled quit rejected: HTTP%d %s",resp.StatusCode,body)}}
   if e=child.Wait();e!=nil{cancel();t.Fatal(e)};cancel()
   raw,e=os.ReadFile(marker);if e!=nil{t.Fatal(e)};var m portableManifest;if e=json.Unmarshal(raw,&m);e!=nil{t.Fatal(e)}
   if !accept&&m.ID!="template"{t.Fatal("cancel changed identity")};if accept&&(m.ID=="template"||!conversationID.MatchString(m.ID)){t.Fatal("activation did not assign unique identity")}

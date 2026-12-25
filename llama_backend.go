@@ -66,7 +66,10 @@ func provisionLlama(ctx context.Context, report func(int64, int64)) (string, err
 	return provisionLlamaAt(ctx, appDir(), report)
 }
 func provisionLlamaAt(ctx context.Context, dataRoot string, report func(int64, int64)) (string, error) {
-	cpu, e := provisionLlamaMode(ctx, dataRoot, "cpu", report)
+	return provisionLlamaAtWithRepair(ctx, dataRoot, report, false)
+}
+func provisionLlamaAtWithRepair(ctx context.Context, dataRoot string, report func(int64, int64), force bool) (string, error) {
+	cpu, e := provisionLlamaModeVerified(ctx, dataRoot, "cpu", report, force)
 	if e != nil {
 		return "", e
 	}
@@ -76,7 +79,7 @@ func provisionLlamaAt(ctx context.Context, dataRoot string, report func(int64, i
 	}
 	q, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
-	accelerated, e := provisionLlamaMode(q, dataRoot, mode, report)
+	accelerated, e := provisionLlamaModeVerified(q, dataRoot, mode, report, force)
 	if e == nil {
 		return accelerated, nil
 	}
@@ -88,6 +91,9 @@ func provisionLlamaAt(ctx context.Context, dataRoot string, report func(int64, i
 	return cpu, nil
 }
 func provisionLlamaMode(ctx context.Context, dataRoot, mode string, report func(int64, int64)) (string, error) {
+	return provisionLlamaModeVerified(ctx, dataRoot, mode, report, false)
+}
+func provisionLlamaModeVerified(ctx context.Context, dataRoot, mode string, report func(int64, int64), force bool) (string, error) {
 	if e := writeLlamaNotices(dataRoot); e != nil {
 		return "", e
 	}
@@ -96,7 +102,7 @@ func provisionLlamaMode(ctx context.Context, dataRoot, mode string, report func(
 		exe += ".exe"
 	}
 	marker := filepath.Join(filepath.Join(dataRoot, "runtime", "llama.cpp", platformKey(), llamaRuntimeVersion()+"-"+mode), "verified.json")
-	if raw, e := os.ReadFile(marker); e == nil {
+	if raw, e := os.ReadFile(marker); !force && e == nil {
 		var path string
 		if json.Unmarshal(raw, &path) == nil {
 			p, _, e := regularBelow(filepath.Dir(marker), path)

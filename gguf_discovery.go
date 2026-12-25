@@ -186,7 +186,7 @@ func startModelDiscoveryWorker(s *session) func() {
 			if backendName() != "llama.cpp" {
 				return
 			}
-			work, done, ok := s.acquire()
+			work, done, ok := s.acquireOperation(true)
 			if !ok {
 				return
 			}
@@ -197,11 +197,14 @@ func startModelDiscoveryWorker(s *session) func() {
 			defer unlink()
 			_ = modelDiscovery.scan(q, time.Now())
 		}
-		scan()
+		first := time.NewTimer(2 * time.Second)
+		defer first.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
+			case <-first.C:
+				scan()
 			case <-tick.C:
 				scan()
 			}

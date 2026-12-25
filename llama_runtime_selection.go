@@ -46,15 +46,16 @@ func installedLlamaRuntimeVersion(root string) string {
 	}
 	return llamaVersion
 }
-func provisionLatestLlama(ctx context.Context, report func(int64, int64)) (string, error) {
+func provisionLatestLlama(ctx context.Context, report func(int64, int64), repair ...bool) (string, error) {
+	force := len(repair) > 0 && repair[0]
 	if platformKey() == "darwin-amd64" {
-		return provisionLlama(ctx, report)
+		return provisionLlamaAtWithRepair(ctx, appDir(), report, force)
 	}
 	// Caller holds the installation mutation lock. The override is process-local;
 	// another application role keeps its selected working runtime until commit.
 	runtimePinOverride.Store(llamaVersion)
 	defer runtimePinOverride.Store("")
-	path, e := provisionLlama(ctx, report)
+	path, e := provisionLlamaAtWithRepair(ctx, appDir(), report, force)
 	if e != nil {
 		return "", e
 	}

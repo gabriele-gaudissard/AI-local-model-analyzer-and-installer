@@ -31,6 +31,7 @@ type analysisInput struct {
 type session struct {
 	sync.Mutex
 	busy bool
+ backgroundModelScan bool
 	candidates []Candidate
 	priority, use string
 	hardware Hardware
@@ -50,14 +51,15 @@ func validInput(a analysisInput)bool{
 	return a.Available>=0&&a.Available<=a.RAM&&a.RAM>=2&&a.RAM<=4096&&a.VRAM>=0&&a.VRAM<=1024&&a.Disk>0&&a.Disk<=100000&&a.Cores>=1&&a.Cores<=1024&&(!a.Integrated||a.VRAM==0)&&(a.Kind=="Standard"||a.Kind=="Uncensored")&&contains([]string{"Daily use","Coding","Research / reasoning","Creative writing"},a.Use)&&contains([]string{"Balanced","Speed","Capability"},a.Priority)
 }
 func contains(a []string,v string)bool{for _,x:=range a{if x==v{return true}};return false}
-func (s *session) acquire() (context.Context,context.CancelFunc,bool) {
+func(s *session)acquire()(context.Context,context.CancelFunc,bool){return s.acquireOperation(false)}
+func (s *session) acquireOperation(background bool) (context.Context,context.CancelFunc,bool) {
 	s.Lock();defer s.Unlock()
 	if s.busy||s.closing{return nil,nil,false};if isolatedStorageRoot()!=""{if e:=verifyPortablePresence();e!=nil{return nil,nil,false}}
 	ctx,cancel:=context.WithCancel(context.Background())
  var mutation *os.File
  root:=appDir();if isPortable(){root=portableRoot};q,stop:=context.WithTimeout(ctx,150*time.Millisecond);f,e:=lockStorage(q,filepath.Join(root,"mutation.lock"));stop();if e!=nil{cancel();return nil,nil,false};mutation=f
- s.busy=true;s.cancel=cancel
- return ctx,func(){cancel();if mutation!=nil{mutation.Close()};s.Lock();s.busy=false;s.cancel=nil;s.Unlock()},true
+ s.busy=true;s.backgroundModelScan=background;s.cancel=cancel
+ return ctx,func(){cancel();if mutation!=nil{mutation.Close()};s.Lock();s.busy=false;s.backgroundModelScan=false;s.cancel=nil;s.Unlock()},true
 }
 func stream(w http.ResponseWriter)func(any){
 	w.Header().Set("Content-Type","application/x-ndjson");w.Header().Set("X-Accel-Buffering","no")

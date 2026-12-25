@@ -50,3 +50,23 @@ No TASK FINITA claim is justified.
 An application-only update must not force a new CPU download before offline chat. The continuation therefore recognizes a previously prepared official b13636 CPU runtime and retains it until explicit successful preparation/repair of b13698. Platform-scoped selected-version records are committed only after verification; canceled preparation keeps the prior pin. New full packages retain the current pin and CPU payload. Marker/header fixtures test this selection separately from real Qwen inference. A real offline legacy-runtime round trip and final-source CI are still due.
 
 The local browser limitation is now established as an executor AF_UNIX socket denial, not an application test failure. Do not retry the same Chrome invocation; use the authorized native CI browser job for actual UI screenshots and acceptance.
+
+### Source85880af9 CI findings and successor corrections
+
+The four full/bootstrap package jobs passed on Windows/Linux x64/Linux ARM64/macOS Intel. Native runtime jobs passed on Windows/Linux ARM64/macOS Intel; the native Apple Silicon job eventually acquired runner1000002350 and was still running when inspected. These are source85880af9 results only; the ARM64 package job remained queued.
+
+PR validation exposed a real new shutdown race: automatic model discovery briefly occupied the generic foreground-operation flag and an immediate Exit could be rejected. Discovery now uses an explicitly cancellable background-operation classification; foreground generation/download confirmation remains required. Startup scanning begins after interface readiness. Local native paired-update/restart and package-consent acceptance passed after this correction; all successor gates must be rerun.
+
+The Linux browser regression stopped on an old unscoped dialog selector after the new persistent hidden model-manager dialog was added. The successor scopes existing chat/model/forgetting assertions to dialog[open], retaining all destructive-action and preservation checks. No failed check is reclassified as passed.
+
+An additional source review found that Verify/repair removed the old runtime marker before a possible newer-runtime download failure. Repair now stages and verifies replacement components without invalidating the working marker first; a failed explicit preparation retains the selected offline CPU pin. This correction still needs real offline/native successor acceptance.
+
+The successor workflow groups each source SHA separately. This preserves still-useful older ARM evidence without serializing every new four-platform check behind an older unassigned ARM job. It does not cancel tests, relax gates or allow a result from one source to certify another. Local native Standard paired update/restart, portable success/failure rollback, interrupted recovery, offline activation/rollback and package consent all passed on the shutdown-corrected development source (107.769s total). Final-source CI must confirm them on each required platform.
+
+## 25 December continuation and user clarification
+
+The user confirmed that the originally failing large model was model-specific and other models work. Do not attribute that user report to a demonstrated general runtime defect. The independently confirmed auxiliary-file catalog bug remains a valid separate fix.
+
+New mandatory requirement: automatically integrate a chat template supplied by the selected model during installation/import. Preserve embedded templates; resolve model-provided local sidecars or commit-pinned publisher configuration where available; retain provenance and weight integrity, work offline with provided local files, and never invent a generic template for an unknown format. Missing/gated/ambiguous templates need honest actionable handling. This requirement remains in progress until implemented and tested with actual inference.
+
+Source85880af9 subsequently passed native Apple Silicon Go/race/update/runtime/bootstrap acceptance in job159706400820 on runner1000002350 and its full/bootstrap package acceptance in job159707725573 on runner1000002351. This closes those source-specific infrastructure gaps, but does not approve the known-failing source85880af9 or certify later shutdown/runtime/template changes. All mandatory successor checks remain required before stable publication including ARM64.
