@@ -31,6 +31,7 @@ type analysisInput struct {
 type session struct {
 	sync.Mutex
 	busy bool
+ backgroundModelScan bool
 	candidates []Candidate
 	priority, use string
 	hardware Hardware
@@ -44,20 +45,21 @@ type session struct {
 }
 
 func jsonOut(w http.ResponseWriter,v any){if m,ok:=v.(map[string]any);ok{if raw,ok:=m["error"].(string);ok{if detail,exists:=m["technical"].(string);!exists||detail==""{m["technical"]=raw};m["error"]=localizedError(raw)}};w.Header().Set("Content-Type","application/json");_ = json.NewEncoder(w).Encode(v)}
-func problem(w http.ResponseWriter,e error){w.Header().Set("Content-Type","application/json");w.WriteHeader(400);jsonOut(w,map[string]any{"error":e.Error()})}
+func problem(w http.ResponseWriter,e error){w.Header().Set("Content-Type","application/json");w.WriteHeader(400);jsonOut(w,storageErrorEvent(e))}
 func decode(w http.ResponseWriter,r *http.Request,v any)error{return json.NewDecoder(http.MaxBytesReader(w,r.Body,2<<20)).Decode(v)}
 func validInput(a analysisInput)bool{
 	return a.Available>=0&&a.Available<=a.RAM&&a.RAM>=2&&a.RAM<=4096&&a.VRAM>=0&&a.VRAM<=1024&&a.Disk>0&&a.Disk<=100000&&a.Cores>=1&&a.Cores<=1024&&(!a.Integrated||a.VRAM==0)&&(a.Kind=="Standard"||a.Kind=="Uncensored")&&contains([]string{"Daily use","Coding","Research / reasoning","Creative writing"},a.Use)&&contains([]string{"Balanced","Speed","Capability"},a.Priority)
 }
 func contains(a []string,v string)bool{for _,x:=range a{if x==v{return true}};return false}
-func (s *session) acquire() (context.Context,context.CancelFunc,bool) {
+func(s *session)acquire()(context.Context,context.CancelFunc,bool){return s.acquireOperation(false)}
+func (s *session) acquireOperation(background bool) (context.Context,context.CancelFunc,bool) {
 	s.Lock();defer s.Unlock()
 	if s.busy||s.closing{return nil,nil,false};if isolatedStorageRoot()!=""{if e:=verifyPortablePresence();e!=nil{return nil,nil,false}}
 	ctx,cancel:=context.WithCancel(context.Background())
  var mutation *os.File
  root:=appDir();if isPortable(){root=portableRoot};q,stop:=context.WithTimeout(ctx,150*time.Millisecond);f,e:=lockStorage(q,filepath.Join(root,"mutation.lock"));stop();if e!=nil{cancel();return nil,nil,false};mutation=f
- s.busy=true;s.cancel=cancel
- return ctx,func(){cancel();if mutation!=nil{mutation.Close()};s.Lock();s.busy=false;s.cancel=nil;s.Unlock()},true
+ s.busy=true;s.backgroundModelScan=background;s.cancel=cancel
+ return ctx,func(){cancel();if mutation!=nil{mutation.Close()};s.Lock();s.busy=false;s.backgroundModelScan=false;s.cancel=nil;s.Unlock()},true
 }
 func stream(w http.ResponseWriter)func(any){
 	w.Header().Set("Content-Type","application/x-ndjson");w.Header().Set("X-Accel-Buffering","no")
@@ -121,7 +123,7 @@ func webMain(chatOnly bool){
         if _,e:=installChatShortcut();e!=nil{problem(w,e);return}
         if e:=startInstalledChat();e!=nil{problem(w,e);return};jsonOut(w,map[string]bool{"ok":true})
     })
-    registerSuite(mux,s,chatOnly);registerBackend(mux,s);registerLlamaModels(mux,s);registerModelDeletion(mux,s)
+    registerModelDiscovery(mux,s);registerModelManager(mux,s);registerSuite(mux,s,chatOnly);registerBackend(mux,s);registerLlamaModels(mux,s);registerModelDeletion(mux,s)
  if !chatOnly{
  registerPortablePreflight(mux,s);registerLayoutMigration(mux,s,chatOnly,requestExit)
  mux.HandleFunc("/api/portable/pick",func(w http.ResponseWriter,r *http.Request){path,e:=pickPortableDirectory();if e!=nil{problem(w,e);return};jsonOut(w,map[string]string{"path":path})})
@@ -157,7 +159,7 @@ func webMain(chatOnly bool){
 		modelName=cfg.Model
 		var m transferMeter;var largest int64;var digest string
 		if !installed(ctx){
- if isPortable(){free,fs,e:=portableDisk(portableRoot);if e!=nil||free<uint64(candidate.Size*(1<<30)*1.15)||strings.EqualFold(fs,"FAT32"){send(map[string]any{"error":"Insufficient portable storage or unsupported filesystem"});return}}
+ if isPortable(){file,e:=resolveLlamaCandidateFile(ctx,candidate);if e!=nil{send(map[string]any{"error":e.Error()});return};if _,e=preflightStorage(portableRoot,uint64(candidate.Size*(1<<30)*1.15),uint64(file.Size),true);e!=nil{send(storageErrorEvent(e));return}}
 			send(map[string]any{"status":"Rechecking selected GGUF metadata..."})
 			if e:=recheckCandidate(ctx,candidate);e!=nil{send(map[string]any{"error":e.Error()});return}
 			e:=pullResilient(ctx,func(p PullEvent){
@@ -199,7 +201,7 @@ func webMain(chatOnly bool){
         if isPortable()&&a.Adapt{var size int64;if rows,e:=listEngine(ctx,"/api/tags");e==nil{for _,m:=range rows{if m.Name==cfg.Model{size=m.Size;break}}};var warning string;cfg,warning=adaptPortableProfile(cfg,portableHardware(),size);if warning!=""{send(map[string]any{"warning":warning})}}
         send(map[string]any{"model":cfg.Model})
         e:=chat(ctx,cfg,injectMemory(cfg,a.Messages,memories),func(v ChatEvent){send(map[string]any{"warning":v.Warning,"content":v.Message.Content,"thinking":v.Message.Thinking,"done":v.Done,"evalCount":v.EvalCount,"evalDuration":v.EvalDuration})})
-		if e!=nil{send(map[string]any{"error":normalizeUI(e.Error())})}
+		if e!=nil{send(storageErrorEvent(e))}
 	})
 	mux.HandleFunc("/api/shortcut",func(w http.ResponseWriter,r *http.Request){
 		s.Lock();configured:=s.hasConfig;s.Unlock()
@@ -231,6 +233,7 @@ func webMain(chatOnly bool){
 	if e:=acknowledgePortableTrial();e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
  if e:=acknowledgeStandardTrial();e!=nil{ln.Close();fmt.Fprintln(os.Stderr,e);return}
  stopUpdates:=startAutomaticUpdateWorker(appDir());defer stopUpdates()
+ stopDiscovery:=startModelDiscoveryWorker(s);defer stopDiscovery()
  fmt.Println(url)
 	if !contains(os.Args,"--no-browser"){
 		_ = launchBrowser(url)

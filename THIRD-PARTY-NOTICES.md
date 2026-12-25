@@ -1,10 +1,10 @@
 # Third-party components
 
-llama.cpp runtime is pinned to official release **b13636**, with **b13170 for macOS Intel**. CPU, Vulkan and Metal
+llama.cpp runtime is pinned to official release **b13698**, with **b13170 for macOS Intel**. CPU, Vulkan and Metal
 archive names, sizes and GitHub-published SHA-256 digests are recorded in
 llama_backend.go, llama_acceleration.go and scripts/package-v46.py. These checks
 establish integrity against upstream release metadata; they are not publisher
-signature verification.
+signature verification. Upstream marks these b-numbered snapshots as prereleases. The application pins a reviewed snapshot and does not automatically track nightly releases. The b13698 continuation includes an upstream MoE loading mmap fix; it still needs this project’s source-specific runtime and package acceptance. macOS Intel retains b13170 because newer official Intel archives are unavailable.
 
 License texts from that pinned source are redistributed under
 licenses/llama.cpp-upstream/, including notices for the JSON library, shaderc,

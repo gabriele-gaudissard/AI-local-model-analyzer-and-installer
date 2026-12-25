@@ -19,7 +19,7 @@ import (
  "time"
 )
 
-var appVersion="4.6.1"
+var appVersion="4.6.2"
 var buildCommit="development"
 const updateRepo="gabriele-gaudissard/AI-local-model-analyzer-and-installer"
 const maxUpdateSize int64=100<<20

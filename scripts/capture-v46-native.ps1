@@ -183,8 +183,9 @@ function Test-NativeAutomaticRestart([string]$predecessor) {
     $dir=Join-Path $root ('automatic-updates/windows-amd64/'+$hash)
     New-Item -ItemType Directory -Force $dir | Out-Null
     Copy-Item -LiteralPath $script:exe -Destination (Join-Path $dir 'candidate')
-    $ready=@{Schema=1;Version='4.6.1';Asset='LocalAI-Windows-x64.exe';Hash=$hash;Size=$size;SourceCommit=$env:GITHUB_SHA;Phase='prepared';Manual=$false}
-    $manifest=@{Version='4.6.1';Channel='stable';SourceCommit=$env:GITHUB_SHA;MemorySchema=4;MemoryDeletionSchema=2;ConversationSchema=1;ConfigSchema=1;UpdateProtocol=1;Assets=@{'windows-amd64'=@{Asset=$ready.Asset;Hash=$hash;Size=$size}}}
+    $candidateVersion=(Get-Content -Raw (Join-Path $PSScriptRoot '../release-config.json')|ConvertFrom-Json).version
+    $ready=@{Schema=1;Version=$candidateVersion;Asset='LocalAI-Windows-x64.exe';Hash=$hash;Size=$size;SourceCommit=$env:GITHUB_SHA;Phase='prepared';Manual=$false}
+    $manifest=@{Version=$candidateVersion;Channel='stable';SourceCommit=$env:GITHUB_SHA;MemorySchema=4;MemoryDeletionSchema=2;ConversationSchema=1;ConfigSchema=1;UpdateProtocol=1;Assets=@{'windows-amd64'=@{Asset=$ready.Asset;Hash=$hash;Size=$size}}}
     [IO.File]::WriteAllText((Join-Path $dir 'state.json'),($ready|ConvertTo-Json))
     [IO.File]::WriteAllText((Join-Path $dir 'manifest.json'),($manifest|ConvertTo-Json -Depth 6))
     [IO.File]::WriteAllText((Join-Path $root 'automatic-updates/windows-amd64/current.json'),$hash)

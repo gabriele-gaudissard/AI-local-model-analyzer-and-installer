@@ -19,3 +19,7 @@ The corrected acceptance script ran natively on Linux x64 against the immutable 
 The original post-publication Actions job remains failed; the corrected local real-channel test passed. Native four-platform VM/runtime/package evidence comes from the source-specific publisher gates. The published-channel test used real processes with synthetic browser heartbeats; it does not establish physical USB, power-loss, GPU, physical cross-computer, signing, notarization or encryption acceptance. Apple Silicon remains in development.
 
 Portable-model problems reported by the user after v4.6 are being addressed separately. This publication record does not claim that those new requirements are implemented or that the full task is complete.
+
+## Subsequent independent Actions confirmation
+
+The corrected read-only workflow [51662076096](https://github.com/gabriele-gaudissard/AI-local-model-analyzer-and-installer/actions/runs/51662076096) passed in job159693508498 on native Linux runner1000002331. Verifier source7ed713ca2ec6785375eec9e7238f7ffabbec261f checked out the immutable released source074e9c0 and all18 actual public assets. Its real historical and coordinated upgrade assertions passed and artifact17798984131 records the result. The failed original post-job is not relabeled; this is a separate successful verification, with no tag or asset changes.

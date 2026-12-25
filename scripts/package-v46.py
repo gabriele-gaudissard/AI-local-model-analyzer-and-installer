@@ -7,11 +7,11 @@ p=argparse.ArgumentParser();p.add_argument('--binaries',required=True);p.add_arg
 out=pathlib.Path(a.out).resolve();out.mkdir(parents=True,exist_ok=True)
 binaries=pathlib.Path(a.binaries).resolve();source=pathlib.Path(__file__).resolve().parents[1]
 variants={
-'windows-amd64':('Windows-x64','llama-b13636-bin-win-cpu-x64.zip','f122215cc06a086f33354a53eac7333744278b7aa9c1c77191c4447d29483af4',27765259),
-'linux-amd64':('Linux-x64','llama-b13636-bin-ubuntu-x64.tar.gz','7937daae920a2a00ad0d313b2e4c1d8f9679453b7a89c507f7c93990293ac9a0',24813288),
-'linux-arm64':('Linux-arm64','llama-b13636-bin-ubuntu-arm64.tar.gz','7c914ecdb6b2a30f4dc9659911f83327db3711319d96892af699e6b804c47f1c',20244738),
+'windows-amd64':('Windows-x64','llama-b13698-bin-win-cpu-x64.zip','6c470e303e79f2c0038baefba96fba96baaab02c9115d5c61cf5b750b2bdc1ab',27777777),
+'linux-amd64':('Linux-x64','llama-b13698-bin-ubuntu-x64.tar.gz','1e44d9ab20296f5b1c0cd0daa7afae60a5bb2532714c21445812914e0ddb4852',24821815),
+'linux-arm64':('Linux-arm64','llama-b13698-bin-ubuntu-arm64.tar.gz','17de89efdf423411baf57ece4661eb9ee63e19fedb120f213608f86a2388bf8a',20257718),
 'darwin-amd64':('macOS-Intel','llama-b13170-bin-macos-x64.tar.gz','4cf88a6ee9c217901d6e7c574f6299acb85839a81bb8ea35678387f8bae35ddb',12864531),
-'darwin-arm64':('macOS-Apple-Silicon','llama-b13636-bin-macos-arm64.tar.gz','a594ef242938f86ce41a4bab8c958d1a3256e3db94d207e63050c40370c064b4',17904741)
+'darwin-arm64':('macOS-Apple-Silicon','llama-b13698-bin-macos-arm64.tar.gz','d144adfb2f1e3d5854db659e43c958ee292e79e365831a5c3493d51d09a3d126',17912156)
 }
 if a.stable_only:variants.pop('darwin-arm64')
 def digest(path):
@@ -64,9 +64,9 @@ for platform,(label,asset,hash_,size) in variants.items():
   if f.is_file():os.chmod(f,0o755)
  (runtime/'verified.json').write_text(json.dumps(str(server.relative_to(runtime))),encoding='utf-8')
  extras={
- 'windows-amd64':('vulkan','llama-b13636-bin-win-vulkan-x64.zip','53b2798a10f5a336992037d8801986596dfb0050c068c7cfff16e9ee789596eb',31155240),
- 'linux-amd64':('vulkan','llama-b13636-bin-ubuntu-vulkan-x64.tar.gz','3bf050c0099229be0faef2627cf56e345a7c101e05122d2d0cc6abb7c1c19b7c',29495405),
- 'linux-arm64':('vulkan','llama-b13636-bin-ubuntu-vulkan-arm64.tar.gz','600d60ae26529885c207fda6146c8db98d0602ef1191fbedf8343d926e3bcd52',24923981),
+ 'windows-amd64':('vulkan','llama-b13698-bin-win-vulkan-x64.zip','3df0a4dc7baa7a341b331b5469bca1d5bbb0550456388e2f40f7de7c2f72d8ec',31177446),
+ 'linux-amd64':('vulkan','llama-b13698-bin-ubuntu-vulkan-x64.tar.gz','1bab57d478dc29b2889b559330733677c9562c18b2deb7fc175a74e8518bb41e',29511965),
+ 'linux-arm64':('vulkan','llama-b13698-bin-ubuntu-vulkan-arm64.tar.gz','59ab8a1066b63c0e6e8f4ccbc17d3538fa707da20e20a8afaeab42451503e725',24948827),
  'darwin-arm64':('metal',asset,hash_,size)}
  mode,gpu_asset,gpu_hash,gpu_size=extras.get(platform,('cpu',asset,hash_,size));gpu_archive=cache/gpu_asset
  if not gpu_archive.is_file() or digest(gpu_archive)!=gpu_hash:urllib.request.urlretrieve('https://github.com/ggml-org/llama.cpp/releases/download/'+version+'/'+gpu_asset,gpu_archive)

@@ -1,5 +1,5 @@
 package main
-import("context";"crypto/sha256";"encoding/hex";"encoding/json";"fmt";"io";"os";"os/exec";"path/filepath";"runtime";"strings";"time")
+import("context";"crypto/sha256";"encoding/hex";"encoding/json";"fmt";"io";"os";"os/exec";"path/filepath";"runtime";"time")
 type runtimePackage struct{Asset,Hash string;Size int64}
 const runtimeRelease="v0.40.25"
 func runtimeArchive() (runtimePackage,error){
@@ -14,13 +14,13 @@ func validatePortableTarget(path string,need int64)(string,error){
  if !filepath.IsAbs(path){return "",fmt.Errorf("Select an absolute portable directory")};path=filepath.Clean(path)
  st,e:=os.Stat(path);if e!=nil||!st.IsDir(){return "",fmt.Errorf("Select an existing portable directory")}
  root:=filepath.Join(path,"LocalAI-Portable");if _,e=os.Stat(root);!os.IsNotExist(e){return "",fmt.Errorf("Portable destination already exists")}
- if e=os.Mkdir(root,0700);e!=nil{return "",e};probe,e:=os.CreateTemp(root,".write-test-");if e!=nil{os.Remove(root);return "",e};probe.Close();os.Remove(probe.Name())
- if free,fs,e:=portableDisk(root);e!=nil||free<uint64(need)||strings.EqualFold(fs,"FAT32")||strings.EqualFold(fs,"vfat"){os.Remove(root);return "",fmt.Errorf("Insufficient portable storage or unsupported filesystem")}
+ if need<0{return "",fmt.Errorf("Invalid storage requirement")};if _,e=preflightStorage(path,uint64(need),0,true);e!=nil{return "",e}
+ if e=os.Mkdir(root,0700);e!=nil{return "",e}
  return root,nil
 }
 func copyVerified(ctx context.Context,src,dst string,progress func(int64))error{
  in,e:=os.Open(src);if e!=nil{return e};defer in.Close();st,e:=in.Stat();if e!=nil||!st.Mode().IsRegular(){return fmt.Errorf("Invalid source file")}
- if e=os.MkdirAll(filepath.Dir(dst),0700);e!=nil{return e};f,e:=os.CreateTemp(filepath.Dir(dst),".copy-");if e!=nil{return e};defer os.Remove(f.Name())
+ if e=preflightTransferStorage(dst,st.Size(),"");e!=nil{return e};if e=os.MkdirAll(filepath.Dir(dst),0700);e!=nil{return e};f,e:=os.CreateTemp(filepath.Dir(dst),".copy-");if e!=nil{return e};defer os.Remove(f.Name())
  h:=sha256.New();n,e:=io.Copy(io.MultiWriter(f,h),cancelReader{ctx,in});if e==nil&&n!=st.Size(){e=fmt.Errorf("Incomplete copy")};if e==nil{e=f.Chmod(st.Mode().Perm())};if e==nil{e=f.Sync()};ce:=f.Close();if e==nil{e=ce};if e!=nil{return e}
  verify,e:=os.Open(f.Name());if e!=nil{return e};h2:=sha256.New();_,e=io.Copy(h2,cancelReader{ctx,verify});verify.Close();if e!=nil{return e};if hex.EncodeToString(h.Sum(nil))!=hex.EncodeToString(h2.Sum(nil)){return fmt.Errorf("Copy verification failed")}
  if e=os.Rename(f.Name(),dst);e!=nil{return e};progress(n);return nil
@@ -41,6 +41,8 @@ func installPortableWithModel(ctx context.Context,destination string,migration m
  if isPortable(){return "",fmt.Errorf("Create Portable Edition from Standard Edition")}
  var p runtimePackage;var e error;required:=int64(512<<20);if backendName()=="ollama"{p,e=runtimeArchive();if e!=nil{return "",e};required=p.Size*4}else{if _,e=llamaDistribution();e!=nil{return "",e}};files,e:=collectMigration(migration);if e!=nil{return "",e};need:=required+migrationSize(files);if model!=nil{need+=int64(model.Candidate.Size*(1<<30)*1.15)}
  if migration.Resume{resumeRoot:=filepath.Join(filepath.Clean(destination),"LocalAI-Portable",portableInternal);for _,f:=range files{dst:=filepath.Join(resumeRoot,f.Relative);expected:=f.Hash;if expected==""{expected,_=fullDigest(ctx,f.Source)};if got,e:=fullDigest(ctx,dst);e==nil&&got==expected{need-=f.Size}else if st,e:=os.Stat(dst+".localai-partial");e==nil&&st.Mode().IsRegular()&&st.Size()<=f.Size{need-=st.Size()}}}
+ largest:=largestMigrationFile(files);if model!=nil{f,x:=resolveLlamaCandidateFile(ctx,model.Candidate);if x!=nil{return "",x};if uint64(f.Size)>largest{largest=uint64(f.Size)}}
+ if _,e=preflightStorage(destination,uint64(max(need,0)),largest,true);e!=nil{return "",e}
  root,identity,e:=preparePortableDestination(destination,need,migration.Resume);if e!=nil{return "",e}
  // No portable marker until the application and verified runtime are complete.
  report(map[string]any{"status":"Preparing portable storage"})

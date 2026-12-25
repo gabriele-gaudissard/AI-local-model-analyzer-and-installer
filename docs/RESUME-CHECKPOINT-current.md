@@ -150,3 +150,10 @@ not real model weights; runtime inference has separate native CI evidence.
 La prima v4.6 stabile è limitata a Windows x64, Linux x64/ARM64 e macOS Intel, dopo verifiche native/runtime/package sullo SHA effettivo di main. Apple Silicon resta in sviluppo, con v4.5 pubblicata come Legacy. Il publisher usa un manifest di quattro piattaforme e non pubblica binari Apple Silicon. Le pipeline di sviluppo mantengono le prove ARM64, senza continue-on-error. La mancata acquisizione del runner non viene classificata come bug applicativo.
 
 Il requisito aggiuntivo di aggiornamento automatico periodico, download e applicazione differita coordinata di Analyzer/Chat è aperto. Il sistema esistente esegue controlli e applicazione con conferma; non viene presentato come automazione completa. Le preferenze, il rollback e la protezione dei dati esistenti devono essere mantenuti nella continuazione. La pubblicazione iniziale non conclude l'incarico.
+
+
+## 25 December — automatic model-provided templates
+
+Stable v4.6.1/tag/assets and main20acc71179f7f0b427d9297c37917c839119c6e3 remain unchanged. Draft PR9 branchdevelopment/portable-models contains the v4.6.2 successor. The user clarified the large model failure was model-specific, not evidence that every model fails. Automatic template integration is now implemented and has passed local real CPU inference with an explicit missing-metadata fixture and original model-provided sidecar. No generic template is guessed and no weights are modified. See model_templates.go, model_template_upload.go and scripts/test-model-template-real.cjs.
+
+Dedicated source3baa515 workflow51756908826 passed all five native/runtime/bootstrap and all five package acceptance jobs. Its PR workflow51756912508 still failed browser/native-UI acceptance because of an incorrect dialog-event name and hardcoded predecessor-fixture target version. Both are corrected in this successor; fresh exact-source checks must confirm them. Split-group handling, Standard-to-existing-portable reuse, remaining hardware/localization/package audit and final stable publication remain required. Do not claim TASK FINITA or publish an incomplete candidate.

@@ -102,10 +102,7 @@ func prepareLayoutMigration(root string) (string, error) {
 	} else if !os.IsNotExist(e) {
 		return "", e
 	}
-	free, fs, e := portableDisk(root)
-	if e != nil || free < 128<<20 || strings.EqualFold(fs, "FAT32") || strings.EqualFold(fs, "vfat") {
-		return "", fmt.Errorf("Insufficient portable storage or unsupported filesystem")
-	}
+	if _,e=preflightStorage(root,128<<20,0,true);e!=nil{return "",e}
 	if _, e = os.Stat(layoutStatePath(hidden)); os.IsNotExist(e) {
 		id, _ := newConversationID()
 		s := layoutMigrationState{Schema: 1, ID: id, InstallationID: marker.ID, Phase: "prepared", Moved: map[string]bool{}, NoBrowser: contains(os.Args, "--no-browser")}

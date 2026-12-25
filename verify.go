@@ -52,7 +52,7 @@ func sizesFor(ctx context.Context, repo string) (map[string]float64, error) {
 	sort.SliceStable(ordered,func(i,j int)bool{return len(ordered[i].Name)>len(ordered[j].Name)})
 	for _, f := range files {
 		n := strings.ToUpper(f.Path)
-		if f.Type != "file" || f.Size <= 0 || strings.Contains(n, "MMPROJ") || strings.Contains(n, "/") {
+		if f.Type != "file" || f.Size <= 0 || auxiliaryGGUFFile(f.Path) || strings.Contains(n, "/") {
 			continue
 		}
 		for _, q := range ordered {
