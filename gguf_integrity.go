@@ -126,6 +126,10 @@ func movableModelStage(path, hash string) bool {
 		}
 	}
 	dir := filepath.Join(appDir(), "downloads", "imports")
+	if filepath.Dir(filepath.Dir(clean)) == dir && conversationID.MatchString(filepath.Base(filepath.Dir(clean))) && validModelUploadName(filepath.Base(clean)) {
+		_, _, e := regularBelow(dir, filepath.Join(filepath.Base(filepath.Dir(clean)), filepath.Base(clean)))
+		return e == nil
+	}
 	if filepath.Dir(clean) != dir || !conversationID.MatchString(strings.TrimSuffix(filepath.Base(clean), ".gguf")) {
 		return false
 	}

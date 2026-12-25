@@ -17,7 +17,7 @@ func modelImportJournalPath(name string) string {
 	return filepath.Join(appDir(), "model-imports", digest([]byte(name))+".json")
 }
 func validImportJournal(j modelImportJournal) bool {
-	return j.Schema == 1 && (importName.MatchString(j.Model.Name) || validModelTag(j.Model.Name)) && hashPattern.MatchString(j.Model.Hash) && j.Model.File == j.Model.Hash+".gguf" && j.Model.Size > 0 && j.Model.Architecture != "" && j.Model.Template != "" && j.Model.ProjectorFile == ""
+	return j.Schema == 1 && (importName.MatchString(j.Model.Name) || validModelTag(j.Model.Name)) && hashPattern.MatchString(j.Model.Hash) && j.Model.File == j.Model.Hash+".gguf" && j.Model.Size > 0 && j.Model.Architecture != "" && j.Model.Template != "" && (j.Model.TemplateHash == "" || j.Model.TemplateHash == digest([]byte(j.Model.Template))) && j.Model.ProjectorFile == ""
 }
 func beginModelImport(m ggufModel) error {
 	j := modelImportJournal{1, m}

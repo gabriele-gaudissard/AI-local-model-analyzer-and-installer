@@ -120,9 +120,16 @@ func updateLlamaModel(ctx context.Context, name, expectedHash string, send func(
 	}); e != nil {
 		return e
 	}
-	meta, e := inspectGGUF(dest)
-	if e != nil || meta.Template == "" {
-		return fmt.Errorf("Updated GGUF metadata or chat template is invalid")
+	meta, e := inspectCompleteGGUF(dest)
+	if e != nil {
+		return e
+	}
+	if e = validateLlamaArchitecture(meta); e != nil {
+		return e
+	}
+	template, e := installationModelChatTemplate(ctx, dest, meta, m.SourceRepo, remote.Revision, remote.File)
+	if e != nil {
+		return e
 	}
 	if e = atomicWrite(filepath.Join(appDir(), "model-backups", digest([]byte(m.Name))+"-"+m.Hash+".json"), mustJSON(m)); e != nil {
 		return e
@@ -132,7 +139,7 @@ func updateLlamaModel(ctx context.Context, name, expectedHash string, send func(
 	m.Size = remote.Size
 	m.SourceRevision = remote.Revision
 	m.Architecture = meta.Architecture
-	m.Template = meta.Template
+	applyModelChatTemplate(&m, template)
 	m.Context = meta.Context
 	m.Quant = meta.Quant
 	m.Embedding = meta.Embedding

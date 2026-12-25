@@ -98,10 +98,14 @@ func checkModelCompatibility(ctx context.Context, repo string, f hubFileVersion)
 		return c, e
 	}
 	if m.Template == "" {
-		e = fmt.Errorf("GGUF chat template is missing; select an instruction-tuned model with a template")
-		c.State = "Incompatible"
-		c.Reason = e.Error()
-		return c, e
+		if _, e = repositoryModelChatTemplate(ctx, repo, f.Revision, f.File, true); e != nil {
+			// A repository that is unavailable is not evidence that the weights
+			// themselves are incompatible. Stop before downloading them, and keep
+			// the precise missing/ambiguous/source failure for user review.
+			c.Reason = e.Error()
+			return c, e
+		}
+		c.Reason = "A model-provided chat template will be integrated automatically. Loading still requires local validation."
 	}
 	// Architecture names and template presence are not a successful load test.
 	// Tensor integrity, actual quantization and memory use need local validation.

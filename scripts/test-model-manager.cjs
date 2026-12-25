@@ -19,7 +19,7 @@ function fixture(){const chunks=[];const u32=n=>{const b=Buffer.alloc(4);b.write
  await page.locator('#showModelFiles').click();await page.waitForFunction(()=>!document.getElementById('downloadNewModel').disabled&&document.getElementById('modelFile').options.length>0);
  assert.match(await page.locator('#modelDestination').innerText(),/USB drive/);assert.match(await page.locator('#modelFile').innerText(),/Qwen3-4B-Q4_K_M/);
  const out=path.resolve(process.argv[3]||path.join(base,'actual-ui'));fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'chat-add-model-catalog.png'),fullPage:true});
- await page.locator('#importModelFiles').setInputFiles({name:'UI offline fixture-日本語.gguf',mimeType:'application/octet-stream',buffer:(()=>{const b=fixture();b[b.length-1]=1;return b})()});
+ await page.locator('#importModelFiles').setInputFiles([{name:'UI offline fixture-日本語.gguf',mimeType:'application/octet-stream',buffer:(()=>{const b=fixture();b[b.length-1]=1;const a=Buffer.from('tokenizer.chat_template'),z=Buffer.from('tokenizer.null_template');z.copy(b,b.indexOf(a));return b})()},{name:'chat_template.jinja',mimeType:'text/plain',buffer:Buffer.from('{{ messages }}')}]);
  await page.waitForFunction(()=>document.getElementById('modelManagerStatus').innerText.includes('Model added.')&&!document.getElementById('closeModelManager').disabled);
  assert.equal(await page.locator('#model').inputValue(),active,'Adding a model changed active model');assert.match(await page.locator('#modelRows').innerText(),/UI-offline-fixture/);
  await page.locator('#closeModelManager').click();await page.locator('#addModel').click();await page.keyboard.press('Escape');assert.equal(await page.locator('#modelManager').isVisible(),false);

@@ -168,11 +168,12 @@ func provisionLlamaModeVerified(ctx context.Context, dataRoot, mode string, repo
 }
 
 type ggufModel struct {
-	Name, File, Hash                                                                             string
-	Size                                                                                         int64
-	Architecture, Template, ProjectorFile, ProjectorHash, SourceRepo, SourceRevision, SourceFile string
-	Context, Embedding                                                                           uint64
-	Quant                                                                                        uint32
+	TemplateOrigin, TemplateFile, TemplateRepository, TemplateRevision, TemplateHash, TemplateSourceHash, TemplateFormat string `json:",omitempty"`
+	Name, File, Hash                                                                                                     string
+	Size                                                                                                                 int64
+	Architecture, Template, ProjectorFile, ProjectorHash, SourceRepo, SourceRevision, SourceFile                         string
+	Context, Embedding                                                                                                   uint64
+	Quant                                                                                                                uint32
 }
 
 func llamaModels() []ggufModel {
@@ -202,7 +203,7 @@ func llamaModels() []ggufModel {
 	}
 	return out
 }
-func importLlama(ctx context.Context, path, name string, report func(string)) error {
+func importLlama(ctx context.Context, path, name string, report func(string), provided ...modelChatTemplate) error {
 	if auxiliaryGGUFFile(path) {
 		return fmt.Errorf("This GGUF is an auxiliary MTP head or projector. Select the main model file instead.")
 	}
@@ -229,9 +230,27 @@ func importLlama(ctx context.Context, path, name string, report func(string)) er
 	if meta.Architecture == "clip" || meta.Architecture == "siglip" {
 		return fmt.Errorf("Import this file as a multimodal projector, not a language model")
 	}
-	if meta.Template == "" {
-		return fmt.Errorf("GGUF chat template is missing; select an instruction-tuned model with a template")
+	var modelTemplate modelChatTemplate
+	if meta.Template != "" {
+		modelTemplate, e = checkedModelTemplate(meta.Template, "gguf", "tokenizer.chat_template", "", "", "")
+	} else if len(provided) > 0 && provided[0].Template != "" {
+		modelTemplate = provided[0]
+		var checked modelChatTemplate
+		checked, e = checkedModelTemplate(modelTemplate.Template, modelTemplate.Origin, modelTemplate.File, modelTemplate.Repository, modelTemplate.Revision, modelTemplate.SourceHash)
+		if e == nil {
+			modelTemplate = checked
+		}
+	} else {
+		modelTemplate, e = localModelChatTemplate(path, meta)
 	}
+	if e != nil {
+		return e
+	}
+	meta.Template = modelTemplate.Template
+	if modelTemplate.Origin != "gguf" {
+		report("Integrating the model-provided chat template")
+	}
+
 	report("Verifying model")
 	hash, e := fullDigest(ctx, path)
 	if e != nil {
@@ -249,6 +268,7 @@ func importLlama(ctx context.Context, path, name string, report func(string)) er
 		return fmt.Errorf("Model already installed; use the verified model update control")
 	}
 	m := ggufModel{Name: name, File: hash + ".gguf", Hash: hash, Size: before.Size(), Architecture: meta.Architecture, Template: meta.Template, Context: meta.Context, Embedding: meta.Embedding, Quant: meta.Quant}
+	applyModelChatTemplate(&m, modelTemplate)
 	if found != nil {
 		registry := filepath.Join(appDir(), "gguf", digest([]byte(name))+".json")
 		if _, e = os.Lstat(registry); e == nil {
@@ -283,6 +303,13 @@ func importLlama(ctx context.Context, path, name string, report func(string)) er
 		return fmt.Errorf("Model integrity verification failed")
 	}
 	if found == nil {
+		if existing.Template == "" {
+			if e = atomicWrite(filepath.Join(appDir(), "model-backups", digest([]byte(name))+"-"+existing.Hash+".json"), mustJSON(existing)); e != nil {
+				return e
+			}
+			applyModelChatTemplate(&existing, modelTemplate)
+			return saveLlamaModel(existing)
+		}
 		return nil
 	} // Restore missing weights without replacing provenance/settings.
 	if e = saveLlamaModel(m); e != nil {
@@ -386,6 +413,11 @@ func startLlama(ctx context.Context, c Config) error {
 		return e
 	}
 	cmd := exec.Command(exe, "--model", path, "--host", "127.0.0.1", "--port", fmt.Sprint(port), "--api-key", key, "--ctx-size", fmt.Sprint(c.Options.NumCtx), "--n-gpu-layers", map[bool]string{true: "0", false: "auto"}[mode == "cpu"], "--no-webui")
+	templateArgs, e := runtimeModelTemplateArgs(model)
+	if e != nil {
+		return e
+	}
+	cmd.Args = append(cmd.Args, templateArgs...)
 	if c.Options.NumThread > 0 {
 		cmd.Args = append(cmd.Args, "--threads", fmt.Sprint(c.Options.NumThread))
 	}

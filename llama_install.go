@@ -34,6 +34,20 @@ func installLlamaFile(ctx context.Context, repo string, f hubFileVersion, name s
 		if h, e := fullDigest(ctx, filepath.Join(appDir(), "gguf", existing.File)); e != nil || h != f.Hash {
 			return fmt.Errorf("Model integrity verification failed")
 		}
+		if existing.Template == "" {
+			path := filepath.Join(appDir(), "gguf", existing.File)
+			meta, e := inspectGGUF(path)
+			if e != nil {
+				return e
+			}
+			template, e := installationModelChatTemplate(ctx, path, meta, repo, f.Revision, f.File)
+			if e != nil {
+				return e
+			}
+			if e = importLlama(ctx, path, name, func(status string) { send(map[string]any{"status": status}) }, template); e != nil {
+				return e
+			}
+		}
 		if e = saveModelNotices(ctx, repo, f.Revision, f.Hash); e != nil {
 			return e
 		}
@@ -70,7 +84,15 @@ func installLlamaFile(ctx context.Context, repo string, f hubFileVersion, name s
 			return e
 		}
 	}
-	if e = importLlama(ctx, path, name, func(status string) { send(map[string]any{"status": status}) }); e != nil {
+	meta, e := inspectGGUF(path)
+	if e != nil {
+		return e
+	}
+	template, e := installationModelChatTemplate(ctx, path, meta, repo, f.Revision, f.File)
+	if e != nil {
+		return e
+	}
+	if e = importLlama(ctx, path, name, func(status string) { send(map[string]any{"status": status}) }, template); e != nil {
 		return e
 	}
 	m, e := findLlamaModel(name)

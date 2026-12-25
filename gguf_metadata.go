@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 )
 
 type ggufMetadata struct {
@@ -124,6 +125,7 @@ func readGGUFHeader(f io.ReadSeeker) (ggufMetadata, *ggufReader, error) {
 		return result, nil, fmt.Errorf("Invalid GGUF metadata counts")
 	}
 	numbers := map[string]uint64{}
+	namedTemplates := map[string]string{}
 	for i := uint64(0); i < count; i++ {
 		key, e := g.text()
 		if e != nil {
@@ -150,9 +152,21 @@ func readGGUFHeader(f io.ReadSeeker) (ggufMetadata, *ggufReader, error) {
 			n, _ := value.(uint64)
 			result.Quant = uint32(n)
 		}
+		if strings.HasPrefix(key, "tokenizer.chat_template.") {
+			if text, ok := value.(string); ok {
+				namedTemplates[strings.TrimPrefix(key, "tokenizer.chat_template.")] = text
+			}
+		}
 		if n, ok := value.(uint64); ok {
 			numbers[key] = n
 		}
+	}
+	if result.Template == "" && len(namedTemplates) > 0 {
+		template, e := selectNamedTemplate(namedTemplates)
+		if e != nil {
+			return result, nil, e
+		}
+		result.Template = template
 	}
 	result.Tensors = tensors
 	result.SplitCount = numbers["split.count"]

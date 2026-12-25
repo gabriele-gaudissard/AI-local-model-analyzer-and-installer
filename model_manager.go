@@ -57,6 +57,7 @@ func currentModelDestination() string {
 	return "This PC"
 }
 func registerModelManager(mux *http.ServeMux, s *session) {
+	registerModelTemplateUpload(mux, s)
 	mux.HandleFunc("/api/model/catalog", func(w http.ResponseWriter, r *http.Request) {
 		var a struct{ Query, Repo string }
 		if e := decode(w, r, &a); e != nil {
